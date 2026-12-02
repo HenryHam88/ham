@@ -51,3 +51,13 @@
 - ZipExtractor 重写 + 6 个 JVM 单测全部通过（真实 bootstrap：符号链接、可执行位、中断续传、版本切换、空间不足、路径穿越、SYMLINKS 回归）。
 - 模拟器换成 proma30（android-30 google_apis x86_64，多线程 TCG `-qemu -accel tcg,thread=multi`，6 核 6GB），冷启动约 22 分钟；设备名 emulator-5556。
 - 下一步：调优设备（关动画、禁用重型应用）→ 安装 → 启动解压 → 快照 → device-verify m0 m1。
+
+## 2026-12-03 07:20 (UTC+8)
+- 设备 proma30（emulator-5554，单线程 TCG）首跑成功：解压 bootstrap 143 s、core 330 s，内核就绪 212 s；快照 `unpacked` 已保存。
+- device-verify m0 m1：health/401/WS 令牌/工作区/建会话/渠道创建 + Keystore 解密 ✅；终端 7 项 ❌（终端运行时启动超时）。
+- 根因 1：node-pty 的 pty.node → nativeLibraryDir/libnodepty.so 符号链接，require realpath 后按 .js 解析 → 已修（android/native-addon.ts 注册 .so 扩展）。
+- 根因 2：TCG 下终端运行时就绪 16–23 s > 10 s 超时；Git 检测 which 5 s 超时 → 已修（timeout-scale.ts，PROMA_TIMEOUT_SCALE 真机2/模拟器8）。
+- 手动设备验证（加钩子后）：bash 经 linker64、git 2.56.1、rg 16.0.0、node v24.22.3、npm 12.2.3、xterm 输出 PROMA_42 + 中文 ✅。
+- device-verify.mjs 补上终端输出 ack 流控（否则只收到第一块）。
+- 进行中：重建 server/core/x64 APK（日志 proma-android-logs/gradle.log），之后 SKIP_INSTALL=0 重跑 device-run.sh。
+- 下一步：device-verify 增加 M1 chat:create-conversation/send-message（等 chat:stream:complete）与 M2 agent:send-message（[[bash:…]] 工具调用）用例。
