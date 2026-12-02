@@ -23,6 +23,13 @@
 | 7 | `sharp` 改为宿主 Bitmap 实现 | sharp 预编译库无 Android 版 | 支持 metadata/resize/flatten/jpeg/png/toBuffer；不支持的操作抛明确错误 |
 | 8 | `safeStorage` 主密钥由 Android Keystore 包裹 | 替代 Electron safeStorage | 卸载后密钥丢失，已加密凭据不可恢复（与桌面换机一致） |
 
+## 模拟器速度尝试（05:10–06:10）
+- 多线程 TCG（`-qemu -accel tcg,thread=multi`，QEMU 提示 *Guest not yet converted to MTTCG*）：CPU 占用升到 ~270%，
+  但 Android 35 冷启动 21 分钟仍未完成且 system_server 重启；Android 30 冷启动 22 分钟完成，但安装 160 MB APK 时
+  两次触发 `WATCHDOG KILLING SYSTEM PROCESS: Blocked in handler on main thread`（system_server 被看门狗杀死）。
+  结论：MTTCG 下 Android 来宾不稳定，回到单线程 TCG（API 35 上 APK 安装曾成功）。
+- `adb install` 在 API 30 上报 `PackageManagerInternal.freeStorage` NPE（系统未就绪时的已知问题），改用 `adb push` + `pm install`。
+
 ## 宿主 KVM 尝试
 - `emulator -accel-check`：KVM 可用；`kvm_intel nested=Y`。启动 `-accel on` 时 dmesg 出现 `kvm_spurious_fault`（vCPU 创建），emulator 无输出。按指示只尝试，未深入；改用 TCG。
 
