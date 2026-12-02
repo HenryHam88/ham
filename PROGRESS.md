@@ -67,3 +67,9 @@
 - 更正：先前 run-as 手测在 runas_app 域，不代表应用域。
 - 根因：termux-exec 需要 TERMUX_APP__LEGACY_DATA_DIR → 已加到 CoreEnv（提交后台构建 + run3 进行中，日志 device-run3.log）。
 - 内核包已剔除桌面平台原生预编译产物；宿主渲染布局脚本 android/test/host-layout.mjs（宿主内核 :28900）；发现引导页 360 宽裁切。
+
+## 2026-12-03 07:50 (UTC+8)
+- run3（LEGACY_DATA_DIR 修复后）：device-verify m0 m1 m2 共 25 项，24 ✅，仅 curl https ❌（无输出，待查）。
+- 终端（node-pty+bash 经 linker64）、node/git/rg/npm/npx、中文输出、Chat 全链路、Agent Bash/Write/Read 工具 + 持久化全部在应用域通过（mock 模型）。
+- 引导教程页窄屏修复（apps/electron OnboardingView，md 以上不变）；需重建 core 才进 APK。
+- 下一步：查 curl；界面设备截图（M0-run3/*.png 待看）；M4 终端 UI/Agent 浏览器；ipc-parity --runtime；M3 主界面截图；M5–M7。
