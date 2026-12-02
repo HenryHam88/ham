@@ -33,14 +33,24 @@
 ## 宿主 KVM 尝试
 - `emulator -accel-check`：KVM 可用；`kvm_intel nested=Y`。启动 `-accel on` 时 dmesg 出现 `kvm_spurious_fault`（vCPU 创建），emulator 无输出。按指示只尝试，未深入；改用 TCG。
 
-## 阶段验证状态
+## 阶段验证状态（2026-12-03 07:45 UTC+8 更新）
+
+> 设备：proma30（android-30 google_apis x86_64，单线程 TCG，`emulator-5554`）。mock = `android/test/mock-llm.mjs`（宿主 :18080，模拟器经 10.0.2.2）。
+> **重要更正**：06:50–07:05 用 `adb shell run-as` 手动跑通的 bash/git/rg/npm/终端，`run-as` 进程的 SELinux 域是 `runas_app`（允许直接 exec 数据目录文件），
+> **不代表应用本身**（`untrusted_app`）。应用内实测见下方 run2：前缀程序直接 execve 被 `avc: denied { execute_no_trans }` 拒绝。
 
 | 阶段 | 项目 | 状态 | 证据 |
 |---|---|---|---|
-| M0 | x86_64 debug APK 构建 | ✅ | 160 MB，`apps/android/app/build/outputs/apk/x64/debug/` |
-| M0 | 安装到模拟器 | ✅ | `adb install -r -g` Success |
-| M0 | 首启解压 bootstrap | 进行中 | `usr.staging` 增长中（TCG 下很慢） |
-| M0 | Node 启动 / 界面加载 / linker64 工具 / 终端 | 未验证 | 待 `android/test/device-verify.mjs` |
-| M1–M7 | — | 未验证 | — |
-
-截图目录：`/workspace/proma-android-shots/<阶段>/`。
+| M0 | x86_64 debug APK 构建/安装（pm install） | ✅ | 160 MB；`proma-android-logs/device-run2.log` |
+| M0 | 首启解压（bootstrap 2540 文件 143 s；core 14038 文件 136 s） | ✅ | logcat `PromaInstaller … 安装完成`；快照 `unpacked` |
+| M0 | Node 24 内核启动、网关 health、令牌鉴权（无令牌 401、错误令牌拒绝） | ✅ | `results-m0-m1-m2.json`；内核就绪 67 s（TCG） |
+| M0 | 原生插件 node-pty 加载（.so 扩展修复后） | ✅ | 终端运行时就绪并创建 pty（probe-term.json pid 12217） |
+| M0 | 前缀程序在应用域内执行（bash/git/rg/npm） | ❌→修复中 | run2：`execvp(3) failed.: Permission denied`、Agent Bash `spawn sh EACCES`。根因：termux-exec 2.5 用 `TERMUX_APP__LEGACY_DATA_DIR`（默认 /data/data/com.termux）判断是否改走 linker64。已设置该变量；run-as 下日志确认 `is_exe_under_termux_app_data_dir: '1'` → `/system/bin/linker64`。run3 待应用域复验 |
+| M0 | 界面渲染（WebView） | 未确认 | 截图 `M0-run2/12-ui-loaded.png`：System UI ANR 对话框遮挡，背景可见移动端悬浮按钮（说明页面已加载），内容未确认 |
+| M1 | 渠道创建（API Key 经 Keystore 主密钥加密）、解密 | ✅ | device-verify |
+| M1 | Chat 端到端：建对话 → 发送 → 流式分块（经 10.0.2.2 mock）→ 完成 → 消息持久化 | ✅（mock） | `Mock 回`、`复：你好 A…`；chat:get-messages 含用户+助手 |
+| M1 | 边界：无效渠道 → `chat:stream:error`「渠道不存在」 | ✅ | device-verify |
+| M2 | Agent 会话 + mock 模型工具调用：Write（中文内容）、Read 读回 | ✅（mock） | `Agent write/read` 两项 |
+| M2 | Agent Bash 工具 | ❌（同 M0 前缀执行问题） | tool_result `spawn sh EACCES`（probe-agent-sdk.json） |
+| M3 | 布局（宿主渲染，**host-rendered，非设备**） | 部分 | `proma-android-shots/M3-host-rendered/`：360×800、600×960 亮/暗。发现：引导教程页在 360 宽下内容左侧被裁切（上游教程页未做手机适配）→ 待修 |
+| M4–M7 | — | 未验证 | — |

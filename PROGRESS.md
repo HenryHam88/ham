@@ -61,3 +61,9 @@
 - device-verify.mjs 补上终端输出 ack 流控（否则只收到第一块）。
 - 进行中：重建 server/core/x64 APK（日志 proma-android-logs/gradle.log），之后 SKIP_INSTALL=0 重跑 device-run.sh。
 - 下一步：device-verify 增加 M1 chat:create-conversation/send-message（等 chat:stream:complete）与 M2 agent:send-message（[[bash:…]] 工具调用）用例。
+
+## 2026-12-03 07:45 (UTC+8)
+- run2（新 core）：M1 Chat 全链路 ✅（mock）；M2 Agent Write/Read ✅；终端与 Agent Bash ❌ `execute_no_trans` 拒绝。
+- 更正：先前 run-as 手测在 runas_app 域，不代表应用域。
+- 根因：termux-exec 需要 TERMUX_APP__LEGACY_DATA_DIR → 已加到 CoreEnv（提交后台构建 + run3 进行中，日志 device-run3.log）。
+- 内核包已剔除桌面平台原生预编译产物；宿主渲染布局脚本 android/test/host-layout.mjs（宿主内核 :28900）；发现引导页 360 宽裁切。
