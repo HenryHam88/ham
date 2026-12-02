@@ -9,11 +9,12 @@ import { existsSync } from 'fs'
 import { join } from 'path'
 import type { NodeRuntimeStatus } from '@proma/shared'
 import { getNodeInstallPathFromRegistry } from './windows-env'
+import { scaleTimeout } from './timeout-scale'
 
 async function findNodePath(): Promise<string | null> {
   try {
     const command = process.platform === 'win32' ? 'where' : 'which'
-    const { stdout } = await execFileAsync(command, ['node'], { encoding: 'utf-8', timeout: 5000 })
+    const { stdout } = await execFileAsync(command, ['node'], { encoding: 'utf-8', timeout: scaleTimeout(5000) })
     const result = typeof stdout === 'string' ? stdout : stdout.toString('utf-8')
     const nodePath = result.trim().split('\n')[0]
     if (nodePath && existsSync(nodePath)) return nodePath
@@ -56,7 +57,7 @@ async function findNodePath(): Promise<string | null> {
 
 async function getNodeVersion(nodePath: string): Promise<string | null> {
   try {
-    const { stdout } = await execFileAsync(nodePath, ['--version'], { encoding: 'utf-8', timeout: 5000 })
+    const { stdout } = await execFileAsync(nodePath, ['--version'], { encoding: 'utf-8', timeout: scaleTimeout(5000) })
     const result = typeof stdout === 'string' ? stdout : stdout.toString('utf-8')
     if (result) return result.trim().replace(/^v/, '')
   } catch {

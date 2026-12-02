@@ -16,6 +16,7 @@ import { execSync } from 'child_process'
 import { app } from 'electron'
 import type { ShellEnvResult } from '@proma/shared'
 import { loadWindowsEnv } from './windows-env'
+import { scaleTimeout } from './timeout-scale'
 
 /**
  * 获取用户默认 Shell 路径
@@ -92,7 +93,7 @@ export async function getShellEnv(shell: string): Promise<Record<string, string>
 
   const output = execSync(`${shell} -l -i -c '${command}'`, {
     encoding: 'utf-8',
-    timeout: 10000, // 10 秒超时
+    timeout: scaleTimeout(10000), // 10 秒超时
     env: {
       // 提供最小的初始环境
       HOME: process.env.HOME,

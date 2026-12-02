@@ -1,6 +1,7 @@
 /**
  * 必须最先执行：在任何 Proma 主进程模块加载前设置运行环境。
  */
+import './android/native-addon'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 

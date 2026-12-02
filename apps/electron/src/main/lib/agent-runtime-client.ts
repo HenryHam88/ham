@@ -23,6 +23,7 @@ import {
   type AgentRuntimeResponse,
   type AgentRuntimeState,
 } from '@proma/shared'
+import { scaleTimeout } from './timeout-scale'
 
 type RuntimePort = Pick<MessagePortMain, 'close' | 'postMessage' | 'start'> & {
   on(event: 'message', listener: (event: { data: unknown }) => void): void
@@ -52,7 +53,7 @@ export interface AgentRuntimeRequestOptions {
   timeoutMs?: number
 }
 
-const DEFAULT_STARTUP_TIMEOUT_MS = 15_000
+const DEFAULT_STARTUP_TIMEOUT_MS = scaleTimeout(15_000)
 const DEFAULT_REQUEST_TIMEOUT_MS = 120_000
 
 /**

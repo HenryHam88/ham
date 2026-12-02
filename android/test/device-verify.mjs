@@ -31,7 +31,12 @@ function connect(tok) {
       if (m.t === 'welcome') resolve({ ws, welcome: m, events, inv: (c, ...a) => new Promise((res) => { const i = ++n; pending.set(i, res); ws.send(JSON.stringify({ t: 'inv', i, c, a })) }) })
       else if (m.t === 'auth-failed') resolve({ failed: true })
       else if (m.t === 'res') { pending.get(m.i)?.(m); pending.delete(m.i) }
-      else if (m.t === 'ev') events.push(m)
+      else if (m.t === 'ev') {
+        events.push(m)
+        // 终端输出流控：与界面一样逐块确认，否则运行时只发第一块
+        const p = m.a?.[0]
+        if (m.c === 'terminal:output' && p?.terminalId && Number.isSafeInteger(p.sequence)) ws.send(JSON.stringify({ t: 'send', c: 'terminal:ack-output', a: [{ terminalId: p.terminalId, sequence: p.sequence }] }))
+      }
     })
     ws.on('error', () => resolve({ failed: true }))
     ws.on('close', () => resolve({ failed: true }))
@@ -48,7 +53,7 @@ async function termRun(c, sessionId, id, cmd, waitMs = 4000, marker) {
   let out = ''
   while (Date.now() < deadline) {
     await sleep(300)
-    out = c.events.slice(start).filter((e) => e.c.startsWith('terminal')).map((e) => JSON.stringify(e.a)).join('')
+    out = c.events.slice(start).filter((e) => e.c === 'terminal:output' && e.a?.[0]?.terminalId === id).map((e) => e.a[0].data).join('')
     if (marker && out.includes(marker)) break
   }
   await c.inv('terminal:kill', id)

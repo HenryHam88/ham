@@ -6,6 +6,7 @@
  * 让 apps/electron/src/utility/*.ts 无需修改即可运行。
  */
 import { EventEmitter } from 'node:events'
+import '../android/native-addon'
 
 interface PortEvent { data: unknown; ports: unknown[] }
 

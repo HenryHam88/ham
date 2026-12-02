@@ -10,6 +10,7 @@ import type {
   TerminalResizeInput,
   TerminalState,
 } from '@proma/shared'
+import { scaleTimeout } from './timeout-scale'
 
 type RuntimePort = Pick<MessagePortMain, 'close' | 'postMessage' | 'start'> & {
   on(event: 'message', listener: (event: { data: unknown }) => void): void
@@ -32,7 +33,7 @@ type RuntimeMessage =
   | { type: 'terminal.exit'; event: TerminalExitEvent }
   | { type: 'terminal.error'; terminalId: string; message: string }
 
-const STARTUP_TIMEOUT_MS = 10_000
+const STARTUP_TIMEOUT_MS = scaleTimeout(10_000)
 
 /**
  * 一个 utility process 管理全部本地 PTY：与 Agent runtime 隔离，又不会为每个 Tab

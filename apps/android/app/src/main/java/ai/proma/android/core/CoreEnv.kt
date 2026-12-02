@@ -48,7 +48,13 @@ object CoreEnv {
         env["PROMA_ANDROID"] = "1"
         env["PROMA_ANDROID_SDK"] = Build.VERSION.SDK_INT.toString()
         env["PROMA_ANDROID_DEVICE"] = "${Build.MANUFACTURER} ${Build.MODEL}"
+        // 子进程冷启动超时缩放（见 apps/electron/src/main/lib/timeout-scale.ts）：真机 ×2，模拟器（常为软件模拟）×8
+        env["PROMA_TIMEOUT_SCALE"] = if (isEmulator()) "8" else "2"
         env.putAll(extra)
         return env
     }
+
+    fun isEmulator(): Boolean =
+        Build.HARDWARE.contains("ranchu") || Build.HARDWARE.contains("goldfish") ||
+            Build.FINGERPRINT.startsWith("generic") || Build.PRODUCT.contains("sdk_gphone") || Build.PRODUCT.startsWith("sdk")
 }

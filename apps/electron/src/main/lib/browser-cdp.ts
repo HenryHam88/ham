@@ -1,5 +1,7 @@
-export const BROWSER_CDP_COMMAND_TIMEOUT_MS = 8_000
-export const BROWSER_OBSERVE_TIMEOUT_MS = 5_000
+import { scaleTimeout } from './timeout-scale'
+
+export const BROWSER_CDP_COMMAND_TIMEOUT_MS = scaleTimeout(8_000)
+export const BROWSER_OBSERVE_TIMEOUT_MS = scaleTimeout(5_000)
 export const BROWSER_OBSERVE_AX_DEPTH = 8
 export const BROWSER_OBSERVE_EXTENDED_AX_DEPTH = 16
 

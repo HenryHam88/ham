@@ -9,13 +9,14 @@ import { existsSync } from 'fs'
 import { join } from 'path'
 import type { GitRuntimeStatus, GitRepoStatus } from '@proma/shared'
 import { getGitForWindowsInstallPath } from './windows-env'
+import { scaleTimeout } from './timeout-scale'
 
 async function findGitPath(): Promise<string | null> {
   try {
     const command = process.platform === 'win32' ? 'where' : 'which'
     const { stdout } = await execFileAsync(command, ['git'], {
       encoding: 'utf-8',
-      timeout: 5000,
+      timeout: scaleTimeout(5000),
     })
     const result = typeof stdout === 'string' ? stdout : stdout.toString('utf-8')
     const gitPath = result.trim().split('\n')[0]
@@ -75,7 +76,7 @@ async function getGitVersion(gitPath: string): Promise<string | null> {
   try {
     const { stdout } = await execFileAsync(gitPath, ['--version'], {
       encoding: 'utf-8',
-      timeout: 5000,
+      timeout: scaleTimeout(5000),
     })
     const result = typeof stdout === 'string' ? stdout : stdout.toString('utf-8')
     if (result) {
@@ -111,7 +112,7 @@ async function runGitCommand(args: string[], cwd: string): Promise<string | null
     const { stdout } = await execFileAsync('git', args, {
       cwd,
       encoding: 'utf-8',
-      timeout: 10000,
+      timeout: scaleTimeout(10000),
       env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
     })
     const output = typeof stdout === 'string' ? stdout : stdout.toString('utf-8')

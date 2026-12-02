@@ -19,9 +19,10 @@ import type { TSchema } from 'typebox'
 import { Type } from 'typebox'
 import { createManagedProxyFetch, type ManagedProxyFetch } from '../proxy-fetch'
 import { sanitizeToolResultImageContent } from '../image-content-validation'
+import { scaleTimeout } from '../timeout-scale'
 
 const DEFAULT_MCP_REQUEST_TIMEOUT_MS = 60_000
-const DEFAULT_MCP_STARTUP_TIMEOUT_MS = 30_000
+const DEFAULT_MCP_STARTUP_TIMEOUT_MS = scaleTimeout(30_000)
 const OPTIONAL_MCP_BOOTSTRAP_TIMEOUT_MS = 500
 /**
  * required MCP 连接失败后的冷却窗口。冷却期内按可选服务器处理（本回合最多等

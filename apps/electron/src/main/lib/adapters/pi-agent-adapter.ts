@@ -78,6 +78,7 @@ import {
   restorePiInput,
 } from './pi-message-adapter'
 import { DEFAULT_CONTEXT_WINDOW, buildModel } from './pi-model-registry'
+import { scaleTimeout } from '../timeout-scale'
 import { PendingPromptSkillActivationTracker } from './pi-skill-activation-tracker'
 import { normalizePiToolResultDetails, serializePiToolResultPayload } from './pi-tool-result-json'
 import { createPiRetryTerminalGate, mapPiNativeRetryEvent } from './pi-retry-control'
@@ -402,7 +403,7 @@ function createAsyncQueue<T>(): AsyncQueue<T> {
   }
 }
 
-const SESSION_READY_TIMEOUT_MS = 60_000
+const SESSION_READY_TIMEOUT_MS = scaleTimeout(60_000)
 const SKILL_COMMAND_PATTERN = /\/skill:([A-Za-z0-9][A-Za-z0-9._-]*)/g
 
 function createActivePiSession(): ActivePiSession {
