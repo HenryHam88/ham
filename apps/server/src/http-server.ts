@@ -10,7 +10,7 @@ import { homedir } from 'node:os'
 import { basename, dirname, extname, join, normalize, resolve, sep } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { Readable } from 'node:stream'
-import { emitIpcSync, getProtocolHandler, getServerDataDir, MIME_TYPES } from './shim/electron-main'
+import { emitIpcSync, listIpcChannels, ipcMain, getProtocolHandler, getServerDataDir, MIME_TYPES } from './shim/electron-main'
 import { verifyToken, type ServerConfig } from './config'
 import { AuthFailureTracker, TokenBucket } from './rate-limit'
 import { BOOT_ID, PROTOCOL_VERSION, serialize, type Gateway } from './gateway'
@@ -116,6 +116,10 @@ export function createHttpServer(deps: HttpDeps): { server: Server; authFailures
       if (!authorized(req, ip)) { sendJson(res, 401, { error: '访问令牌无效' }); return }
 
       if (path === '/api/auth/check') { sendJson(res, 200, { ok: true }); return }
+      if (path === '/api/debug/ipc-channels') {
+        sendJson(res, 200, { handle: listIpcChannels(), on: ipcMain.eventNames().map(String) })
+        return
+      }
       if (path === '/api/devices') { sendJson(res, 200, { devices: deps.gateway().listDevices() }); return }
       if (path === '/api/ipc-sync' && req.method === 'POST') {
         const body = JSON.parse((await readBody(req, 8 * 1024 * 1024)).toString('utf8')) as { clientId?: string; c?: string; a?: unknown[] }

@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "types": ["node"],
+    "baseUrl": ".",
+    "paths": { "electron": ["./src/shim/electron-main.ts"] }
+  },
+  "include": ["src/android/**/*", "src/http-server.ts"]
+}

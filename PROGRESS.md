@@ -34,3 +34,10 @@
 - [ ] M5 日历/提醒/定时任务/远程桥
 - [ ] M6 Ubuntu proot、Office、SAF/Obsidian
 - [ ] M7 打磨、release 签名、VERIFICATION.md
+
+## 2026-12-03 04:37 (UTC+8) 续做位置
+- 已完成：移动壳路由修复（useOpenSession/useCreateSession）；apps/mobile/tsconfig.json 类型检查通过（仅上游 model-logo.ts 一处既有错误）；
+  IPC 对等脚本 android/parity/ipc-parity.ts（385 通道全解析，annotations.json 待填写）；/api/debug/ipc-channels；
+  Agent 浏览器 Node 侧 apps/server/src/android/browser-view.ts（WebContentsView→系统 WebView，debugger→WebView 真实 CDP）。
+- 模拟器 TCG 已启动（约 15 分钟），旧版 x64 APK（不含浏览器改动）已 adb install 成功，尚未启动验证。
+- 下一步：Kotlin BrowserManager/BrowserHandlers（方法与事件见 browser-view.ts 头注释）→ 重建 → 安装 → device-verify.mjs → VERIFICATION.md。

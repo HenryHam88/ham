@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "baseUrl": ".",
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "paths": {
+      "@/*": ["../electron/src/renderer/*"],
+      "@/types/*": ["../electron/src/types/*"]
+    }
+  },
+  "include": ["src/shell/**/*", "src/settings.ts", "src/native.ts", "../electron/src/renderer/vite-env.d.ts", "../electron/src/preload/index.ts"]
+}

@@ -17,6 +17,8 @@ import { agentSessionsAtom, currentAgentSessionIdAtom, currentSessionSidePanelOp
 import { currentConversationIdAtom, conversationsAtom } from '@/atoms/chat-atoms'
 import { automationFormAtom } from '@/atoms/automation-atoms'
 import { useProjectActions } from '@/hooks/useProjectActions'
+import { useOpenSession } from '@/hooks/useOpenSession'
+import { useCreateSession } from '@/hooks/useCreateSession'
 import { cn } from '@/lib/utils'
 import { ArrowLeft, CalendarDays, MessageSquare, PanelRight, Settings, Sparkles, Menu } from 'lucide-react'
 
@@ -48,6 +50,9 @@ export function MobileAppShell({ layout }: { layout: Layout }): React.ReactEleme
   const conversations = useAtomValue(conversationsAtom)
   const { workspaces, currentWorkspaceId } = useProjectActions()
   const currentWorkspace = workspaces.find((w) => w.id === currentWorkspaceId)
+  const openSession = useOpenSession()
+  const { createAgent, createChat } = useCreateSession()
+  const setAppModeAtom = useSetAtom(appModeAtom)
   const [screen, setScreen] = React.useState<Screen>('list')
   const [drawerOpen, setDrawerOpen] = React.useState(false)
   const selectedId = appMode === 'agent' ? currentSessionId : currentConversationId
@@ -85,15 +90,26 @@ export function MobileAppShell({ layout }: { layout: Layout }): React.ReactEleme
       setSettingsOpen(false)
       setActiveView('conversations')
       if (route.startsWith('session:')) {
-        window.dispatchEvent(new CustomEvent('proma:open-session', { detail: route.slice(8) }))
+        const id = route.slice(8)
+        const sess = sessions.find((x) => x.id === id)
+        if (sess) {
+          setAppModeAtom('agent')
+          openSession('agent', id, sess.title || '会话', { bypassSettingsGuard: true })
+        } else {
+          const conv = conversations.find((x) => x.id === id)
+          if (conv) { setAppModeAtom('chat'); openSession('chat', id, conv.title || '对话', { bypassSettingsGuard: true }) }
+        }
         setScreen('detail')
-      } else if (route.startsWith('new:')) {
-        window.dispatchEvent(new CustomEvent('proma:new-session', { detail: route.slice(4) }))
-        setScreen('list')
+      } else if (route === 'new:agent') {
+        setAppModeAtom('agent')
+        void createAgent().then(() => setScreen('detail'))
+      } else if (route === 'new:chat') {
+        setAppModeAtom('chat')
+        void createChat().then(() => setScreen('detail'))
       }
     }
     return () => { delete w.__promaOpenRoute }
-  }, [setActiveView, setSettingsOpen])
+  }, [setActiveView, setSettingsOpen, sessions, conversations, openSession, createAgent, createChat, setAppModeAtom])
 
   const title = React.useMemo(() => {
     if (activeView === 'planning') return '计划'

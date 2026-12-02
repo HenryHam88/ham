@@ -24,6 +24,7 @@ import { basename, extname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Readable } from 'node:stream'
 import { clientContext, currentClientId, getShimHub } from './hub'
+import { createAndroidWebContentsViewClass, isAndroidView } from '../android/browser-view'
 
 // ─────────────────────────────── 通用工具 ───────────────────────────────
 
@@ -135,8 +136,8 @@ export class NativeImage {
   toBitmap(): Buffer { return this.buffer }
   getBitmap(): Buffer { return this.buffer }
   toDataURL(): string { return `data:${this.mime};base64,${this.buffer.toString('base64')}` }
-  getSize(): { width: number; height: number } { return { width: 0, height: 0 } }
-  getAspectRatio(): number { return 1 }
+  getSize(): { width: number; height: number } { return imageSize(this.buffer) }
+  getAspectRatio(): number { const s = this.getSize(); return s.height ? s.width / s.height : 1 }
   resize(): NativeImage { return this }
   crop(): NativeImage { return this }
   setTemplateImage(): void {}
@@ -144,6 +145,24 @@ export class NativeImage {
   addRepresentation(): void {}
 }
 export const nativeImage = NativeImage
+
+/** 从 PNG / JPEG 文件头读取尺寸（截图校验需要真实尺寸） */
+function imageSize(b: Buffer): { width: number; height: number } {
+  if (b.length >= 24 && b.readUInt32BE(0) === 0x89504e47) return { width: b.readUInt32BE(16), height: b.readUInt32BE(20) }
+  if (b.length > 4 && b[0] === 0xff && b[1] === 0xd8) {
+    let i = 2
+    while (i + 9 < b.length) {
+      if (b[i] !== 0xff) { i++; continue }
+      const marker = b[i + 1] ?? 0
+      const len = b.readUInt16BE(i + 2)
+      if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+        return { width: b.readUInt16BE(i + 7), height: b.readUInt16BE(i + 5) }
+      }
+      i += 2 + len
+    }
+  }
+  return { width: 0, height: 0 }
+}
 
 function mimeFromExt(p: string): string {
   const ext = extname(p).toLowerCase()
@@ -257,8 +276,14 @@ export class BrowserWindow extends EventEmitter {
   private visible = false
   private bounds: Rect
   readonly contentView = {
-    addChildView: (): void => {},
-    removeChildView: (): void => {},
+    addChildView: (v: unknown): void => {
+      if (!this.contentView.children.includes(v)) this.contentView.children.push(v)
+      if (isAndroidView(v)) v.setVisible(true)
+    },
+    removeChildView: (v: unknown): void => {
+      this.contentView.children = this.contentView.children.filter((c) => c !== v)
+      if (isAndroidView(v)) v.setVisible(false)
+    },
     children: [] as unknown[],
   }
 
@@ -371,13 +396,16 @@ export function createServerMainWindow(): BrowserWindow {
 
 export function getServerMainWindow(): BrowserWindow | null { return mainWindowRef }
 
-/** 内嵌浏览器（WebContentsView）需要 Chromium 渲染进程，服务器版明确不支持 */
-export class WebContentsView {
+/** 内嵌浏览器（WebContentsView）需要 Chromium 渲染进程，服务器版明确不支持；安卓版由系统 WebView 实现 */
+class ServerWebContentsView {
   constructor() {
     throw unsupported('内嵌浏览器（需要桌面版 Chromium 渲染）')
   }
 }
-export class BrowserView extends WebContentsView {}
+export const WebContentsView = process.env.PROMA_ANDROID === '1'
+  ? createAndroidWebContentsViewClass((partition) => (partition ? session.fromPartition(partition) : session.defaultSession))
+  : ServerWebContentsView
+export const BrowserView = WebContentsView
 
 // ─────────────────────────────── ipcMain ───────────────────────────────
 
@@ -772,17 +800,20 @@ export function getProtocolHandler(scheme: string): ProtocolHandler | undefined 
   return protocolHandlers.get(scheme)
 }
 
-function makeSession(): Record<string, unknown> {
+function makeSession(partition = ''): Record<string, unknown> {
   const emitter = new EventEmitter()
-  return Object.assign(emitter, {
+  const self: Record<string, unknown> = emitter as unknown as Record<string, unknown>
+  return Object.assign(emitter as unknown as Record<string, unknown>, {
+    __partition: partition,
+    __ua: '',
     protocol,
     webRequest: { onBeforeRequest: (): void => {}, onBeforeSendHeaders: (): void => {}, onHeadersReceived: (): void => {}, onCompleted: (): void => {}, onErrorOccurred: (): void => {} },
     setPermissionRequestHandler: (): void => {},
     setPermissionCheckHandler: (): void => {},
     setDevicePermissionHandler: (): void => {},
     setDisplayMediaRequestHandler: (): void => {},
-    setUserAgent: (): void => {},
-    getUserAgent: (): string => 'Proma-Server',
+    setUserAgent: (ua: string): void => { self.__ua = ua },
+    getUserAgent: (): string => (process.env.PROMA_ANDROID === '1' ? String(self.__ua ?? '') : 'Proma-Server'),
     setProxy: async (): Promise<void> => {},
     resolveProxy: async (): Promise<string> => 'DIRECT',
     closeAllConnections: async (): Promise<void> => {},
@@ -811,7 +842,7 @@ export const session = {
   get defaultSession() { return defaultSessionLazy() },
   fromPartition(partition: string): Record<string, unknown> {
     let s = partitionSessions.get(partition)
-    if (!s) { s = makeSession(); partitionSessions.set(partition, s) }
+    if (!s) { s = makeSession(partition); partitionSessions.set(partition, s) }
     return s
   },
   fromPath(): Record<string, unknown> { return makeSession() },
