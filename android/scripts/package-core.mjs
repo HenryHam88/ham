@@ -61,6 +61,8 @@ console.log(`依赖包 ${seen.size} 个`)
 // node-pty 原生模块：安装器把 build/Release/pty.node 链接到 nativeLibraryDir/libnodepty.so
 mkdirSync(join(stage, 'node_modules/node-pty/build/Release'), { recursive: true })
 writeFileSync(join(stage, 'node_modules/node-pty/build/Release/.android-native'), 'libnodepty.so\n')
+// 安卓专用命令行工具（core/bin 在 PATH 中）
+cpSync(join(repo, 'android/core-bin'), join(stage, 'bin'), { recursive: true })
 writeFileSync(join(stage, 'package.json'), JSON.stringify({ name: 'proma-android-core', private: true, type: 'commonjs' }))
 
 function hashDir(dir) {
@@ -87,6 +89,11 @@ for (const [flavor, arch, abi] of [['arm64', 'aarch64', 'arm64-v8a'], ['x64', 'x
   copyFileSync(join(work, 'nodepty', arch, 'pty.node'), join(jni, 'libnodepty.so'))
   const strip = '/workspace/tools/android-sdk/ndk/28.2.13676358/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip'
   execFileSync(strip, ['--strip-unneeded', join(jni, 'libnodepty.so')])
+  // proot 的 loader 由 proot 以 execve 启动：W^X 下必须来自 nativeLibraryDir（PROOT_LOADER 指向它）
+  const prootDir = join(work, 'termux', `work-${arch}`, 'stage/usr/libexec/proot')
+  for (const [f, lib] of [['loader', 'libproot-loader.so'], ['loader32', 'libproot-loader32.so']]) {
+    if (existsSync(join(prootDir, f))) copyFileSync(join(prootDir, f), join(jni, lib))
+  }
   const out = join(assets, `bootstrap-${arch}.zip`)
   copyFileSync(src, out)
   execFileSync('python3', [join(repo, 'android/scripts/ziptool.py'), 'delete', out, 'usr/bin/node'])

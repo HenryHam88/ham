@@ -1,0 +1,110 @@
+#!/data/data/ai.proma.android/usr/bin/bash
+# Proma 安卓版：按需安装的 Ubuntu 24.04（proot，无需 root）
+#   proma-ubuntu install [--mirror URL]   下载 ubuntu-base 并校验 SHA256 后解压
+#   proma-ubuntu run [命令...]            在 Ubuntu 中执行命令（无参数进入交互 shell）
+#   proma-ubuntu status | remove
+# 环境：PROOT_LOADER 由宿主指向 nativeLibraryDir/libproot-loader.so（W^X 合规）。
+set -euo pipefail
+DATA=/data/data/ai.proma.android
+ROOTFS="${PROMA_UBUNTU_DIR:-$DATA/ubuntu}"
+MIRROR="${PROMA_UBUNTU_MIRROR:-https://cdimage.ubuntu.com/ubuntu-base/releases/24.04/release}"
+case "$(uname -m)" in
+  aarch64) ARCH=arm64 ;;
+  x86_64) ARCH=amd64 ;;
+  *) echo "不支持的架构 $(uname -m)" >&2; exit 2 ;;
+esac
+
+die() { echo "错误：$*" >&2; exit 1; }
+
+# W^X：proot 经 linker64 启动（不带 termux-exec 预加载，避免注入 Ubuntu 的 glibc 进程）；
+# proot 再 execve nativeLibraryDir 中的 loader，由 loader 映射执行 rootfs 里的程序。
+PREFIX="${PREFIX:-$DATA/usr}"
+LINKER=/system/bin/linker64
+[ -e "$LINKER" ] || LINKER=/system/bin/linker
+run_proot() { env -u LD_PRELOAD "$LINKER" "$PREFIX/bin/proot" "$@"; }
+
+need_loader() {
+  if [ -z "${PROOT_LOADER:-}" ] || [ ! -e "$PROOT_LOADER" ]; then
+    [ -n "${PROMA_NATIVE_LIB_DIR:-}" ] && export PROOT_LOADER="$PROMA_NATIVE_LIB_DIR/libproot-loader.so"
+    [ -n "${PROMA_NATIVE_LIB_DIR:-}" ] && [ -e "$PROMA_NATIVE_LIB_DIR/libproot-loader32.so" ] && export PROOT_LOADER_32="$PROMA_NATIVE_LIB_DIR/libproot-loader32.so"
+  fi
+  [ -e "${PROOT_LOADER:-/nonexistent}" ] || die "找不到 proot loader（PROOT_LOADER），请升级 Proma"
+  export PROOT_TMP_DIR="${PROOT_TMP_DIR:-$DATA/tmp/proot}"
+  mkdir -p "$PROOT_TMP_DIR"
+}
+
+cmd_install() {
+  while [ $# -gt 0 ]; do
+    case "$1" in --mirror) MIRROR="$2"; shift 2 ;; *) die "未知参数 $1" ;; esac
+  done
+  if [ -f "$ROOTFS/.proma-installed" ]; then echo "Ubuntu 已安装：$ROOTFS"; return 0; fi
+  need_loader
+  local avail
+  avail=$(df -k "$DATA" | awk 'NR==2{print $4}')
+  [ "${avail:-0}" -gt 800000 ] || die "存储空间不足：至少需要约 800 MB"
+  local tmp="$DATA/tmp/ubuntu-dl"
+  mkdir -p "$tmp"
+  echo "[1/4] 获取版本列表…"
+  local name
+  name=$(curl -fsSL "$MIRROR/" | grep -oE "ubuntu-base-24\.04(\.[0-9]+)?-base-$ARCH\.tar\.gz" | sort -uV | tail -1)
+  [ -n "$name" ] || die "镜像中找不到 ubuntu-base（$MIRROR）"
+  echo "[2/4] 下载 $name …"
+  curl -fL --retry 3 -C - -o "$tmp/$name" "$MIRROR/$name"
+  echo "[3/4] 校验 SHA256…"
+  local want got
+  want=$(curl -fsSL "$MIRROR/SHA256SUMS" | grep " \*\?$name\$" | awk '{print $1}')
+  got=$(sha256sum "$tmp/$name" | awk '{print $1}')
+  [ -n "$want" ] && [ "$want" = "$got" ] || { rm -f "$tmp/$name"; die "SHA256 校验失败（期望 $want，实际 $got）"; }
+  echo "[4/4] 解压…"
+  local staging="$ROOTFS.staging"
+  rm -rf "$staging"; mkdir -p "$staging"
+  # --link2symlink：安卓文件系统不允许普通应用创建硬链接
+  run_proot --link2symlink -0 "$PREFIX/bin/tar" -xzf "$tmp/$name" -C "$staging" --exclude='dev/*' || die "解压失败"
+  [ -e "$staging/bin/bash" ] || [ -L "$staging/bin" ] || die "解压结果不完整"
+  printf 'nameserver 8.8.8.8\nnameserver 1.1.1.1\n' > "$staging/etc/resolv.conf"
+  printf '127.0.0.1 localhost\n::1 localhost\n' > "$staging/etc/hosts"
+  # apt 在 proot 下不能切换到 _apt 用户
+  mkdir -p "$staging/etc/apt/apt.conf.d"
+  echo 'APT::Sandbox::User "root";' > "$staging/etc/apt/apt.conf.d/01-proma-proot"
+  date -u +%FT%TZ > "$staging/.proma-installed"
+  echo "$name" >> "$staging/.proma-installed"
+  rm -rf "$ROOTFS"; mv "$staging" "$ROOTFS"
+  rm -f "$tmp/$name"
+  echo "完成。用 'proma-ubuntu run' 进入，或 'proma-ubuntu run apt update'。"
+}
+
+cmd_run() {
+  [ -f "$ROOTFS/.proma-installed" ] || die "Ubuntu 未安装，请先运行：proma-ubuntu install"
+  need_loader
+  local binds=(-b /dev -b /proc -b /sys -b "$DATA/home:/root/proma" -b "$DATA/tmp:/tmp")
+  [ -d /sdcard ] && [ -r /sdcard ] && binds+=(-b /sdcard)
+  [ -d /storage ] && binds+=(-b /storage)
+  local envs=(HOME=/root USER=root TERM="${TERM:-xterm-256color}" LANG=C.UTF-8
+    PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin)
+  if [ $# -eq 0 ]; then
+    run_proot --link2symlink --kill-on-exit -0 -r "$ROOTFS" "${binds[@]}" -w /root /usr/bin/env -i "${envs[@]}" /bin/bash -l
+  else
+    run_proot --link2symlink --kill-on-exit -0 -r "$ROOTFS" "${binds[@]}" -w /root /usr/bin/env -i "${envs[@]}" /bin/bash -lc "$*"
+  fi
+}
+
+cmd_status() {
+  if [ -f "$ROOTFS/.proma-installed" ]; then
+    echo "已安装：$ROOTFS"; sed -n 2p "$ROOTFS/.proma-installed"; du -sh "$ROOTFS" 2>/dev/null | awk '{print "占用 "$1}'
+  else echo "未安装"; fi
+}
+
+cmd_remove() {
+  [ -d "$ROOTFS" ] || { echo "未安装"; return 0; }
+  chmod -R u+rwx "$ROOTFS" 2>/dev/null || true
+  rm -rf "$ROOTFS" "$ROOTFS.staging"
+  echo "已删除 $ROOTFS"
+}
+
+case "${1:-}" in
+  install) shift; cmd_install "$@" ;;
+  run|login) shift; cmd_run "$@" ;;
+  status) cmd_status ;;
+  remove|uninstall) cmd_remove ;;
+  *) sed -n '2,6p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+esac

@@ -13,7 +13,10 @@ object CoreEnv {
         env["HOME"] = home
         env["PREFIX"] = prefix
         env["TMPDIR"] = Paths.tmp(ctx).absolutePath
-        env["PATH"] = "$prefix/bin"
+        env["PATH"] = "$prefix/bin:${Paths.core(ctx).absolutePath}/bin"
+        env["PROOT_LOADER"] = "${ctx.applicationInfo.nativeLibraryDir}/libproot-loader.so"
+        if (File(ctx.applicationInfo.nativeLibraryDir, "libproot-loader32.so").exists()) env["PROOT_LOADER_32"] = "${ctx.applicationInfo.nativeLibraryDir}/libproot-loader32.so"
+        env["PROOT_TMP_DIR"] = "${Paths.tmp(ctx).absolutePath}/proot"
         env["LANG"] = "en_US.UTF-8"
         env["TERM"] = "xterm-256color"
         env["COLORTERM"] = "truecolor"
