@@ -1,0 +1,29 @@
+{
+  "name": "@proma/mobile",
+  "version": "0.1.0",
+  "description": "Proma 远程客户端：浏览器与安卓 App 共用的界面（复用 apps/electron 渲染进程，通过 WebSocket 连接 Proma Server）",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "brand": "bun run scripts/brand.ts",
+    "android:sync": "bun run build && bunx cap sync android",
+    "android:debug": "bun run android:sync && cd android && ./gradlew assembleDebug",
+    "android:release": "bun run android:sync && cd android && ./gradlew assembleRelease bundleRelease"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.0.0",
+    "@capacitor/app": "9.0.2",
+    "@capacitor/browser": "^9.0.0",
+    "@capacitor/core": "9.0.0",
+    "@capacitor/keyboard": "^9.0.0",
+    "@capacitor/local-notifications": "9.0.0",
+    "@capacitor/status-bar": "^9.0.0",
+    "@proma/electron": "workspace:*"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.0.0"
+  }
+}

@@ -1,0 +1,37 @@
+/* 远程客户端浮层：连接状态、远程对话框、关于页。独立于 Proma 主界面样式。 */
+#pm-root { position: fixed; inset: 0; pointer-events: none; z-index: 2147483000; font-family: Inter Variable, -apple-system, "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+#pm-root * { box-sizing: border-box; }
+.pm-banner { position: fixed; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top, 0px) + 6px); pointer-events: auto; padding: 6px 14px; border-radius: 999px; font-size: 13px; color: #fff; background: #b45309; box-shadow: 0 4px 16px rgba(0,0,0,.25); display: flex; gap: 10px; align-items: center; max-width: 92vw; }
+.pm-banner.online { background: #15803d; }
+.pm-banner button { background: rgba(255,255,255,.2); color: #fff; border: 0; border-radius: 999px; padding: 2px 10px; font-size: 12px; }
+.pm-fab { position: fixed; right: calc(env(safe-area-inset-right, 0px) + 10px); bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); width: 34px; height: 34px; border-radius: 50%; border: 0; pointer-events: auto; background: rgba(27,63,45,.85); color: #fff; font-size: 16px; box-shadow: 0 2px 10px rgba(0,0,0,.3); opacity: .55; }
+.pm-fab:active, .pm-fab:hover { opacity: 1; }
+.pm-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.45); pointer-events: auto; display: flex; align-items: flex-end; justify-content: center; }
+@media (min-width: 700px) { .pm-backdrop { align-items: center; } }
+.pm-sheet { background: #fff; color: #111; width: 100%; max-width: 560px; max-height: 88vh; border-radius: 16px 16px 0 0; padding: 16px 16px calc(env(safe-area-inset-bottom, 0px) + 16px); display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+@media (min-width: 700px) { .pm-sheet { border-radius: 16px; } }
+html.dark .pm-sheet { background: #1f2420; color: #e8ece9; }
+.pm-sheet h2 { margin: 0; font-size: 17px; }
+.pm-sheet p { margin: 0; font-size: 14px; line-height: 1.5; opacity: .85; word-break: break-word; }
+.pm-list { overflow: auto; flex: 1; border: 1px solid rgba(127,127,127,.25); border-radius: 10px; min-height: 120px; }
+.pm-item { display: flex; align-items: center; gap: 10px; padding: 11px 12px; border-bottom: 1px solid rgba(127,127,127,.15); font-size: 14px; cursor: pointer; user-select: none; }
+.pm-item.sel { background: rgba(34,139,84,.15); }
+.pm-item .pm-size { margin-left: auto; font-size: 12px; opacity: .6; }
+.pm-path { font-size: 12px; opacity: .7; word-break: break-all; font-family: ui-monospace, monospace; }
+.pm-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.pm-btn { flex: 1; min-height: 42px; border-radius: 10px; border: 1px solid rgba(127,127,127,.35); background: transparent; color: inherit; font-size: 15px; padding: 0 12px; }
+.pm-btn.primary { background: #1b6b45; color: #fff; border-color: #1b6b45; }
+.pm-btn.danger { color: #dc2626; }
+.pm-btn:disabled { opacity: .45; }
+.pm-input { width: 100%; min-height: 44px; border-radius: 10px; border: 1px solid rgba(127,127,127,.4); padding: 0 12px; font-size: 16px; background: transparent; color: inherit; }
+.pm-label { font-size: 13px; font-weight: 600; }
+.pm-error { color: #dc2626; font-size: 13px; }
+.pm-toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom, 0px) + 24px); background: #222; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 14px; pointer-events: auto; max-width: 90vw; box-shadow: 0 6px 20px rgba(0,0,0,.3); display: flex; gap: 12px; align-items: center; }
+.pm-toast a, .pm-toast button { color: #86efac; background: none; border: 0; font-size: 14px; text-decoration: underline; }
+/* 首次启动设置页 */
+.pm-setup { position: fixed; inset: 0; pointer-events: auto; background: linear-gradient(160deg, #1b3f2d, #0f1f17); color: #eef5f0; display: flex; align-items: center; justify-content: center; padding: calc(env(safe-area-inset-top, 0px) + 20px) 20px calc(env(safe-area-inset-bottom, 0px) + 20px); overflow: auto; }
+.pm-setup .pm-card { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 12px; }
+.pm-setup h1 { margin: 0 0 4px; font-size: 26px; }
+.pm-setup .pm-input { border-color: rgba(255,255,255,.35); }
+.pm-setup .pm-hint { font-size: 12px; opacity: .75; line-height: 1.5; }
+.pm-setup img { width: 72px; height: 72px; border-radius: 18px; }

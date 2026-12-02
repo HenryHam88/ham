@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2f7a55"/>
+      <stop offset="1" stop-color="#143224"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="0" fill="url(#g)"/>
+  <!-- 占位图标：口袋 + 星芒，可直接替换本文件 -->
+  <path d="M292 330h440a40 40 0 0 1 40 40v170c0 143-116 260-260 260S252 683 252 540V370a40 40 0 0 1 40-40z" fill="none" stroke="#e9f5ee" stroke-width="56" stroke-linejoin="round"/>
+  <path d="M512 420l28 72 72 28-72 28-28 72-28-72-72-28 72-28z" fill="#ffd166"/>
+</svg>

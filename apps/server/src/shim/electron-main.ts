@@ -516,7 +516,8 @@ export const dialog = {
     const res = await getShimHub().requestClient(clientId, 'save-dialog', options) as { canceled?: boolean; filePath?: string; mode?: 'download' | 'server' } | undefined
     if (!res || res.canceled) return { canceled: true }
     if (res.mode === 'server' && typeof res.filePath === 'string' && res.filePath) {
-      return { canceled: false, filePath: res.filePath }
+      const fp = res.filePath.startsWith('~/') ? join(homedir(), res.filePath.slice(2)) : res.filePath
+      return { canceled: false, filePath: fp }
     }
     // 默认：写到服务器导出目录，写完后推送给手机下载
     const fileName = basename(options.defaultPath || 'export') || 'export'

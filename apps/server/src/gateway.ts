@@ -128,7 +128,7 @@ export class Gateway {
         return
       }
       let msg: Record<string, unknown>
-      try { msg = JSON.parse(raw.toString()) as Record<string, unknown> } catch { return }
+      try { msg = JSON.parse(raw.toString(), argReviver) as Record<string, unknown> } catch { return }
 
       if (!conn) {
         if (msg.t !== 'hello') { ws.close(4002, 'expected hello'); return }
@@ -330,4 +330,12 @@ export function serialize(value: unknown): string {
     if (typeof v === 'bigint') return Number(v)
     return v
   })
+}
+
+/** 客户端发来的二进制参数（{__promaBytes: base64}）还原为 Buffer */
+function argReviver(_key: string, v: unknown): unknown {
+  if (v && typeof v === 'object' && typeof (v as { __promaBytes?: unknown }).__promaBytes === 'string') {
+    return Buffer.from((v as { __promaBytes: string }).__promaBytes, 'base64')
+  }
+  return v
 }
