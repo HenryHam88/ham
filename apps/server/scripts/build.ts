@@ -40,6 +40,12 @@ const serverAliasPlugin: Plugin = {
       if (a.importer.includes(join('apps', 'electron', 'src', 'main', 'lib'))) return { path: indexShimPath }
       return undefined
     })
+    // main/ipc.ts 等同级模块的 import('./index')（动态导入取 getMainWindow）：若不重定向，会把桌面版 index.ts 整个打进来，
+    // 首次调用时执行桌面 bootstrap → 二次注册 IPC → 「Attempted to register a second handler」→ 降级模式
+    b.onResolve({ filter: /^\.\/index$/ }, (a) => {
+      if (a.importer.endsWith(join('apps', 'electron', 'src', 'main', 'ipc.ts')) || /apps[\\/]electron[\\/]src[\\/]main[\\/][^\\/]+\.ts$/.test(a.importer)) return { path: indexShimPath }
+      return undefined
+    })
   },
 }
 

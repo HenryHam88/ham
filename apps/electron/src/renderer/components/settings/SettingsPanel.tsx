@@ -256,9 +256,23 @@ export function SettingsPanel({
     ];
   }, []);
 
+  // 窄屏（手机）：列表 → 详情 两级导航；md 以上保持桌面左右分栏
+  const [isNarrow, setIsNarrow] = React.useState(() => typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 767px)').matches)
+  const [narrowPane, setNarrowPane] = React.useState<'list' | 'detail'>('list')
+  React.useEffect(() => {
+    const mq = window.matchMedia?.('(max-width: 767px)')
+    if (!mq) return
+    const on = (): void => setIsNarrow(mq.matches)
+    mq.addEventListener?.('change', on)
+    return () => mq.removeEventListener?.('change', on)
+  }, [])
+  const activeTabLabel = tabs.find((t) => t.id === activeTab)?.label ?? '设置'
+  const showList = !isNarrow || narrowPane === 'list'
+  const showDetail = !isNarrow || narrowPane === 'detail'
+
   return (
     <div className="flex h-full min-h-0 flex-col bg-content-area text-foreground">
-      <div className="relative h-[35px] flex-shrink-0 bg-[hsl(var(--sidebar-surface))]">
+      <div className={cn("relative h-[35px] flex-shrink-0 bg-[hsl(var(--sidebar-surface))]", isNarrow && "hidden")}>
         <div
           aria-hidden="true"
           className="titlebar-drag-region pointer-events-none absolute inset-y-0 left-0"
@@ -269,12 +283,12 @@ export function SettingsPanel({
       {/* 主体：左导航 + 右内容 */}
       <div className="flex flex-1 min-h-0">
         {/* 左侧 Tab 导航 */}
-        <div className="flex h-full min-h-0 w-[277px] flex-shrink-0 flex-col border-r border-border/80 bg-[hsl(var(--sidebar-surface))] dark:border-border/70">
+        {showList && <div className={cn("flex h-full min-h-0 flex-shrink-0 flex-col bg-[hsl(var(--sidebar-surface))]", isNarrow ? "w-full" : "w-[277px] border-r border-border/80 dark:border-border/70")}>
           <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-3 pt-5 scrollbar-thin">
             {tabs.map((tab) => (
               <button
                 key={tab.id}
-                onClick={() => handleTabChange(tab.id)}
+                onClick={() => { handleTabChange(tab.id); if (isNarrow) setNarrowPane('detail') }}
                 className={cn(
                   "flex items-center gap-2 rounded-md px-3 py-2.5 text-sm transition-colors",
                   activeTab === tab.id
@@ -302,14 +316,24 @@ export function SettingsPanel({
               </span>
             </button>
           </div>
-        </div>
+        </div>}
 
-        {/* 右侧内容区域 */}
-        <ScrollArea className="min-w-0 flex-1 bg-content-area">
-          <div className="mx-auto w-full max-w-[1080px] px-5 py-8 pb-12 sm:px-8">
-            {renderTabContent(activeTab)}
-          </div>
-        </ScrollArea>
+        {/* 右侧内容区域（窄屏为全屏详情页，顶部带返回） */}
+        {showDetail && <div className="flex min-w-0 flex-1 flex-col">
+          {isNarrow && (
+            <div className="flex h-11 flex-shrink-0 items-center gap-1 border-b border-border/70 px-2">
+              <button type="button" aria-label="返回设置列表" onClick={() => setNarrowPane('list')} className="inline-flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground hover:bg-muted/60 hover:text-foreground">
+                <ArrowLeft size={18} />
+              </button>
+              <span className="truncate text-[15px] font-medium">{activeTabLabel}</span>
+            </div>
+          )}
+          <ScrollArea className="min-h-0 min-w-0 flex-1 bg-content-area">
+            <div className={cn("mx-auto w-full max-w-[1080px] pb-12", isNarrow ? "px-4 py-4" : "px-5 py-8 sm:px-8")}>
+              {renderTabContent(activeTab)}
+            </div>
+          </ScrollArea>
+        </div>}
       </div>
 
       {/* 退出拦截弹窗（侧边栏导航 / X 关闭 / Cmd+W） */}
