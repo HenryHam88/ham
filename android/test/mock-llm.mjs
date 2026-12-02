@@ -7,6 +7,7 @@
  *   [[bash:<命令>]]            → 调用 bash 工具
  *   [[write:<路径>|<内容>]]     → 调用 write 工具
  *   [[read:<路径>]]            → 调用 read 工具
+ *   [[tool:<名>|<JSON>]]      → 调用任意已提供的工具（参数为 JSON）
  *   其它                       → 回复“Mock 回复：<原文>”
  * 收到工具结果后回复“工具完成：<结果前 200 字>”。
  * 用法：node mock-llm.mjs [port=18080]；请求日志写到 stdout。
@@ -33,6 +34,8 @@ function decide(messages, tools) {
   const userText = textOf(last?.content)
   const pickTool = (n) => toolNames.find((t) => t.toLowerCase() === n) || toolNames.find((t) => t.toLowerCase().includes(n))
   let m
+  // [[tool:<工具名>|<JSON 参数>]]：调用任意工具（ExitPlanMode / AskUserQuestion 等审批类工具）
+  if ((m = userText.match(/\[\[tool:([A-Za-z_][\w-]*)\|([\s\S]*?)\]\]$/m)) && toolNames.includes(m[1])) { try { return { tool: m[1], args: JSON.parse(m[2]) } } catch { /* 参数非 JSON 时按普通文本回复 */ } }
   if ((m = userText.match(/\[\[bash:([\s\S]+?)\]\]/)) && pickTool('bash')) return { tool: pickTool('bash'), args: { command: m[1] } }
   if ((m = userText.match(/\[\[write:([^|\]]+)\|([\s\S]*?)\]\]/)) && pickTool('write')) return { tool: pickTool('write'), args: { path: m[1], content: m[2] } }
   if ((m = userText.match(/\[\[read:([^\]]+)\]\]/)) && pickTool('read')) return { tool: pickTool('read'), args: { path: m[1] } }

@@ -73,3 +73,11 @@
 - 终端（node-pty+bash 经 linker64）、node/git/rg/npm/npx、中文输出、Chat 全链路、Agent Bash/Write/Read 工具 + 持久化全部在应用域通过（mock 模型）。
 - 引导教程页窄屏修复（apps/electron OnboardingView，md 以上不变）；需重建 core 才进 APK。
 - 下一步：查 curl；界面设备截图（M0-run3/*.png 待看）；M4 终端 UI/Agent 浏览器；ipc-parity --runtime；M3 主界面截图；M5–M7。
+
+## 2026-12-03 08:00 (UTC+8)
+- 设备界面白屏根因（经 WebView CDP 抓取，android/test/device-cdp.mjs）：模拟器系统 WebView 为 Chromium 83，`Intl.Segmenter is not a constructor` → React 未挂载。
+  已修：vite target chrome83 + core-js 运行时补丁 + Intl.Segmenter 兼容实现（字素切分与原生一致）+ 宿主 WebView<83 时给更新指引。run4（含此修复）正在设备上跑，日志 device-run4.log。
+- 服务器 bundle 把桌面 index.ts 经 ipc.ts 的 import('./index') 打了进来 → 首次调用触发桌面 bootstrap → 重复注册 IPC → 降级模式（宿主内核已复现）。已修（build.ts 重定向），重建进行中（rebuild.log）。
+- 设置页窄屏两级导航（列表→详情）已改，待重建后复查；宿主渲染主界面序列 android/test/host-layout.mjs + host-seed.mjs（截图 M3-host-rendered/）。
+- device-verify 新增 m2p：计划模式拦截写操作、ExitPlanMode 拒绝/批准、AskUserQuestion 答案回传（mock 新增 [[tool:名|JSON]]）。未在设备上运行。
+- 下一步：等 rebuild → device-run SUITES="m0 m1 m2 m2p" → device-cdp 截主界面（ui-screens.mjs 序列）→ M4 → arm64 release。

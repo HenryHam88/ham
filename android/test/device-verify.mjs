@@ -90,7 +90,7 @@ if (all || suites.has('m0') || suites.has('m4')) {
     ok('终端 UTF-8 中文输出', r3.out.includes('中文测试') || r3.out.includes('\\u4e2d'), r3.out.slice(-120))
   }
 }
-if (all || suites.has('m1') || suites.has('m2')) {
+if (all || suites.has('m1') || suites.has('m2') || suites.has('m2p')) {
   const mockBase = process.env.MOCK_BASE || 'http://10.0.2.2:18080'
   const list = await c.inv('channel:list')
   let channel = list.v?.find?.((x) => x.name === 'Mock OpenAI')
@@ -148,6 +148,59 @@ if (all || suites.has('m2')) {
     await run('Agent read 工具读回', '[[read:verify-m2.txt]]', '你好 Android Agent')
     const sdk = await c.inv('agent:get-sdk-messages', sid)
     ok('Agent 消息持久化（agent:get-sdk-messages）', sdk.ok && JSON.stringify(sdk.v ?? '').includes('AGENT_42'), sdk.ok ? `${JSON.stringify(sdk.v).length}B` : sdk.e?.message)
+  }
+}
+if (all || suites.has('m2p')) {
+  // 审批流：计划模式拦截写操作 → ExitPlanMode 计划审批（拒绝 / 批准）→ AskUserQuestion 问答
+  const channel = JSON.parse(require_('/tmp/verify-channel.json'))
+  const s = await c.inv('agent:create-session', 'verify-approval', channel.id, workspace?.id)
+  ok('M2P 建会话', s.ok, s.ok ? s.v.id : s.e?.message)
+  const sid = s.v?.id
+  const sendA = async (msg) => { const from = c.events.length; const r = await c.inv('agent:send-message', { sessionId: sid, userMessage: msg, channelId: channel.id, modelId: 'mock-gpt', workspaceId: workspace?.id, startedAt: Date.now() }); return { r, from } }
+  const sessText = (from) => c.events.slice(from).filter((e) => JSON.stringify(e.a).includes(sid)).map((e) => JSON.stringify(e.a)).join('\n')
+  const waitDone = (from, ms = 400000) => waitEv((e) => (e.c === 'agent:stream:complete' || e.c === 'agent:stream:error') && c.events.indexOf(e) >= from && JSON.stringify(e.a).includes(sid), ms)
+  const waitText = async (from, re, ms) => { const end = Date.now() + ms; while (Date.now() < end) { const m = sessText(from).match(re); if (m) return m; await sleep(1000) } return null }
+  if (sid) {
+    let x = await sendA('[[bash:pwd]]'); await waitDone(x.from)
+    const cwd = sessText(x.from).match(/(\/data\/data\/ai\.proma\.android\/home\/[^"\\]+?)(?:\\\\n|\\n|")/)?.[1]
+    ok('M2P 会话工作目录', !!cwd, cwd)
+    const pm = await c.inv('agent:update-session-permission-mode', sid, 'plan')
+    ok('切换到计划模式（plan）', pm.ok, pm.ok ? '' : pm.e?.message)
+    x = await sendA('[[write:blocked-in-plan.txt|不应写入]]'); await waitDone(x.from)
+    const t1 = sessText(x.from)
+    ok('计划模式拦截写操作（Write 被拒绝）', /计划模式|plan mode|不允许|禁止|denied|blocked/i.test(t1) && !/工具完成：(Successfully|已写入|Wrote)/i.test(t1), (t1.match(/tool_result[^}]{0,200}/) || [''])[0].slice(0, 200))
+    const planFile = `${cwd}/plan/verify-plan.md`
+    x = await sendA(`[[write:${planFile}|# 计划\n1. 写入 approved.txt]]`); await waitDone(x.from)
+    x = await sendA(`[[tool:ExitPlanMode|${JSON.stringify({ plan: '写入 approved.txt', planFile })}]]`)
+    let m = await waitText(x.from, /exit_plan_mode_request[\s\S]*?"requestId":"([^"]+)"/, 300000)
+    ok('ExitPlanMode 产生审批请求', !!m, m ? m[1] : sessText(x.from).slice(-300))
+    if (m) {
+      const deny = await c.inv('agent:exit-plan-mode:respond', { requestId: m[1], action: 'deny' })
+      ok('审批：拒绝（deny）被受理', deny.ok, deny.ok ? '' : deny.e?.message)
+      await waitDone(x.from)
+      x = await sendA('[[write:after-deny.txt|x]]'); await waitDone(x.from)
+      ok('拒绝后仍在计划模式（写操作仍被拦截）', !/工具完成：(Successfully|已写入|Wrote)/i.test(sessText(x.from)) && /计划模式|plan mode|不允许|禁止|denied|blocked/i.test(sessText(x.from)), (sessText(x.from).match(/tool_result[^}]{0,160}/) || [''])[0])
+      x = await sendA(`[[tool:ExitPlanMode|${JSON.stringify({ plan: '写入 approved.txt', planFile })}]]`)
+      m = await waitText(x.from, /exit_plan_mode_request[\s\S]*?"requestId":"([^"]+)"/, 300000)
+      if (m) {
+        const ap = await c.inv('agent:exit-plan-mode:respond', { requestId: m[1], action: 'approve_bypass' })
+        ok('审批：批准（approve_bypass）被受理', ap.ok, ap.ok ? '' : ap.e?.message)
+        await waitDone(x.from)
+        ok('批准后退出计划模式（plan_mode_changed active=false）', /plan_mode_changed[\s\S]{0,200}"active":false/.test(sessText(x.from)), '')
+        x = await sendA('[[write:approved.txt|批准后写入]]'); await waitDone(x.from)
+        x = await sendA('[[read:approved.txt]]'); await waitDone(x.from)
+        ok('批准后写操作成功并可读回', sessText(x.from).includes('批准后写入'), '')
+      } else ok('第二次 ExitPlanMode 审批请求', false, '超时')
+    }
+    x = await sendA(`[[tool:AskUserQuestion|${JSON.stringify({ questions: [{ question: '选择部署目标', header: '目标', options: [{ label: '手机' }, { label: '平板' }] }] })}]]`)
+    m = await waitText(x.from, /ask_user_request[\s\S]*?"requestId":"([^"]+)"/, 300000)
+    ok('AskUserQuestion 产生问答请求', !!m, m ? m[1] : sessText(x.from).slice(-200))
+    if (m) {
+      const ans = await c.inv('agent:ask-user:respond', { requestId: m[1], answers: { '选择部署目标': '平板' } })
+      ok('问答：提交答案被受理', ans.ok, ans.ok ? '' : ans.e?.message)
+      await waitDone(x.from)
+      ok('答案回到 Agent（工具结果含“平板”）', /工具完成：[^"]*平板/.test(sessText(x.from)), (sessText(x.from).match(/工具完成：[^"]{0,120}/) || [''])[0])
+    }
   }
 }
 c.ws.close()
