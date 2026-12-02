@@ -5,7 +5,8 @@
  * 结果：控制台 ✅/❌，并写 JSON 到 /workspace/proma-android-shots/results-<suite>.json
  */
 import { execFileSync } from 'node:child_process'
-import { writeFileSync, mkdirSync } from 'node:fs'
+import { writeFileSync, mkdirSync, readFileSync } from 'node:fs'
+const require_ = (p) => readFileSync(p, 'utf8')
 import WebSocket from '/workspace/proma-android/node_modules/ws/index.js'
 
 const ADB = '/workspace/tools/android-sdk/platform-tools/adb'
@@ -101,6 +102,53 @@ if (all || suites.has('m1') || suites.has('m2')) {
   const dec = await c.inv('channel:decrypt-key', channel?.id)
   ok('渠道密钥可解密（safeStorage ↔ Keystore）', dec.ok && dec.v === 'sk-mock-key-123', dec.ok ? 'ok' : dec.e?.message)
   writeFileSync('/tmp/verify-channel.json', JSON.stringify(channel))
+}
+
+const waitEv = async (pred, ms) => { const end = Date.now() + ms; while (Date.now() < end) { const e = c.events.find(pred); if (e) return e; await sleep(500) } return null }
+const evText = (from, pred) => c.events.slice(from).filter(pred).map((e) => JSON.stringify(e.a)).join('')
+if (all || suites.has('m1')) {
+  const channel = JSON.parse(require_('/tmp/verify-channel.json'))
+  const conv = await c.inv('chat:create-conversation', 'verify-chat', 'mock-gpt', channel.id)
+  ok('IPC chat:create-conversation', conv.ok, conv.ok ? conv.v?.id : conv.e?.message)
+  if (conv.ok) {
+    const cid = conv.v.id
+    const from = c.events.length
+    const send = await c.inv('chat:send-message', { conversationId: cid, userMessage: '你好 Android M1', messageHistory: [], channelId: channel.id, modelId: 'mock-gpt' })
+    ok('IPC chat:send-message 受理', send.ok, send.ok ? '' : send.e?.message)
+    const done = await waitEv((e) => (e.c === 'chat:stream:complete' || e.c === 'chat:stream:error') && e.a?.[0]?.conversationId === cid, 180000)
+    ok('Chat 流式完成（mock 模型，经 10.0.2.2）', done?.c === 'chat:stream:complete', done ? JSON.stringify(done.a).slice(0, 200) : '超时')
+    const chunks = evText(from, (e) => e.c === 'chat:stream:chunk' && e.a?.[0]?.conversationId === cid)
+    ok('Chat 收到流式分块', chunks.includes('Mock'), chunks.slice(0, 200))
+    const msgs = await c.inv('chat:get-messages', cid)
+    const txt = JSON.stringify(msgs.v ?? '')
+    ok('Chat 消息持久化（用户+助手）', msgs.ok && txt.includes('你好 Android M1') && txt.includes('Mock 回复'), txt.slice(0, 200))
+    // 边界：不存在的渠道 → 明确错误（而不是挂起）
+    const bad = await c.inv('chat:send-message', { conversationId: cid, userMessage: 'x', messageHistory: [], channelId: 'no-such-channel', modelId: 'mock-gpt' })
+    const badEv = bad.ok ? await waitEv((e) => e.c === 'chat:stream:error' && e.a?.[0]?.conversationId === cid, 60000) : null
+    ok('边界：无效渠道给出错误', !bad.ok || !!badEv, bad.ok ? JSON.stringify(badEv?.a ?? '').slice(0, 160) : bad.e?.message)
+  }
+}
+if (all || suites.has('m2')) {
+  const channel = JSON.parse(require_('/tmp/verify-channel.json'))
+  const s = await c.inv('agent:create-session', 'verify-agent', channel.id, workspace?.id)
+  ok('IPC agent:create-session（M2）', s.ok, s.ok ? s.v?.id : s.e?.message)
+  if (s.ok) {
+    const sid = s.v.id
+    const run = async (label, msg, marker, ms = 400000) => {
+      const from = c.events.length
+      const r = await c.inv('agent:send-message', { sessionId: sid, userMessage: msg, channelId: channel.id, modelId: 'mock-gpt', workspaceId: workspace?.id, startedAt: Date.now() })
+      if (!r.ok) return ok(label, false, r.e?.message)
+      const done = await waitEv((e, i) => (e.c === 'agent:stream:complete' || e.c === 'agent:stream:error') && JSON.stringify(e.a).includes(sid) && c.events.indexOf(e) >= from, ms)
+      const txt = evText(from, (e) => JSON.stringify(e.a).includes(sid))
+      ok(label, done?.c === 'agent:stream:complete' && txt.includes(marker), done ? `${done.c} ${txt.length}B 含标记=${txt.includes(marker)}` : '超时')
+      return txt
+    }
+    await run('Agent bash 工具调用（mock，[[bash]]）', '[[bash:echo AGENT_$((6*7)); uname -m; git --version]]', 'AGENT_42')
+    await run('Agent write 工具（中文内容）', '[[write:verify-m2.txt|你好 Android Agent]]', '工具完成')
+    await run('Agent read 工具读回', '[[read:verify-m2.txt]]', '你好 Android Agent')
+    const sdk = await c.inv('agent:get-sdk-messages', sid)
+    ok('Agent 消息持久化（agent:get-sdk-messages）', sdk.ok && JSON.stringify(sdk.v ?? '').includes('AGENT_42'), sdk.ok ? `${JSON.stringify(sdk.v).length}B` : sdk.e?.message)
+  }
 }
 c.ws.close()
 mkdirSync('/workspace/proma-android-shots', { recursive: true })

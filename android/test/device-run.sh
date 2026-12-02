@@ -2,10 +2,10 @@
 # 设备端一条龙（后台运行）：等开机 → 推送安装 → AOT → 启动 → 等内核就绪 → 截图 → device-verify
 # 日志：/workspace/proma-android-logs/device-run.log；截图：/workspace/proma-android-shots/M0/
 source /workspace/tools/env.sh
-SHOTS=/workspace/proma-android-shots/M0; mkdir -p $SHOTS
+SHOTS=/workspace/proma-android-shots/${SHOT_DIR:-M0}; mkdir -p $SHOTS
 APK=/workspace/proma-android/apps/android/app/build/outputs/apk/x64/debug/app-x64-debug.apk
 ts() { date +%H:%M:%S; }
-shot() { adb exec-out screencap -p > "$SHOTS/$1.png" 2>/dev/null; echo "$(ts) 截图 $1"; }
+shot() { adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1; sleep 5; adb exec-out screencap -p > "$SHOTS/$1.png" 2>/dev/null; echo "$(ts) 截图 $1"; }
 echo "$(ts) 等待开机"
 adb wait-for-device
 until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; do sleep 20; done
@@ -30,8 +30,8 @@ for i in $(seq 1 240); do
   sleep 15
 done
 echo "$(ts) 内核就绪"; sleep 45; shot 12-ui-loaded
-echo "$(ts) 保存快照 unpacked"; adb emu avd snapshot save unpacked
-cd /workspace/proma-android/android/test && node device-verify.mjs m0 m1 2>&1
+[ "${SAVE_SNAPSHOT:-1}" = 1 ] && { echo "$(ts) 保存快照 unpacked"; adb emu avd snapshot save unpacked; }
+cd /workspace/proma-android/android/test && node device-verify.mjs ${SUITES:-m0 m1 m2} 2>&1
 shot 13-after-verify
 adb shell "run-as ai.proma.android tail -60 logs/core.log" > /workspace/proma-android-logs/device-core.log 2>&1
 echo "$(ts) DEVICE_RUN_DONE"
