@@ -1,1 +1,21 @@
-/* 小屏适配（待根据实际布局补充） */
+/* 移动端外壳与桌面组件的小屏修正 */
+html, body, #root { height: 100%; overscroll-behavior: none; }
+body { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.pm-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 10px; color: hsl(var(--foreground)); }
+.pm-icon-btn:active { background: hsl(var(--muted)); }
+/* 桌面专用的拖拽区 / 窗口控制 / 标题栏留白在移动端去掉 */
+.pm-mobile-shell [style*="-webkit-app-region"], .pm-mobile-shell .titlebar-drag-region { -webkit-app-region: none !important; }
+.pm-mobile-shell .crt-sidebar { width: 100%; }
+/* 触控目标至少 40px */
+.pm-layout-phone [role="tab"], .pm-layout-phone [role="menuitem"] { min-height: 40px; }
+/* 软键盘弹出时隐藏底部导航，给输入框留空间 */
+html.pm-keyboard .pm-bottom-nav { display: none; }
+/* 列表页侧栏占满宽度 */
+.pm-list-screen > * { width: 100% !important; max-width: none !important; }
+.pm-drawer > * { height: 100%; }
+/* 设置页在手机上单栏 */
+@media (max-width: 599px) {
+  .pm-mobile-shell .settings-nav { width: 100% !important; }
+  .pm-mobile-shell table { display: block; overflow-x: auto; }
+  .pm-mobile-shell pre { max-width: 100%; overflow-x: auto; }
+}

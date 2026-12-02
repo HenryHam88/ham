@@ -1,0 +1,114 @@
+#!/usr/bin/env node
+/**
+ * 本地模拟模型服务（OpenAI Chat Completions 与 Anthropic Messages，均支持流式与工具调用），
+ * 用于在没有真实 API Key 的情况下端到端验证 Chat / Agent 流程。所有经它验证的结果在报告中标注“mock”。
+ *
+ * 脚本化指令（写在用户消息里）：
+ *   [[bash:<命令>]]            → 调用 bash 工具
+ *   [[write:<路径>|<内容>]]     → 调用 write 工具
+ *   [[read:<路径>]]            → 调用 read 工具
+ *   其它                       → 回复“Mock 回复：<原文>”
+ * 收到工具结果后回复“工具完成：<结果前 200 字>”。
+ * 用法：node mock-llm.mjs [port=18080]；请求日志写到 stdout。
+ */
+import http from 'node:http'
+
+const port = Number(process.argv[2] || 18080)
+let seq = 0
+
+function textOf(content) {
+  if (typeof content === 'string') return content
+  if (Array.isArray(content)) return content.map((c) => c.text ?? c.content ?? '').map((x) => (typeof x === 'string' ? x : JSON.stringify(x))).join('\n')
+  return ''
+}
+
+function decide(messages, tools) {
+  const last = messages[messages.length - 1]
+  const toolNames = (tools || []).map((t) => t.name || t.function?.name).filter(Boolean)
+  const lastIsToolResult = last && (last.role === 'tool' || (Array.isArray(last.content) && last.content.some((c) => c.type === 'tool_result')))
+  if (lastIsToolResult) {
+    const r = last.role === 'tool' ? textOf(last.content) : textOf(last.content.find((c) => c.type === 'tool_result')?.content)
+    return { text: `工具完成：${r.slice(0, 200)}` }
+  }
+  const userText = textOf(last?.content)
+  const pickTool = (n) => toolNames.find((t) => t.toLowerCase() === n) || toolNames.find((t) => t.toLowerCase().includes(n))
+  let m
+  if ((m = userText.match(/\[\[bash:([\s\S]+?)\]\]/)) && pickTool('bash')) return { tool: pickTool('bash'), args: { command: m[1] } }
+  if ((m = userText.match(/\[\[write:([^|\]]+)\|([\s\S]*?)\]\]/)) && pickTool('write')) return { tool: pickTool('write'), args: { path: m[1], content: m[2] } }
+  if ((m = userText.match(/\[\[read:([^\]]+)\]\]/)) && pickTool('read')) return { tool: pickTool('read'), args: { path: m[1] } }
+  if (/标题|title/i.test(userText) && userText.length > 200) return { text: 'Mock 会话标题' }
+  return { text: `Mock 回复：${userText.slice(-300)}` }
+}
+
+function sse(res) { res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' }) }
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+function chunks(s) { const out = []; for (let i = 0; i < s.length; i += 6) out.push(s.slice(i, i + 6)); return out }
+
+async function openai(req, res, body) {
+  const d = decide(body.messages || [], body.tools)
+  const id = `chatcmpl-${++seq}`
+  const base = { id, object: 'chat.completion.chunk', created: Math.floor(Date.now() / 1000), model: body.model }
+  console.log(`[openai] ${body.model} msgs=${body.messages?.length} tools=${body.tools?.length ?? 0} → ${d.tool ? 'tool ' + d.tool : 'text'}`)
+  if (!body.stream) {
+    const message = d.tool ? { role: 'assistant', content: null, tool_calls: [{ id: `call_${seq}`, type: 'function', function: { name: d.tool, arguments: JSON.stringify(d.args) } }] } : { role: 'assistant', content: d.text }
+    res.writeHead(200, { 'content-type': 'application/json' })
+    res.end(JSON.stringify({ id, object: 'chat.completion', model: body.model, choices: [{ index: 0, message, finish_reason: d.tool ? 'tool_calls' : 'stop' }], usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 } }))
+    return
+  }
+  sse(res)
+  const send = (o) => res.write(`data: ${JSON.stringify({ ...base, ...o })}\n\n`)
+  send({ choices: [{ index: 0, delta: { role: 'assistant', content: '' } }] })
+  if (d.tool) {
+    send({ choices: [{ index: 0, delta: { tool_calls: [{ index: 0, id: `call_${seq}`, type: 'function', function: { name: d.tool, arguments: '' } }] } }] })
+    for (const c of chunks(JSON.stringify(d.args))) { send({ choices: [{ index: 0, delta: { tool_calls: [{ index: 0, function: { arguments: c } }] } }] }); await sleep(10) }
+    send({ choices: [{ index: 0, delta: {}, finish_reason: 'tool_calls' }] })
+  } else {
+    for (const c of chunks(d.text)) { send({ choices: [{ index: 0, delta: { content: c } }] }); await sleep(15) }
+    send({ choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] })
+  }
+  send({ choices: [], usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 } })
+  res.write('data: [DONE]\n\n')
+  res.end()
+}
+
+async function anthropic(req, res, body) {
+  const d = decide(body.messages || [], body.tools)
+  console.log(`[anthropic] ${body.model} msgs=${body.messages?.length} tools=${body.tools?.length ?? 0} → ${d.tool ? 'tool ' + d.tool : 'text'}`)
+  const id = `msg_${++seq}`
+  if (!body.stream) {
+    const content = d.tool ? [{ type: 'tool_use', id: `toolu_${seq}`, name: d.tool, input: d.args }] : [{ type: 'text', text: d.text }]
+    res.writeHead(200, { 'content-type': 'application/json' })
+    res.end(JSON.stringify({ id, type: 'message', role: 'assistant', model: body.model, content, stop_reason: d.tool ? 'tool_use' : 'end_turn', usage: { input_tokens: 10, output_tokens: 5 } }))
+    return
+  }
+  sse(res)
+  const ev = (type, o) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...o })}\n\n`)
+  ev('message_start', { message: { id, type: 'message', role: 'assistant', model: body.model, content: [], stop_reason: null, usage: { input_tokens: 10, output_tokens: 1 } } })
+  if (d.tool) {
+    ev('content_block_start', { index: 0, content_block: { type: 'tool_use', id: `toolu_${seq}`, name: d.tool, input: {} } })
+    for (const c of chunks(JSON.stringify(d.args))) { ev('content_block_delta', { index: 0, delta: { type: 'input_json_delta', partial_json: c } }); await sleep(10) }
+  } else {
+    ev('content_block_start', { index: 0, content_block: { type: 'text', text: '' } })
+    for (const c of chunks(d.text)) { ev('content_block_delta', { index: 0, delta: { type: 'text_delta', text: c } }); await sleep(15) }
+  }
+  ev('content_block_stop', { index: 0 })
+  ev('message_delta', { delta: { stop_reason: d.tool ? 'tool_use' : 'end_turn' }, usage: { output_tokens: 5 } })
+  ev('message_stop', {})
+  res.end()
+}
+
+http.createServer((req, res) => {
+  let raw = ''
+  req.on('data', (c) => { raw += c })
+  req.on('end', async () => {
+    let body = {}
+    try { body = raw ? JSON.parse(raw) : {} } catch { /* 忽略 */ }
+    const url = req.url || ''
+    try {
+      if (url.includes('/models')) { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ object: 'list', data: [{ id: 'mock-gpt', object: 'model' }, { id: 'mock-claude', object: 'model' }] })); return }
+      if (url.includes('/chat/completions')) return await openai(req, res, body)
+      if (url.includes('/messages')) return await anthropic(req, res, body)
+      res.writeHead(404); res.end('not found')
+    } catch (e) { console.error(e); try { res.end() } catch { /* 忽略 */ } }
+  })
+}).listen(port, '0.0.0.0', () => console.log(`mock-llm listening :${port}`))
