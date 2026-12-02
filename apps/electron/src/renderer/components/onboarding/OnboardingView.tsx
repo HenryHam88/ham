@@ -247,9 +247,9 @@ function GuideFeatureStep({ anchor, title, highlight, paragraphs, nextLabel, onN
   }, [])
 
   return (
-    <div className="flex h-full w-full items-stretch">
-      {/* 左侧：界面截图 + 指针 */}
-      <div ref={containerRef} className="relative flex h-full w-[calc(58%+80px)] shrink-0 items-center justify-center overflow-visible p-6">
+    <div className="flex h-full w-full flex-col items-stretch overflow-y-auto md:flex-row md:overflow-visible">
+      {/* 左侧：界面截图 + 指针（窄屏：上下堆叠，截图在上） */}
+      <div ref={containerRef} className="relative flex h-[42vh] w-full shrink-0 items-center justify-center overflow-visible p-4 md:h-full md:w-[calc(58%+80px)] md:p-6">
         {/* 左侧截图的四角定位标记，仅作为视觉边界，不参与图片布局。 */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-x-6 top-[10%] bottom-[10%] z-0">
           <span className="absolute left-0 top-0 h-7 w-7 border-l-2 border-t-2 border-[#1b3f2d]/70" />
@@ -340,8 +340,8 @@ function GuideFeatureStep({ anchor, title, highlight, paragraphs, nextLabel, onN
 
       {/* 右侧：科普讲解，保持章节标记、标题、正文和操作区的阅读节奏。 */}
       <div
-        className="relative flex flex-1 flex-col items-center justify-start px-8 pt-20 md:px-12 md:pt-24"
-        style={{ transform: 'translateY(clamp(0px, calc(133.333vh - 1000px), 200px))' }}
+        className="relative flex flex-1 flex-col items-center justify-start px-5 pb-8 pt-4 md:px-12 md:pb-0 md:pt-24"
+        style={typeof window !== 'undefined' && window.matchMedia?.('(min-width: 768px)').matches ? { transform: 'translateY(clamp(0px, calc(133.333vh - 1000px), 200px))' } : undefined}
       >
         {highlight && <ChapterMarker>{highlight}</ChapterMarker>}
         <h2 className="w-full max-w-lg text-left text-3xl font-light tracking-tight text-neutral-900 md:text-4xl">{title}</h2>
