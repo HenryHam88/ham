@@ -1,0 +1,312 @@
+package ai.proma.android.ui
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Intent
+import android.content.res.Configuration
+import android.graphics.Color
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.util.Log
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.webkit.ConsoleMessage
+import android.webkit.JavascriptInterface
+import android.webkit.PermissionRequest
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.ScrollView
+import android.widget.TextView
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.lifecycleScope
+import ai.proma.android.BuildConfig
+import ai.proma.android.R
+import ai.proma.android.browser.BrowserManager
+import ai.proma.android.core.NodeCore
+import ai.proma.android.core.Paths
+import ai.proma.android.host.ActivityBridge
+import ai.proma.android.host.HostRpcServer
+import ai.proma.android.host.SystemHandlers
+import ai.proma.android.system.CoreService
+import ai.proma.android.system.Notifications
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.io.File
+
+/**
+ * 主界面：系统 WebView 加载 Proma 渲染层（由本机内核在 127.0.0.1 提供），
+ * 内核未就绪时显示原生启动页（安装进度、错误与修复入口）。
+ */
+class MainActivity : ComponentActivity() {
+    private lateinit var root: FrameLayout
+    private var webView: WebView? = null
+    lateinit var browserLayer: FrameLayout
+        private set
+    private lateinit var splash: LinearLayout
+    private lateinit var statusText: TextView
+    private lateinit var detailText: TextView
+    private lateinit var progress: ProgressBar
+    private lateinit var actions: LinearLayout
+    private var loadedPort = 0
+    private var pendingRoute: String? = null
+    private var fileCallback: ValueCallback<Array<Uri>>? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        ActivityBridge.attach(this)
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        buildViews()
+        pendingRoute = intent?.getStringExtra("route")
+        CoreService.ensureRunning(this)
+        if (Build.VERSION.SDK_INT >= 33) lifecycleScope.launch {
+            try { ActivityBridge.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS)) } catch (_: Exception) {}
+        }
+        lifecycleScope.launch {
+            CoreService.core(this@MainActivity).state.collect { render(it) }
+        }
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                val wv = webView
+                if (wv == null || loadedPort == 0) { moveTaskToBack(true); return }
+                wv.evaluateJavascript("(function(){try{return !!(window.__promaBack&&window.__promaBack())}catch(e){return false}})()") { r ->
+                    if (r != "true") moveTaskToBack(true)
+                }
+            }
+        })
+    }
+
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    private fun isDark() = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+
+    private fun buildViews() {
+        root = FrameLayout(this)
+        browserLayer = FrameLayout(this).apply { visibility = View.GONE }
+        val bg = if (isDark()) Color.parseColor("#101412") else Color.parseColor("#FAF9F7")
+        val fg = if (isDark()) Color.parseColor("#E8EAE8") else Color.parseColor("#1F2420")
+        splash = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setBackgroundColor(bg)
+            setPadding(dp(32), dp(32), dp(32), dp(32))
+        }
+        splash.addView(ImageView(this).apply { setImageResource(R.mipmap.ic_launcher) }, LinearLayout.LayoutParams(dp(72), dp(72)))
+        splash.addView(TextView(this).apply { text = "Proma"; textSize = 26f; setTextColor(fg); gravity = Gravity.CENTER; setPadding(0, dp(12), 0, dp(4)) })
+        statusText = TextView(this).apply { text = "正在启动…"; textSize = 15f; setTextColor(fg); gravity = Gravity.CENTER }
+        splash.addView(statusText)
+        progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { isIndeterminate = true; max = 100 }
+        splash.addView(progress, LinearLayout.LayoutParams(dp(240), dp(16)).apply { topMargin = dp(16) })
+        detailText = TextView(this).apply { textSize = 12f; setTextColor(Color.GRAY); gravity = Gravity.CENTER; setPadding(0, dp(8), 0, 0); setTextIsSelectable(true) }
+        splash.addView(ScrollView(this).apply { addView(detailText) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { weight = 0f })
+        actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; visibility = View.GONE }
+        actions.addView(Button(this).apply { text = "重试"; setOnClickListener { CoreService.restart(this@MainActivity) } })
+        actions.addView(Button(this).apply { text = "修复运行时"; setOnClickListener { repairRuntime() } })
+        actions.addView(Button(this).apply { text = "分享日志"; setOnClickListener { shareLog() } })
+        splash.addView(actions)
+        root.addView(splash, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        root.addView(browserLayer, FrameLayout.LayoutParams(0, 0))
+        setContentView(root)
+        applySystemBars(String.format("#%06X", 0xFFFFFF and bg), isDark())
+        BrowserManager.attachLayer(this, browserLayer)
+    }
+
+    private fun render(s: NodeCore.State) {
+        when (s) {
+            is NodeCore.State.Installing -> showSplash("${s.stage}…", s.detail, s.percent)
+            NodeCore.State.Starting, NodeCore.State.Idle -> if (loadedPort == 0) showSplash("正在启动 Proma 内核…", "", -1)
+            is NodeCore.State.Restarting -> if (loadedPort == 0) showSplash("内核正在恢复…", s.reason, -1)
+            is NodeCore.State.Failed -> { showSplash("Proma 无法启动", s.message + "\n\n" + s.logTail.takeLast(1500), -1); actions.visibility = View.VISIBLE; progress.visibility = View.GONE }
+            is NodeCore.State.Ready -> loadUi(s.port)
+        }
+    }
+
+    private fun showSplash(title: String, detail: String, pct: Int) {
+        splash.visibility = View.VISIBLE
+        actions.visibility = View.GONE
+        progress.visibility = View.VISIBLE
+        statusText.text = title
+        detailText.text = detail
+        if (pct >= 0) { progress.isIndeterminate = false; progress.progress = pct } else progress.isIndeterminate = true
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun createWebView(): WebView {
+        val wv = WebView(this)
+        wv.setBackgroundColor(if (isDark()) Color.parseColor("#101412") else Color.parseColor("#FAF9F7"))
+        with(wv.settings) {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            databaseEnabled = true
+            mediaPlaybackRequiresUserGesture = false
+            allowFileAccess = false
+            allowContentAccess = false
+            textZoom = 100
+            cacheMode = WebSettings.LOAD_DEFAULT
+            userAgentString = "$userAgentString PromaAndroid/${BuildConfig.VERSION_NAME}"
+        }
+        wv.addJavascriptInterface(JsBridge(), "PromaAndroid")
+        wv.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                val u = request.url
+                if (u.host == "127.0.0.1" && u.port == loadedPort) return false
+                SystemHandlers.openExternal(this@MainActivity, u.toString())
+                return true
+            }
+            override fun onPageFinished(view: WebView, url: String) {
+                splash.visibility = View.GONE
+                pendingRoute?.let { openRoute(it); pendingRoute = null }
+            }
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                Log.w(TAG, "界面渲染进程退出（crash=${detail.didCrash()}），正在恢复")
+                (view.parent as? ViewGroup)?.removeView(view)
+                view.destroy()
+                webView = null
+                val port = loadedPort
+                loadedPort = 0
+                if (port > 0) loadUi(port)
+                return true
+            }
+        }
+        wv.webChromeClient = object : WebChromeClient() {
+            override fun onConsoleMessage(m: ConsoleMessage): Boolean {
+                if (m.messageLevel() == ConsoleMessage.MessageLevel.ERROR) Log.w("PromaWeb", "${m.message()} @${m.sourceId()}:${m.lineNumber()}")
+                return true
+            }
+            override fun onShowFileChooser(view: WebView, cb: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
+                fileCallback?.onReceiveValue(null)
+                fileCallback = cb
+                lifecycleScope.launch {
+                    val intent = params.createIntent().apply { if (params.mode == FileChooserParams.MODE_OPEN_MULTIPLE) putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true) }
+                    val (code, data) = try { ActivityBridge.startForResult(intent) } catch (_: Exception) { 0 to null }
+                    val uris = if (ActivityBridge.isOk(code) && data != null) {
+                        data.clipData?.let { c -> Array(c.itemCount) { c.getItemAt(it).uri } } ?: data.data?.let { arrayOf(it) }
+                    } else null
+                    fileCallback?.onReceiveValue(uris); fileCallback = null
+                }
+                return true
+            }
+            override fun onPermissionRequest(request: PermissionRequest) {
+                lifecycleScope.launch {
+                    val perms = ArrayList<String>()
+                    if (request.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) perms.add(Manifest.permission.RECORD_AUDIO)
+                    if (request.resources.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)) perms.add(Manifest.permission.CAMERA)
+                    val ok = perms.isEmpty() || ActivityBridge.requestPermissions(perms.toTypedArray())
+                    if (ok) request.grant(request.resources) else request.deny()
+                }
+            }
+        }
+        return wv
+    }
+
+    private fun loadUi(port: Int) {
+        if (port == loadedPort && webView != null) return
+        val wv = webView ?: createWebView().also {
+            webView = it
+            root.addView(it, 0, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        }
+        loadedPort = port
+        wv.loadUrl("http://127.0.0.1:$port/")
+    }
+
+    private fun openRoute(route: String) {
+        webView?.evaluateJavascript("window.__promaOpenRoute && window.__promaOpenRoute(${JSONObject.quote(route)})", null)
+    }
+
+    fun applySystemBars(color: String, dark: Boolean) {
+        try {
+            val c = Color.parseColor(color)
+            window.statusBarColor = c
+            window.navigationBarColor = c
+            val ctl = WindowInsetsControllerCompat(window, window.decorView)
+            ctl.isAppearanceLightStatusBars = !dark
+            ctl.isAppearanceLightNavigationBars = !dark
+        } catch (_: Exception) {}
+    }
+
+    private fun repairRuntime() {
+        lifecycleScope.launch(Dispatchers.IO) {
+            CoreService.core(this@MainActivity).stop()
+            File(Paths.prefix(this@MainActivity), ".proma-version").delete()
+            File(Paths.core(this@MainActivity), ".proma-version").delete()
+            withContext(Dispatchers.Main) { CoreService.restart(this@MainActivity) }
+        }
+    }
+
+    private fun shareLog() {
+        val log = File(Paths.logs(this), "core.log")
+        if (!log.exists()) return
+        lifecycleScope.launch { try { HostRpcServer.toJson(null); SystemHandlerShare.share(this@MainActivity, log) } catch (_: Exception) {} }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        intent.getStringExtra("route")?.let { if (loadedPort > 0) openRoute(it) else pendingRoute = it }
+        ShareIntake.handle(this, intent)
+    }
+
+    override fun onStart() { super.onStart(); HostRpcServer.emit("app.visibility", mapOf("visible" to true)) }
+    override fun onStop() { super.onStop(); HostRpcServer.emit("app.visibility", mapOf("visible" to false)) }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        HostRpcServer.emit("theme.changed", mapOf("dark" to isDark()))
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (!ActivityBridge.onActivityResult(requestCode, resultCode, data)) super.onActivityResult(requestCode, resultCode, data)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+        if (!ActivityBridge.onRequestPermissionsResult(requestCode, grantResults)) super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+    }
+
+    override fun onDestroy() {
+        ActivityBridge.detach(this)
+        BrowserManager.detachLayer(this)
+        webView?.destroy()
+        super.onDestroy()
+    }
+
+    /** 注入到渲染层的 window.PromaAndroid（仅本机界面页面可见；外部网页一律交给系统浏览器打开） */
+    inner class JsBridge {
+        @JavascriptInterface fun getConnection(): String {
+            val s = CoreService.core(this@MainActivity).state.value as? NodeCore.State.Ready ?: return "{}"
+            return JSONObject().put("serverUrl", "http://127.0.0.1:${s.port}").put("token", s.token).toString()
+        }
+        @JavascriptInterface fun openExternal(url: String) { runOnUiThread { SystemHandlers.openExternal(this@MainActivity, url) } }
+        @JavascriptInterface fun notify(title: String, body: String) {
+            Notifications.show(this@MainActivity, JSONObject().put("title", title).put("body", body).put("channel", Notifications.CH_AGENT))
+        }
+        @JavascriptInterface fun exitApp() { runOnUiThread { moveTaskToBack(true) } }
+        @JavascriptInterface fun setSystemBars(background: String, dark: Boolean) { runOnUiThread { applySystemBars(background, dark) } }
+        @JavascriptInterface fun haptic(kind: String) { runOnUiThread { root.performHapticFeedback(if (kind == "long") android.view.HapticFeedbackConstants.LONG_PRESS else android.view.HapticFeedbackConstants.KEYBOARD_TAP) } }
+        @JavascriptInterface fun setVisible(visible: Boolean) { HostRpcServer.emit("app.visibility", mapOf("visible" to visible)) }
+        @JavascriptInterface fun restartCore() { runOnUiThread { CoreService.restart(this@MainActivity) } }
+        @JavascriptInterface fun getInfo(): String = JSONObject()
+            .put("version", BuildConfig.VERSION_NAME).put("promaVersion", BuildConfig.PROMA_VERSION)
+            .put("sdk", Build.VERSION.SDK_INT).put("device", "${Build.MANUFACTURER} ${Build.MODEL}")
+            .put("abi", Build.SUPPORTED_ABIS.firstOrNull()).toString()
+    }
+
+    companion object { private const val TAG = "PromaMain" }
+}

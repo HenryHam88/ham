@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="new_agent" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/shortcut_new_agent">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="ai.proma.android" android:targetClass="ai.proma.android.ui.MainActivity">
+            <extra android:name="route" android:value="new:agent" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="new_chat" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/shortcut_new_chat">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="ai.proma.android" android:targetClass="ai.proma.android.ui.MainActivity">
+            <extra android:name="route" android:value="new:chat" />
+        </intent>
+    </shortcut>
+</shortcuts>

@@ -23,10 +23,8 @@ android {
         applicationId = "ai.proma.android"
         // 决策：最低 Android 10。
         minSdk = 29
-        // 侧载版沿用 Termux 的做法：targetSdk 28 才允许执行应用数据目录中的程序（W^X 豁免），
-        // 工具前缀（bash/git/node…）因此可以直接运行，无需 linker64 + LD_PRELOAD 改写 execve。
-        //noinspection ExpiredTargetSdkVersion
-        targetSdk = 28
+        // 符合 W^X：Node 从 nativeLibraryDir 执行；前缀中的工具经 termux-exec 改写为 linker64 启动。
+        targetSdk = 34
         versionCode = 1
         versionName = "$promaVersion-android.1"
         buildConfigField("String", "PROMA_VERSION", "\"$promaVersion\"")
@@ -86,7 +84,7 @@ android {
     lint {
         abortOnError = false
         checkReleaseBuilds = false
-        disable += setOf("ExpiredTargetSdkVersion", "OldTargetApi")
+        disable += setOf("OldTargetApi")
     }
 
     testOptions { unitTests.isReturnDefaultValues = true }

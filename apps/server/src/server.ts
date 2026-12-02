@@ -18,6 +18,10 @@ import { createHttpServer, getClientIp, registerDownload } from './http-server'
 import { Gateway } from './gateway'
 import { createPusher } from './push'
 import { bootstrapProma, shutdownProma } from './bootstrap'
+import { isAndroid, host } from './android/host-client'
+import { loadKeystoreMasterKey } from './android/keystore-key'
+import { setStorageKey } from './shim/electron-main'
+import { startAndroidIntegration } from './android/integration'
 
 const command = process.argv[2]
 
@@ -76,13 +80,24 @@ async function main(): Promise<void> {
     gateway!.handleUpgrade(req, socket, head, getClientIp(req, config.trustProxy))
   })
 
+  if (isAndroid) {
+    host.start()
+    const key = await loadKeystoreMasterKey(getServerDataDir())
+    if (key) setStorageKey(key)
+  }
   await bootstrapProma()
 
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject)
     server.listen(config.port, config.host, () => resolve())
   })
-  printBanner(firstToken, `http://${config.host}:${config.port}`)
+  if (isAndroid) {
+    // Kotlin 宿主据此判定内核就绪（NodeCore.kt）
+    console.log(`PROMA_READY ${config.port}`)
+    startAndroidIntegration()
+  } else {
+    printBanner(firstToken, `http://${config.host}:${config.port}`)
+  }
   log.info(`[启动] 日志文件：${logFile}；推送：${pusher.enabled ? '已启用' : '未配置'}；终端：${config.enableTerminal ? '已启用（需登录）' : '已关闭'}`)
   if (config.host === '0.0.0.0' || config.host === '::') {
     log.warn('[安全] 服务直接监听公网地址且未启用 HTTPS，令牌会以明文传输。强烈建议按文档配置 Caddy 反向代理（HTTPS）后改回 127.0.0.1。')

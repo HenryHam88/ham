@@ -35,9 +35,13 @@ object CoreEnv {
         env["ANDROID_STORAGE"] = "/storage"
         env["EXTERNAL_STORAGE"] = System.getenv("EXTERNAL_STORAGE") ?: "/sdcard"
         env["TZ"] = java.util.TimeZone.getDefault().id
-        // termux-exec：修正 #!/usr/bin/env、#!/bin/sh 等 shebang 到前缀
-        val preload = listOf("$prefix/lib/libtermux-exec-ld-preload.so", "$prefix/lib/libtermux-exec.so").firstOrNull { File(it).exists() }
+        // termux-exec（linker 变体）：拦截 execve，把前缀中的程序改为 /system/bin/linker64 <程序> 启动，
+        // 满足 Android 10+ 的 W^X 限制（数据目录文件不可直接 exec）；同时修正 #!/usr/bin/env 等 shebang。
+        val preload = listOf("$prefix/lib/libtermux-exec-linker-ld-preload.so", "$prefix/lib/libtermux-exec-ld-preload.so").firstOrNull { File(it).exists() }
         if (preload != null) env["LD_PRELOAD"] = preload
+        env["TERMUX_EXEC__SYSTEM_LINKER_EXEC__MODE"] = "force"
+        env["TERMUX__SE_PROCESS_CONTEXT"] = "u:r:untrusted_app:s0"
+        env["PROMA_NATIVE_LIB_DIR"] = ctx.applicationInfo.nativeLibraryDir
         env["PROMA_ANDROID"] = "1"
         env["PROMA_ANDROID_SDK"] = Build.VERSION.SDK_INT.toString()
         env["PROMA_ANDROID_DEVICE"] = "${Build.MANUFACTURER} ${Build.MODEL}"

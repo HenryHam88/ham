@@ -1,0 +1,96 @@
+#!/usr/bin/env node
+/**
+ * 打包 Proma 内核（proma-core.zip）并准备各 ABI 的原生件与 bootstrap：
+ *  core/ = server-dist（主进程、Agent/终端运行时、界面、资源）+ 外部依赖 node_modules 闭包
+ *  jniLibs/<abi>/libnode.so      ← Termux nodejs-lts 的 node（已改前缀），从 nativeLibraryDir 执行，符合 W^X
+ *  jniLibs/<abi>/libnodepty.so   ← 交叉编译的 node-pty 原生模块
+ *  assets/bootstrap-<arch>.zip   ← 工具前缀（去掉 usr/bin/node，由安装器链接到 libnode.so）
+ * 用法：node package-core.mjs
+ */
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, readdirSync, statSync, copyFileSync } from 'node:fs'
+import { join, dirname, resolve } from 'node:path'
+import { createHash } from 'node:crypto'
+import { execFileSync } from 'node:child_process'
+
+const repo = resolve(dirname(new URL(import.meta.url).pathname), '../..')
+const work = '/workspace/proma-android-work'
+const app = join(repo, 'apps/android/app/src')
+const serverDist = join(repo, 'apps/server/server-dist')
+const stage = join(work, 'core-stage')
+
+rmSync(stage, { recursive: true, force: true })
+mkdirSync(stage, { recursive: true })
+cpSync(serverDist, stage, { recursive: true, filter: (s) => !s.endsWith('.map') })
+
+// ---- node_modules 闭包 ----
+const roots = ['@earendil-works/pi-coding-agent', '@earendil-works/pi-agent-core', '@earendil-works/pi-ai', '@earendil-works/pi-tui', 'node-pty']
+const seen = new Set()
+function findPkg(name, fromDir) {
+  let dir = fromDir
+  while (true) {
+    const p = join(dir, 'node_modules', name)
+    if (existsSync(join(p, 'package.json'))) return p
+    const parent = dirname(dir)
+    if (parent === dir) return null
+    dir = parent
+  }
+}
+function copyPkg(name, fromDir) {
+  const src = findPkg(name, fromDir)
+  if (!src) { console.warn('  ! 缺少依赖', name, '（来自', fromDir, '）'); return }
+  const rel = src.slice(repo.length + 1)
+  if (seen.has(rel)) return
+  seen.add(rel)
+  const dest = join(stage, rel.replace(/^apps\/electron\//, ''))
+  cpSync(src, dest, { recursive: true, dereference: true, filter: (s) => {
+    const b = s.slice(src.length)
+    if (/\/node_modules(\/|$)/.test(b)) return false // 嵌套依赖单独复制
+    if (/\.(map|md|ts)$/.test(b) && !b.endsWith('.d.ts') && !/\/bin\//.test(b)) return !/\.(map|md)$/.test(b)
+    if (/\/(test|tests|__tests__|docs|example|examples)\//.test(b)) return false
+    if (/\/(prebuilds|build\/Release|deps|third_party)\//.test(b) && name === 'node-pty') return false
+    return true
+  } })
+  const pkg = JSON.parse(readFileSync(join(src, 'package.json'), 'utf8'))
+  for (const d of Object.keys({ ...(pkg.dependencies || {}), ...(pkg.optionalDependencies || {}) })) {
+    if (/^(@img\/|fsevents|@esbuild\/|@rollup\/|@biomejs\/|koffi$|@mariozechner\/clipboard)/.test(d)) continue
+    copyPkg(d, src)
+  }
+}
+for (const r of roots) copyPkg(r, join(repo, 'apps/electron'))
+console.log(`依赖包 ${seen.size} 个`)
+// node-pty 原生模块：安装器把 build/Release/pty.node 链接到 nativeLibraryDir/libnodepty.so
+mkdirSync(join(stage, 'node_modules/node-pty/build/Release'), { recursive: true })
+writeFileSync(join(stage, 'node_modules/node-pty/build/Release/.android-native'), 'libnodepty.so\n')
+writeFileSync(join(stage, 'package.json'), JSON.stringify({ name: 'proma-android-core', private: true, type: 'commonjs' }))
+
+function hashDir(dir) {
+  const h = createHash('sha256')
+  const walk = (d) => { for (const f of readdirSync(d).sort()) { const p = join(d, f); const st = statSync(p); if (st.isDirectory()) walk(p); else { h.update(p.slice(dir.length)); h.update(readFileSync(p)) } } }
+  walk(dir)
+  return h.digest('hex').slice(0, 16)
+}
+const coreVer = hashDir(stage)
+const mainAssets = join(app, 'main/assets')
+mkdirSync(mainAssets, { recursive: true })
+rmSync(join(mainAssets, 'proma-core.zip'), { force: true })
+execFileSync('python3', [join(repo, 'android/scripts/ziptool.py'), 'create', join(mainAssets, 'proma-core.zip'), stage])
+writeFileSync(join(mainAssets, 'proma-core.zip.version'), coreVer)
+console.log('proma-core.zip', (statSync(join(mainAssets, 'proma-core.zip')).size / 1e6).toFixed(1), 'MB 版本', coreVer)
+
+// ---- 各 ABI ----
+for (const [flavor, arch, abi] of [['arm64', 'aarch64', 'arm64-v8a'], ['x64', 'x86_64', 'x86_64']]) {
+  const src = join(work, 'termux', `bootstrap-${arch}.zip`)
+  const jni = join(app, flavor, 'jniLibs', abi)
+  const assets = join(app, flavor, 'assets')
+  mkdirSync(jni, { recursive: true }); mkdirSync(assets, { recursive: true })
+  copyFileSync(join(work, 'termux', `work-${arch}`, 'stage/usr/bin/node'), join(jni, 'libnode.so'))
+  copyFileSync(join(work, 'nodepty', arch, 'pty.node'), join(jni, 'libnodepty.so'))
+  const strip = '/workspace/tools/android-sdk/ndk/28.2.13676358/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip'
+  execFileSync(strip, ['--strip-unneeded', join(jni, 'libnodepty.so')])
+  const out = join(assets, `bootstrap-${arch}.zip`)
+  copyFileSync(src, out)
+  execFileSync('python3', [join(repo, 'android/scripts/ziptool.py'), 'delete', out, 'usr/bin/node'])
+  const ver = createHash('sha256').update(readFileSync(out)).digest('hex').slice(0, 16)
+  writeFileSync(`${out}.version`, ver)
+  console.log(flavor, 'bootstrap', (statSync(out).size / 1e6).toFixed(1), 'MB', ver)
+}

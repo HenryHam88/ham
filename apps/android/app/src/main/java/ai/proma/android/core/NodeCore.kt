@@ -104,7 +104,9 @@ class NodeCore(private val ctx: Context, private val scope: CoroutineScope) {
     private fun runOnce(): Int {
         val port = choosePort()
         val core = Paths.core(ctx)
-        val node = File(Paths.prefix(ctx), "bin/node")
+        // Node 本体放在 APK 原生库目录（nativeLibraryDir 可执行，符合 W^X）
+        val node = File(ctx.applicationInfo.nativeLibraryDir, "libnode.so")
+        RuntimeInstaller(ctx).linkNativeBinaries()
         if (!node.exists()) {
             _state.value = State.Failed("找不到内置 Node.js（${node.absolutePath}），请在设置中修复运行时。", "")
             stopping = true
@@ -120,7 +122,7 @@ class NodeCore(private val ctx: Context, private val scope: CoroutineScope) {
             "PROMA_CORE_DIR" to core.absolutePath,
             "NODE_OPTIONS" to "--max-old-space-size=1024",
         ))
-        val pb = ProcessBuilder(node.absolutePath, "--enable-source-maps", File(core, "server.cjs").absolutePath)
+        val pb = ProcessBuilder(node.absolutePath, File(core, "server.cjs").absolutePath)
             .directory(Paths.home(ctx))
             .redirectErrorStream(true)
         pb.environment().clear()

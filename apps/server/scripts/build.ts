@@ -21,6 +21,7 @@ const electronDir = join(repoRoot, 'apps/electron')
 const mobileDir = join(repoRoot, 'apps/mobile')
 const outDir = join(serverDir, 'server-dist')
 const args = new Set(process.argv.slice(2))
+const isAndroidTarget = args.has('--android')
 
 const electronPkg = JSON.parse(readFileSync(join(electronDir, 'package.json'), 'utf8')) as { version: string }
 const serverPkg = JSON.parse(readFileSync(join(serverDir, 'package.json'), 'utf8')) as { version: string }
@@ -33,6 +34,8 @@ const serverAliasPlugin: Plugin = {
   name: 'proma-server-alias',
   setup(b) {
     b.onResolve({ filter: /^electron$/ }, () => ({ path: shimPath }))
+    // 安卓：sharp（libvips）无 Android 预编译件，改用宿主 Bitmap 实现
+    if (isAndroidTarget) b.onResolve({ filter: /^sharp$/ }, () => ({ path: join(serverDir, 'src/android/sharp-android.ts') }))
     b.onResolve({ filter: /^\.\.\/index$/ }, (a) => {
       if (a.importer.includes(join('apps', 'electron', 'src', 'main', 'lib'))) return { path: indexShimPath }
       return undefined
@@ -45,7 +48,7 @@ const external = [
   '@earendil-works/pi-agent-core',
   '@earendil-works/pi-ai',
   '@earendil-works/pi-tui',
-  'sharp',
+  ...(isAndroidTarget ? [] : ['sharp']),
   'node-pty',
   'bufferutil',
   'utf-8-validate',

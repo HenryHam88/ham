@@ -5,7 +5,7 @@
  * - 外部链接/下载：交给系统浏览器（Chrome 负责下载文件）
  * - 状态栏、键盘
  */
-import { isNativeApp } from './settings'
+import { androidBridge, isNativeApp } from './settings'
 
 type CapPlugins = {
   App: typeof import('@capacitor/app').App
@@ -16,7 +16,7 @@ type CapPlugins = {
 
 let plugins: CapPlugins | null = null
 async function cap(): Promise<CapPlugins | null> {
-  if (!isNativeApp()) return null
+  if (!isNativeApp() || androidBridge()) return null
   if (plugins) return plugins
   const [{ App }, { Browser }, { LocalNotifications }, { StatusBar }] = await Promise.all([
     import('@capacitor/app'), import('@capacitor/browser'), import('@capacitor/local-notifications'), import('@capacitor/status-bar'),
@@ -26,6 +26,8 @@ async function cap(): Promise<CapPlugins | null> {
 }
 
 export async function openExternal(url: string): Promise<void> {
+  const a = androidBridge()
+  if (a) { a.openExternal(url); return }
   const p = await cap()
   if (p) { await p.Browser.open({ url }); return }
   window.open(url, '_blank', 'noopener')
@@ -33,6 +35,8 @@ export async function openExternal(url: string): Promise<void> {
 
 let notifId = 1
 export async function showLocalNotification(title: string, body: string): Promise<void> {
+  const a = androidBridge()
+  if (a) { a.notify(title, body); return }
   const p = await cap()
   if (p) {
     try {
@@ -78,6 +82,23 @@ let lastBack = 0
 export async function installNative(opts: { closeTopSheet: () => boolean; toast: (m: string) => void }): Promise<void> {
   installNotificationPolyfill()
   document.documentElement.classList.add(isNativeApp() ? 'pm-native' : 'pm-web')
+  const bridge = androidBridge()
+  if (bridge) {
+    // 返回键：Kotlin 调用 window.__promaBack()，返回 true 表示界面已处理
+    ;(window as unknown as { __promaBack: () => boolean }).__promaBack = () => {
+      if (opts.closeTopSheet()) return true
+      const open = document.querySelector('[role="dialog"][data-state="open"], [role="menu"][data-state="open"], [role="listbox"], [data-radix-popper-content-wrapper]')
+      if (open) {
+        const target = (document.activeElement as HTMLElement | null) ?? document.body
+        target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true }))
+        return true
+      }
+      const handler = (window as unknown as { __promaMobileBack?: () => boolean }).__promaMobileBack
+      return handler ? handler() : false
+    }
+    document.addEventListener('visibilitychange', () => bridge.setVisible?.(document.visibilityState === 'visible'))
+    return
+  }
   const p = await cap()
   if (!p) return
   try { await p.StatusBar.setOverlaysWebView({ overlay: false }) } catch { /* 部分机型不支持 */ }

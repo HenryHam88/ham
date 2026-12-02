@@ -709,6 +709,8 @@ export const webFrameMain = { fromId: (): null => null }
 // ─────────────────────────────── safeStorage（服务器密钥） ───────────────────────────────
 
 let storageKey: Buffer | null = null
+/** 安卓：启动时注入由 Keystore 解封的主密钥 */
+export function setStorageKey(key: Buffer): void { storageKey = key }
 function getStorageKey(): Buffer {
   if (storageKey) return storageKey
   const keyPath = join(getServerDataDir(), 'safe-storage.key')
@@ -724,7 +726,7 @@ function getStorageKey(): Buffer {
 export const safeStorage = {
   isEncryptionAvailable: (): boolean => true,
   isAsyncEncryptionAvailable: async (): Promise<boolean> => true,
-  getSelectedStorageBackend: (): string => 'proma_server_key',
+  getSelectedStorageBackend: (): string => (process.env.PROMA_ANDROID === '1' ? 'android_keystore' : 'proma_server_key'),
   setUsePlainTextEncryption: (): void => {},
   encryptString(plain: string): Buffer {
     const iv = randomBytes(12)
@@ -943,6 +945,9 @@ export type UtilityProcess = ShimUtilityProcess
 export const contextBridge = { exposeInMainWorld: (): void => {} }
 export const ipcRenderer = new EventEmitter()
 export const webUtils = { getPathForFile: (): string => '' }
+
+import { installAndroidOverrides } from '../android/overrides'
+installAndroidOverrides({ dialog, shell, clipboard, Notification: Notification as never, safeStorage, nativeTheme: nativeTheme as never })
 
 const electron = {
   app, BrowserWindow, BrowserView, WebContentsView, WebContents, ipcMain, dialog, shell, clipboard, Notification, screen,

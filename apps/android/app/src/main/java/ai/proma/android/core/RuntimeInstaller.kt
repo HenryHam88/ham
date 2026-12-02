@@ -60,6 +60,22 @@ class RuntimeInstaller(private val ctx: Context) {
         }
     }
 
+    /**
+     * 每次启动刷新指向 nativeLibraryDir 的链接（应用升级后该目录路径会变化）：
+     *  usr/bin/node → libnode.so；core/node_modules/node-pty/build/Release/pty.node → libnodepty.so
+     */
+    fun linkNativeBinaries() {
+        val lib = ctx.applicationInfo.nativeLibraryDir
+        fun link(target: String, path: File) {
+            path.parentFile?.mkdirs()
+            try { Os.readlink(path.absolutePath).let { if (it == target) return } } catch (_: Exception) {}
+            path.delete()
+            try { Os.symlink(target, path.absolutePath) } catch (e: Exception) { Log.w(TAG, "链接 $path 失败: ${e.message}") }
+        }
+        link("$lib/libnode.so", File(Paths.prefix(ctx), "bin/node"))
+        link("$lib/libnodepty.so", File(Paths.core(ctx), "node_modules/node-pty/build/Release/pty.node"))
+    }
+
     /** 首次运行建立 HOME、tmp 等目录与默认 shell 配置 */
     private fun finishLayout() {
         val home = Paths.home(ctx)

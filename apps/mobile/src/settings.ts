@@ -7,12 +7,40 @@ export interface ConnectionSettings {
 const KEY = 'proma-mobile-connection'
 const CLIENT_ID_KEY = 'proma-mobile-client-id'
 
+/** 安卓本地版：Kotlin 宿主注入的 JS 接口（ui/MainActivity.kt → PromaJsBridge） */
+export interface PromaAndroidBridge {
+  getConnection(): string
+  openExternal(url: string): void
+  notify(title: string, body: string): void
+  exitApp(): void
+  setSystemBars(background: string, dark: boolean): void
+  haptic(kind: string): void
+  setVisible?(visible: boolean): void
+  restartCore(): void
+  getInfo(): string
+}
+
+export function androidBridge(): PromaAndroidBridge | null {
+  return (window as unknown as { PromaAndroid?: PromaAndroidBridge }).PromaAndroid ?? null
+}
+
+export function isAndroidLocal(): boolean { return !!androidBridge() }
+
 export function isNativeApp(): boolean {
+  if (androidBridge()) return true
   const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor
   return !!cap?.isNativePlatform?.()
 }
 
 export function loadConnection(): ConnectionSettings | null {
+  const bridge = androidBridge()
+  if (bridge) {
+    try {
+      const c = JSON.parse(bridge.getConnection()) as ConnectionSettings
+      if (c.serverUrl && c.token) return c
+    } catch { /* 宿主尚未就绪 */ }
+    return null
+  }
   try {
     const raw = localStorage.getItem(KEY)
     if (!raw) return null
