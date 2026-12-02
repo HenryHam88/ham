@@ -46,3 +46,8 @@
 - 设备首跑：解压 bootstrap 17 分钟后失败 `Stream closed`（RuntimeInstaller.extractTermuxZip:120/180），staging 被清空。
 - 已提交：Kotlin BrowserManager（未上机）、wake-scheduler 闹钟唤醒、VERIFICATION.md、IPC 标注、x64 debug + arm64 release APK。
 - 现在：修复解压 + JVM 单测（真实 bootstrap zip）+ 提速/可续传；模拟器多线程 TCG、关动画、禁用重型系统应用、解压后快照。
+
+## 2026-12-03 05:56 (UTC+8)
+- ZipExtractor 重写 + 6 个 JVM 单测全部通过（真实 bootstrap：符号链接、可执行位、中断续传、版本切换、空间不足、路径穿越、SYMLINKS 回归）。
+- 模拟器换成 proma30（android-30 google_apis x86_64，多线程 TCG `-qemu -accel tcg,thread=multi`，6 核 6GB），冷启动约 22 分钟；设备名 emulator-5556。
+- 下一步：调优设备（关动画、禁用重型应用）→ 安装 → 启动解压 → 快照 → device-verify m0 m1。
