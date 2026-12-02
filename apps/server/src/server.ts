@@ -22,6 +22,7 @@ import { isAndroid, host } from './android/host-client'
 import { loadKeystoreMasterKey } from './android/keystore-key'
 import { setStorageKey } from './shim/electron-main'
 import { startAndroidIntegration } from './android/integration'
+import { startWakeScheduler } from './android/wake-scheduler'
 
 const command = process.argv[2]
 
@@ -95,6 +96,7 @@ async function main(): Promise<void> {
     // Kotlin 宿主据此判定内核就绪（NodeCore.kt）
     console.log(`PROMA_READY ${config.port}`)
     startAndroidIntegration()
+    startWakeScheduler()
   } else {
     printBanner(firstToken, `http://${config.host}:${config.port}`)
   }

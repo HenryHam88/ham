@@ -7,5 +7,5 @@
     "baseUrl": ".",
     "paths": { "electron": ["./src/shim/electron-main.ts"] }
   },
-  "include": ["src/android/**/*", "src/http-server.ts"]
+  "include": ["src/android/**/*", "src/http-server.ts", "src/server.ts"]
 }

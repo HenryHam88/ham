@@ -1344,6 +1344,12 @@ export function snoozePlanningReminder(id: string, minutes: number): PlanningRem
 function getReminder(id: string): PlanningReminder | undefined { const row = getDatabase().prepare('SELECT * FROM planning_reminders WHERE id=:id').get({ id }) as ReminderRow | undefined; return row ? reminderFromRow(row) : undefined }
 /** 读取提醒以在上层能力开关中核验其归属类型。 */
 export function getPlanningReminder(id: string): PlanningReminder | undefined { return getReminder(id) }
+/** 下一个尚未触发的提醒时间（安卓用于设置系统闹钟唤醒内核）；没有则返回 null */
+export function getNextPlanningReminderAt(now = Date.now()): number | null {
+  const row = getDatabase().prepare(`SELECT MIN(COALESCE(snoozed_until,trigger_at)) AS at FROM planning_reminders WHERE status='pending' AND last_notified_at IS NULL AND COALESCE(snoozed_until,trigger_at) > :now`).get({ now }) as { at?: number | null } | undefined
+  return typeof row?.at === 'number' ? row.at : null
+}
+
 export function listActivePlanningReminders(): ActivePlanningReminder[] {
   const rows = getDatabase().prepare(`SELECT * FROM planning_reminders WHERE status='pending' AND COALESCE(snoozed_until,trigger_at) <= :now ORDER BY COALESCE(snoozed_until,trigger_at)`).all({ now: Date.now() }) as ReminderRow[]
   return rows.flatMap((row): ActivePlanningReminder[] => { const target = row.target_type === 'todo' ? getTodo(row.target_id) : getCalendarEvent(row.target_id); if (!target) return []; return [{ ...reminderFromRow(row), targetTitle: target.title, group: target.group, tags: target.tags }] })
