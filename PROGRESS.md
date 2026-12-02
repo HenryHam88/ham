@@ -1,0 +1,36 @@
+# Proma Android 移植进度（续做用）
+
+> 最后更新：见 git log。每完成一个可验证的步骤就更新这里并提交。
+
+## 架构（已落地）
+- 包名 `ai.proma.android`，minSdk 29，**targetSdk 34**（W^X 合规方案，见 VERIFICATION.md「偏差记录」）。
+- Node 24.22.3（Termux nodejs-lts，前缀等长改写）作为 `jniLibs/<abi>/libnode.so`，从 nativeLibraryDir 执行。
+- 工具前缀 `/data/data/ai.proma.android/usr`（bootstrap-<arch>.zip，Termux 84 个包，前缀 `/data/data/com.termux/files`→`/data/data/ai.proma.android` 等长替换），
+  其中程序通过 termux-exec linker 变体（`LD_PRELOAD=libtermux-exec-linker-ld-preload.so`，`TERMUX_EXEC__SYSTEM_LINKER_EXEC__MODE=force`）以 `/system/bin/linker64` 启动。
+- Proma 内核 = `apps/server` 的 `--android` 构建（electron 兼容层 + 网关），打包为 `proma-core.zip`（含 pi-* 等 124 个外部依赖）。
+- 界面 = `apps/mobile` 的 Vite 构建（WebView 加载 `http://127.0.0.1:<持久端口>/`，令牌经 `window.PromaAndroid.getConnection()` 注入）。
+- Kotlin 宿主：`apps/android`（安装器、NodeCore、CoreService 前台服务、Host RPC 抽象套接字 + UID 校验、系统能力、日历、闹钟、DocumentsProvider、磁贴、分享）。
+
+## 构建步骤
+1. `bash`: `python3 android/prefix/build_prefix.py aarch64|x86_64 /workspace/proma-android-work/termux`（下载 Termux 包，生成 bootstrap zip）
+2. node-pty 交叉编译：见 VERIFICATION.md 附录（产物 `/workspace/proma-android-work/nodepty/<arch>/pty.node`）
+3. `cd apps/server && bun run scripts/build.ts --android --skip-cli`
+4. `node android/scripts/package-core.mjs`（生成 assets 与 jniLibs）
+5. `cd apps/android && source /workspace/tools/env.sh && ./gradlew assembleX64Debug assembleArm64Release`
+
+## 模拟器
+- 本机嵌套 KVM 创建 vCPU 失败（dmesg: kvm_spurious_fault），只能用 TCG 软件模拟：
+  `ANDROID_I_WANT_MY_TCG=yes emulator -avd proma35 -no-window -accel off -gpu swiftshader_indirect ...`（慢，但能启动）。
+
+## 状态
+- [x] M0 bootstrap 前缀（两个 ABI）
+- [x] M0 node-pty 交叉编译（未上机验证）
+- [x] M0 安卓宿主可编译，x86_64 debug APK 120MB
+- [ ] M0 模拟器上：安装 → 解压 → Node 启动 → 界面加载 → bash/git 经 linker64 运行 → 终端
+- [ ] M1 Chat 端到端（mock 模型服务）
+- [ ] M2 Agent 端到端（mock）
+- [ ] M3 手机/平板布局、深色模式
+- [ ] M4 终端（xterm.js+node-pty）、Agent 浏览器（WebView 自动化）
+- [ ] M5 日历/提醒/定时任务/远程桥
+- [ ] M6 Ubuntu proot、Office、SAF/Obsidian
+- [ ] M7 打磨、release 签名、VERIFICATION.md
