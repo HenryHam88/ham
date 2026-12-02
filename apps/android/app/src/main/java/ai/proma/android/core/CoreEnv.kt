@@ -28,6 +28,9 @@ object CoreEnv {
         env["TERMUX__PREFIX"] = prefix
         env["TERMUX__HOME"] = home
         env["TERMUX_APP__DATA_DIR"] = Paths.FIXED_DATA_DIR
+        // termux-exec 2.x 判断“程序是否在应用数据目录下”（决定是否改走 /system/bin/linker64）用的是 LEGACY_DATA_DIR，
+        // 默认编译值为 /data/data/com.termux；不设置则所有前缀程序直接 execve → SELinux execute_no_trans 拒绝（EACCES）
+        env["TERMUX_APP__LEGACY_DATA_DIR"] = Paths.FIXED_DATA_DIR
         env["TERMUX_VERSION"] = "0.118.3"
         env["ANDROID_DATA"] = "/data"
         env["ANDROID_ROOT"] = "/system"
