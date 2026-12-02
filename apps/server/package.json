@@ -1,0 +1,17 @@
+{
+  "name": "@proma/server",
+  "version": "0.1.0",
+  "description": "Proma 自托管服务器端：在 Linux 云服务器上无界面运行 Proma 主进程，通过 HTTP/WebSocket 向浏览器与安卓 App 提供完整界面",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun run scripts/build.ts",
+    "start": "node server-dist/server.cjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@proma/electron": "workspace:*",
+    "ws": "^8.19.0"
+  }
+}
