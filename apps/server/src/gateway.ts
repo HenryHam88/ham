@@ -334,6 +334,7 @@ export function serialize(value: unknown): string {
 
 /** 客户端发来的二进制参数（{__promaBytes: base64}）还原为 Buffer */
 function argReviver(_key: string, v: unknown): unknown {
+  if (v && typeof v === 'object' && (v as { __promaUndef?: unknown }).__promaUndef === 1 && Object.keys(v).length === 1) return undefined
   if (v && typeof v === 'object' && typeof (v as { __promaBytes?: unknown }).__promaBytes === 'string') {
     return Buffer.from((v as { __promaBytes: string }).__promaBytes, 'base64')
   }

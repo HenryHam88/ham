@@ -92,6 +92,7 @@ export class Transport {
         if (p.sent) { this.pending.delete(id); p.reject(new Error('与服务器的连接中断，请求结果未知，请重试')) }
       }
       if (e.code === 4003) { this.setState('auth-failed', '访问令牌无效或已被重置'); return }
+      if (e.code === 4004) { this.setState('offline', '本页面已在另一个窗口重新连接'); return }
       this.scheduleReconnect(e.reason || `连接已断开（${e.code}）`)
     }
     ws.onerror = () => { /* 由 onclose 处理 */ }
@@ -254,7 +255,7 @@ function sanitizeArgs(args: unknown[]): unknown[] {
       return { __promaBytes: btoa(s) }
     }
     if (v instanceof ArrayBuffer) return walk(new Uint8Array(v))
-    if (Array.isArray(v)) return v.map(walk)
+    if (Array.isArray(v)) return v.map((x) => (x === undefined ? { __promaUndef: 1 } : walk(x)))
     if (v && typeof v === 'object' && !(v instanceof Date)) {
       if (typeof File !== 'undefined' && v instanceof File) return { name: v.name, size: v.size, type: v.type }
       const o: Record<string, unknown> = {}
@@ -263,5 +264,9 @@ function sanitizeArgs(args: unknown[]): unknown[] {
     }
     return v
   }
-  return args.map(walk)
+  // JSON 会把数组里的 undefined 变成 null，而很多处理器用 === undefined 判断"未传参"：
+  // 去掉末尾的 undefined，中间的用标记占位，服务器端还原
+  const out = args.map((a) => (a === undefined ? { __promaUndef: 1 } : walk(a)))
+  while (out.length && (out[out.length - 1] as { __promaUndef?: number })?.__promaUndef === 1) out.pop()
+  return out
 }

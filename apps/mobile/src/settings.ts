@@ -45,7 +45,13 @@ export function getClientId(): string {
     id = (crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`).replace(/[^\w-]/g, '')
     localStorage.setItem(CLIENT_ID_KEY, id)
   }
-  return id
+  // 同一设备可能同时开多个标签页/内嵌页：每个标签页再带一个独立后缀，避免互相"顶掉"
+  let tab = sessionStorage.getItem('proma-mobile-tab-id')
+  if (!tab) {
+    tab = Math.random().toString(36).slice(2, 8)
+    sessionStorage.setItem('proma-mobile-tab-id', tab)
+  }
+  return `${id.slice(0, 40)}-${tab}`
 }
 
 /** 网页版从服务器本身打开时，默认服务器地址就是当前页面地址 */
