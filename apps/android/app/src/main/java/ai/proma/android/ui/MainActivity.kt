@@ -218,8 +218,33 @@ class MainActivity : ComponentActivity() {
         return wv
     }
 
+    /** 界面要求的最低系统 WebView（Chromium 主版本）；与 apps/mobile vite build.target 及 polyfills.ts 一致 */
+    private val minWebViewMajor = 83
+
+    private fun webViewMajor(): Pair<String, Int> {
+        val pkg = try { WebView.getCurrentWebViewPackage() } catch (_: Exception) { null }
+        val ver = pkg?.versionName ?: ""
+        return (pkg?.packageName ?: "") to (ver.substringBefore('.').toIntOrNull() ?: 0)
+    }
+
     private fun loadUi(port: Int) {
         if (port == loadedPort && webView != null) return
+        val (wvPkg, major) = webViewMajor()
+        if (major in 1 until minWebViewMajor) {
+            statusText.text = "系统 WebView 版本过低（$major），需要 $minWebViewMajor 或更高"
+            detailText.text = "请在应用商店更新「Android System WebView」或「Chrome」后重新打开 Proma。\n当前：$wvPkg"
+            progress.visibility = View.GONE
+            actions.visibility = View.VISIBLE
+            if (actions.findViewWithTag<View>("wv-update") == null) actions.addView(Button(this).apply {
+                tag = "wv-update"; text = "更新 WebView"
+                setOnClickListener {
+                    val target = wvPkg.ifEmpty { "com.google.android.webview" }
+                    try { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=$target"))) }
+                    catch (_: Exception) { try { startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$target"))) } catch (_: Exception) {} }
+                }
+            })
+            return
+        }
         val wv = webView ?: createWebView().also {
             webView = it
             root.addView(it, 0, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))

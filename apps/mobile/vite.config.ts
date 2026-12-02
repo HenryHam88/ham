@@ -25,6 +25,8 @@ export default defineConfig({
     outDir: process.env.PROMA_WEB_OUT || resolve(__dirname, 'web-dist'),
     emptyOutDir: true,
     chunkSizeWarningLimit: 8000,
+    // 最低支持 Chromium 83 的系统 WebView（运行时 API 见 src/polyfills.ts）
+    target: ['chrome83', 'safari14'],
   },
   resolve: {
     alias: [

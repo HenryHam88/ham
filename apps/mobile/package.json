@@ -21,7 +21,8 @@
     "@capacitor/keyboard": "^9.0.0",
     "@capacitor/local-notifications": "9.0.0",
     "@capacitor/status-bar": "^9.0.0",
-    "@proma/electron": "workspace:*"
+    "@proma/electron": "workspace:*",
+    "core-js": "3"
   },
   "devDependencies": {
     "@capacitor/cli": "9.0.0"

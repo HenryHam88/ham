@@ -4,6 +4,7 @@
  * 2. 建立 WebSocket 连接，安装 electron 兼容层，执行桌面版 preload（生成 window.electronAPI）
  * 3. 加载桌面版 Proma 界面（apps/electron/src/renderer/main.tsx）
  */
+import './polyfills'
 import { Transport, setRewriteBase } from './transport'
 import { bindTransport } from './electron-renderer-shim'
 import { loadConnection, clearConnection } from './settings'
