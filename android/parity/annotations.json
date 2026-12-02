@@ -1,1 +1,31 @@
-{"rules":[]}
+{
+  "rules": [
+    { "pattern": "^window:(minimize|maximize|close|is-maximized|is-focused)$", "status": "移动端无意义", "note": "安卓无桌面窗口；兼容层返回固定值（已最大化/聚焦），close 走返回键逻辑" },
+    { "pattern": "^(dock-badge|app-icon):", "status": "移动端无意义", "note": "无 Dock/应用图标切换；安卓通知角标由通知渠道自动处理" },
+    { "pattern": "^windows-agent-island:|^agent-island:", "status": "移动端无意义", "note": "桌面悬浮岛；安卓以前台服务通知 + 完成通知替代" },
+    { "pattern": "^quick-task:(reregister-global-shortcuts|get-global-shortcut-registration-status)$", "status": "移动端无意义", "note": "无全局快捷键；以快捷设置磁贴与 App Shortcuts 替代" },
+    { "pattern": "^quick-task:(submit|hide)$", "status": "安卓覆盖", "note": "快捷任务由磁贴/分享/App Shortcut 进入主界面提交" },
+    { "pattern": "^updater:", "status": "降级", "note": "侧载版不自动安装更新；可检查 GitHub Release 并跳转下载 APK" },
+    { "pattern": "^installer:", "status": "降级", "note": "桌面安装包下载/启动不适用；安卓更新走 APK 下载 + 系统安装器" },
+    { "pattern": "^github-release:", "status": "原样", "note": "上游代码原样运行（网络请求）" },
+    { "pattern": "^voice-dictation:", "status": "降级", "note": "桌面悬浮听写窗不适用；输入框可用系统输入法语音输入；设置读写原样" },
+    { "pattern": "^shell:open-external$", "status": "安卓覆盖", "note": "Host RPC → Intent.ACTION_VIEW（Custom Tabs/系统浏览器）" },
+    { "pattern": "^shell:(show-item-in-folder|system-open-file|get-default-app-for-file)$", "status": "安卓覆盖", "note": "FileProvider + ACTION_VIEW / 文件管理器（DocumentsProvider 暴露 home）" },
+    { "pattern": "^shell:scan-editors$", "status": "移动端无意义", "note": "无桌面编辑器；返回空列表，界面隐藏“用编辑器打开”" },
+    { "pattern": "^clipboard:", "status": "安卓覆盖", "note": "Host RPC → ClipboardManager" },
+    { "pattern": "^scratch-pad:choose-export-path$|^agent:open-(folder|file-or-folder)-dialog$", "status": "安卓覆盖", "note": "SAF 选择器（ACTION_OPEN_DOCUMENT(_TREE) / CREATE_DOCUMENT），可映射为真实路径时返回路径" },
+    { "pattern": "^scratch-pad:copy-image$|^agent:write-clipboard-preview$", "status": "安卓覆盖", "note": "图片写入剪贴板经 FileProvider content URI" },
+    { "pattern": "^screenshot:capture$", "status": "降级", "note": "桌面区域截图不适用；安卓用系统截图后经分享/附件导入" },
+    { "pattern": "^agent:(open-browser|close-browser|create-browser-tab|close-browser-tab|select-browser-tab|navigate-browser|go-back-browser|go-forward-browser|reload-browser|minimize-browser|set-browser-layout|get-browser-state|list-browser-tabs)$", "status": "安卓覆盖", "note": "上游 browser-controller 原样运行；WebContentsView→系统 WebView 叠加层，debugger→WebView 真实 CDP（见 VERIFICATION.md 偏差 5）" },
+    { "pattern": "^agent:(show-in-folder|show-attached-in-folder|open-skill-folder|open-folder-in-terminal)$", "status": "安卓覆盖", "note": "打开内置文件浏览/终端面板，或系统文件管理器（DocumentsProvider）" },
+    { "pattern": "^agent:(open-workspace-memory-window|confirm-workspace-memory-window-close|workspace-memory-window-ready)$", "status": "安卓覆盖", "note": "独立窗口改为全屏面板" },
+    { "pattern": "^preview:(open-detached|get-detached-data)$", "status": "安卓覆盖", "note": "独立预览窗口改为全屏预览页" },
+    { "pattern": "^migration:open-data-folder$", "status": "安卓覆盖", "note": "打开 DocumentsProvider 中的数据目录" },
+    { "pattern": "^proxy:detect-system$", "status": "安卓覆盖", "note": "Host RPC 读取系统 HTTP 代理（ConnectivityManager.getDefaultProxy）" },
+    { "pattern": "^file:office-to-html$|^file:prepare-pdf-preview$", "status": "原样", "note": "上游纯 JS 实现原样运行（mammoth/xlsx 等）；PDF 用 WebView 内置 pdf.js 预览" },
+    { "pattern": "^terminal:", "status": "原样", "note": "node-pty 交叉编译为 libnodepty.so；子进程经 termux-exec/linker64 启动（W^X 合规）" },
+    { "pattern": "^settings:get-system-theme$", "status": "安卓覆盖", "note": "nativeTheme ← Host RPC（Configuration.uiMode），系统切换深浅色时推送" },
+    { "pattern": "^runtime:", "status": "原样", "note": "Bun/Node/Git 检测改为内置前缀中的 node/git（bootstrap）" },
+    { "pattern": "^environment:check$", "status": "原样", "note": "检测内置前缀中的工具链" }
+  ]
+}
