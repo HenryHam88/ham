@@ -5,17 +5,14 @@ import android.os.StatFs
 import android.system.Os
 import android.util.Log
 import ai.proma.android.BuildConfig
-import java.io.BufferedInputStream
 import java.io.File
-import java.io.FileOutputStream
-import java.util.zip.ZipInputStream
 
 /**
  * 运行时安装器：把 APK 内的两个压缩包解压到数据目录。
  *  - bootstrap-<arch>.zip → usr/（bash、coreutils、git、ripgrep、Node 24 …，Termux 格式，含 SYMLINKS.txt）
  *  - proma-core.zip       → core/（Proma 主进程打包产物、Agent 运行时、界面静态文件、默认 Skills）
  *
- * 安全升级：先解压到 *.staging，校验通过后原子替换；中途被杀进程下次启动会从头重来，不会留下半套运行时。
+ * 安全升级：先解压到 *.staging，完成后原子替换；中途被杀进程下次启动从断点续传（ZipExtractor），不会启用半套运行时。
  */
 class RuntimeInstaller(private val ctx: Context) {
     data class Progress(val stage: String, val percent: Int, val detail: String = "")
@@ -95,88 +92,36 @@ class RuntimeInstaller(private val ctx: Context) {
         }
     }
 
+    private val platform = object : ZipExtractor.Platform {
+        override fun chmod(path: String, mode: Int) = Os.chmod(path, mode)
+        override fun symlink(target: String, path: String) = Os.symlink(target, path)
+        override fun freeBytes(dir: File): Long = try { StatFs((if (dir.exists()) dir else ctx.dataDir).absolutePath).availableBytes } catch (_: Exception) { -1L }
+    }
+
     private fun extractTermuxZip(
         asset: String, target: File, version: String, label: String,
         from: Int, to: Int, onProgress: (Progress) -> Unit,
     ) {
-        val staging = File(target.parentFile, target.name + ".staging")
-        staging.deleteRecursively()
-        staging.mkdirs()
-        val totalBytes = try { ctx.assets.openFd(asset).use { it.length } } catch (_: Exception) { -1L }
-        var readBytes = 0L
+        val length = try { ctx.assets.openFd(asset).use { it.length } } catch (_: Exception) { -1L }
         var lastPct = -1
-        val symlinks = ArrayList<Pair<String, String>>()
+        val t0 = System.currentTimeMillis()
         try {
-            val counting = object : java.io.FilterInputStream(BufferedInputStream(ctx.assets.open(asset), 1 shl 16)) {
-                override fun read(b: ByteArray, off: Int, len: Int): Int {
-                    val n = super.read(b, off, len)
-                    if (n > 0) readBytes += n
-                    return n
-                }
-            }
-            ZipInputStream(counting).use { zip ->
-                val buf = ByteArray(1 shl 16)
-                while (true) {
-                    val e = zip.nextEntry ?: break
-                    val name = e.name
-                    if (name.contains("..")) throw InstallException("压缩包含非法路径：$name")
-                    if (name == "SYMLINKS.txt") {
-                        zip.bufferedReader().readLines().forEach { line ->
-                            val parts = line.split("←")
-                            if (parts.size == 2) symlinks.add(parts[0] to parts[1])
-                        }
-                        continue
-                    }
-                    val out = File(staging, name)
-                    if (e.isDirectory) { out.mkdirs(); continue }
-                    out.parentFile?.mkdirs()
-                    var magicExec = false
-                    var first = true
-                    FileOutputStream(out).use { fos ->
-                        while (true) {
-                            val n = zip.read(buf)
-                            if (n < 0) break
-                            if (first && n >= 2) {
-                                first = false
-                                magicExec = (buf[0] == '#'.code.toByte() && buf[1] == '!'.code.toByte()) ||
-                                    (n >= 4 && buf[0] == 0x7f.toByte() && buf[1] == 'E'.code.toByte() && buf[2] == 'L'.code.toByte() && buf[3] == 'F'.code.toByte())
-                            }
-                            fos.write(buf, 0, n)
-                        }
-                    }
-                    // Termux bootstrap 惯例：bin/、libexec/、lib/apt 等目录下的文件需要可执行权限
-                    val executable = magicExec || name.startsWith("usr/bin/") || name.startsWith("bin/") || name.contains("/libexec") ||
-                        name.startsWith("libexec/") || name.endsWith(".so") || name.contains(".so.") ||
-                        name.startsWith("lib/apt/") || name.contains("/bin/")
-                    Os.chmod(out.absolutePath, if (executable) 448 /*0700*/ else 384 /*0600*/)
-                    if (totalBytes > 0) {
-                        val pct = from + ((to - from) * readBytes / totalBytes).toInt()
-                        if (pct != lastPct) { lastPct = pct; onProgress(Progress(label, pct, name.substringAfterLast('/'))) }
-                    }
-                }
-            }
-            // bootstrap 的路径以 usr/ 开头，目标就是 usr 本身时去掉一层
-            val root = if (File(staging, "usr").isDirectory && target.name == "usr") File(staging, "usr") else staging
-            for ((linkTarget, linkPath) in symlinks) {
-                val rel = if (target.name == "usr" && linkPath.startsWith("usr/")) linkPath.removePrefix("usr/") else linkPath
-                val f = File(root, rel)
-                f.parentFile?.mkdirs()
-                f.delete()
-                Os.symlink(linkTarget, f.absolutePath)
-            }
-            File(root, ".proma-version").writeText(version)
-            val old = File(target.parentFile, target.name + ".old")
-            old.deleteRecursively()
-            if (target.exists() && !target.renameTo(old)) throw InstallException("无法替换旧版本目录 ${target.name}")
-            if (!root.renameTo(target)) throw InstallException("无法启用新版本目录 ${target.name}")
-            staging.deleteRecursively()
-            Thread { old.deleteRecursively() }.start()
-            Log.i(TAG, "$asset 安装完成：$target（版本 $version）")
-        } catch (e: InstallException) {
-            staging.deleteRecursively()
-            throw e
+            val r = ZipExtractor(platform).extract(
+                openAsset = { ctx.assets.open(asset) },
+                assetLength = length,
+                target = target,
+                version = version,
+                workDir = File(ctx.cacheDir, "runtime-zips"),
+                progress = { done, total, current ->
+                    val pct = if (total > 0) from + ((to - from) * done / total).toInt() else from
+                    if (pct != lastPct) { lastPct = pct; onProgress(Progress(label, pct, current)) }
+                },
+            )
+            Log.i(TAG, "$asset 安装完成：$target（版本 $version，文件 ${r.files}，续传跳过 ${r.skipped}，链接 ${r.symlinks}，耗时 ${System.currentTimeMillis() - t0} ms）")
+        } catch (e: ZipExtractor.ExtractException) {
+            // 不清空 staging：下次启动从断点继续
+            throw InstallException("安装 $asset 失败：${e.message}", e)
         } catch (e: Exception) {
-            staging.deleteRecursively()
             throw InstallException("安装 $asset 失败：${e.message}", e)
         }
     }
