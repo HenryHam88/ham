@@ -47,6 +47,9 @@ function copyPkg(name, fromDir) {
     if (/\/node_modules(\/|$)/.test(b)) return false // 嵌套依赖单独复制
     if (/\.(map|md|ts)$/.test(b) && !b.endsWith('.d.ts') && !/\/bin\//.test(b)) return !/\.(map|md)$/.test(b)
     if (/\/(test|tests|__tests__|docs|example|examples)\//.test(b)) return false
+    // 桌面平台原生产物（macOS/Windows/Linux 预编译插件与可执行文件）在安卓上不可加载；安卓原生插件来自 jniLibs
+    if (/\.(node|dll|dylib|exe|pdb)$/i.test(b)) return false
+    if (/\/(darwin|win32|linux)(-(x64|arm64|ia32|arm|x86_64|universal)(-[a-z]+)?)?\//.test(b + '/') && /\/(prebuilds|native|bin|vendor|binaries)\//.test(b)) return false
     if (/\/(prebuilds|build\/Release|deps|third_party)\//.test(b) && name === 'node-pty') return false
     return true
   } })
