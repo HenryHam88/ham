@@ -41,3 +41,8 @@
   Agent 浏览器 Node 侧 apps/server/src/android/browser-view.ts（WebContentsView→系统 WebView，debugger→WebView 真实 CDP）。
 - 模拟器 TCG 已启动（约 15 分钟），旧版 x64 APK（不含浏览器改动）已 adb install 成功，尚未启动验证。
 - 下一步：Kotlin BrowserManager/BrowserHandlers（方法与事件见 browser-view.ts 头注释）→ 重建 → 安装 → device-verify.mjs → VERIFICATION.md。
+
+## 2026-12-03 05:06 (UTC+8)
+- 设备首跑：解压 bootstrap 17 分钟后失败 `Stream closed`（RuntimeInstaller.extractTermuxZip:120/180），staging 被清空。
+- 已提交：Kotlin BrowserManager（未上机）、wake-scheduler 闹钟唤醒、VERIFICATION.md、IPC 标注、x64 debug + arm64 release APK。
+- 现在：修复解压 + JVM 单测（真实 bootstrap zip）+ 提速/可续传；模拟器多线程 TCG、关动画、禁用重型系统应用、解压后快照。
