@@ -1,7 +1,6 @@
 package ai.proma.android
 
 import android.app.Application
-import android.webkit.WebView
 import ai.proma.android.browser.BrowserHandlers
 import ai.proma.android.core.NodeCore
 import ai.proma.android.host.HostRpcServer
@@ -15,7 +14,8 @@ class PromaApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         Notifications.createChannels(this)
-        if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true)
+        // 注意：不要在这里触碰 WebView（会同步加载 WebView 提供者，慢设备上导致启动 ANR）；
+        // 调试开关由 Agent 浏览器首次使用时（browser.devtoolsSocket）或 Debug 包的 MainActivity 打开。
         SystemHandlers.register(this)
         CalendarHandlers.register(this)
         SchedulerHandlers.register(this)

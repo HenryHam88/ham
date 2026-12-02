@@ -58,6 +58,7 @@ import java.io.File
 class MainActivity : ComponentActivity() {
     private lateinit var root: FrameLayout
     private var webView: WebView? = null
+    fun uiWebView(): WebView? = webView
     lateinit var browserLayer: FrameLayout
         private set
     private lateinit var splash: LinearLayout
@@ -149,6 +150,7 @@ class MainActivity : ComponentActivity() {
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun createWebView(): WebView {
+        if (ai.proma.android.BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true)
         val wv = WebView(this)
         wv.setBackgroundColor(if (isDark()) Color.parseColor("#101412") else Color.parseColor("#FAF9F7"))
         with(wv.settings) {
