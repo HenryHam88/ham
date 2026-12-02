@@ -1,0 +1,47 @@
+package ai.proma.android.core
+
+import android.content.Context
+import android.os.Build
+import java.io.File
+
+/** Node 内核与终端共用的进程环境变量（与 Termux 的 shell 环境保持一致） */
+object CoreEnv {
+    fun build(ctx: Context, extra: Map<String, String> = emptyMap()): MutableMap<String, String> {
+        val prefix = Paths.prefix(ctx).absolutePath
+        val home = Paths.home(ctx).absolutePath
+        val env = LinkedHashMap<String, String>()
+        env["HOME"] = home
+        env["PREFIX"] = prefix
+        env["TMPDIR"] = Paths.tmp(ctx).absolutePath
+        env["PATH"] = "$prefix/bin"
+        env["LANG"] = "en_US.UTF-8"
+        env["TERM"] = "xterm-256color"
+        env["COLORTERM"] = "truecolor"
+        env["SHELL"] = "$prefix/bin/bash"
+        env["SSL_CERT_FILE"] = "$prefix/etc/tls/cert.pem"
+        env["NODE_EXTRA_CA_CERTS"] = "$prefix/etc/tls/cert.pem"
+        env["GIT_SSL_CAINFO"] = "$prefix/etc/tls/cert.pem"
+        env["CURL_CA_BUNDLE"] = "$prefix/etc/tls/cert.pem"
+        env["TERMUX__PREFIX"] = prefix
+        env["TERMUX__HOME"] = home
+        env["TERMUX_APP__DATA_DIR"] = Paths.FIXED_DATA_DIR
+        env["TERMUX_VERSION"] = "0.118.3"
+        env["ANDROID_DATA"] = "/data"
+        env["ANDROID_ROOT"] = "/system"
+        env["ANDROID_ART_ROOT"] = System.getenv("ANDROID_ART_ROOT") ?: "/apex/com.android.art"
+        env["ANDROID_I18N_ROOT"] = System.getenv("ANDROID_I18N_ROOT") ?: "/apex/com.android.i18n"
+        env["ANDROID_TZDATA_ROOT"] = System.getenv("ANDROID_TZDATA_ROOT") ?: "/apex/com.android.tzdata"
+        env["BOOTCLASSPATH"] = System.getenv("BOOTCLASSPATH") ?: ""
+        env["ANDROID_STORAGE"] = "/storage"
+        env["EXTERNAL_STORAGE"] = System.getenv("EXTERNAL_STORAGE") ?: "/sdcard"
+        env["TZ"] = java.util.TimeZone.getDefault().id
+        // termux-exec：修正 #!/usr/bin/env、#!/bin/sh 等 shebang 到前缀
+        val preload = listOf("$prefix/lib/libtermux-exec-ld-preload.so", "$prefix/lib/libtermux-exec.so").firstOrNull { File(it).exists() }
+        if (preload != null) env["LD_PRELOAD"] = preload
+        env["PROMA_ANDROID"] = "1"
+        env["PROMA_ANDROID_SDK"] = Build.VERSION.SDK_INT.toString()
+        env["PROMA_ANDROID_DEVICE"] = "${Build.MANUFACTURER} ${Build.MODEL}"
+        env.putAll(extra)
+        return env
+    }
+}

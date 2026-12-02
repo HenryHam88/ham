@@ -65,3 +65,10 @@ pnpm-workspace.yaml
 apps/server/server-dist/
 apps/mobile/android/app/build/
 apps/mobile/web-dist/
+apps/android/build/
+apps/android/app/build/
+apps/android/.gradle/
+apps/android/local.properties
+apps/android/app/src/*/assets/bootstrap-*.zip
+apps/android/app/src/*/assets/proma-core.zip
+apps/android/app/src/*/jniLibs/
