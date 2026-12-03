@@ -148,3 +148,11 @@ device-ui 截图确认 → curl https → m2p → M4（终端 UI、Agent 浏览�
 - 签名 arm64 release APK：/workspace/proma-android-apks/proma-android-arm64-v0.19.58-android.2-20261203-1024.apk
   SHA-256 b8f2cdd553773d5e3d0a8022d66ff8626326b3db0922a84b26200e6d62b70884
 - 预发布：v0.19.58-android.2（推送 github main 后创建）。
+
+## 2026-12-03 11:10 (UTC+8) 手机界面 v3 / 发布 v0.19.58-android.3
+- 手机（宽 <768）：Gemini 式侧滑抽屉（apps/mobile/src/shell/MobileDrawer.tsx，跟手、左边缘 20px / ☰ 拖动、遮罩、返回键）；去掉列表页与底部导航，计划/技能/设置从抽屉进入；平板保留常驻侧栏 + 底部导航。
+- 会话页全宽（12px 留白、无头像缩进、用户消息右对齐气泡、代码/表格内部滚动）；会话标题行即顶栏（☰ / ⋯ 浮于两端），置顶/并排移入 ⋯。
+- 浮动菜单/Popover 在触屏窄屏改为底部弹层；返回键关闭。
+- suggest_agent_mode 等内部工具调用被模型写成文本时剥离（renderer/lib/leaked-tool-text.ts），改用上游「切换到 Agent 模式」横幅。
+- 截图：/workspace/proma-android-shots/mobile-ui-v3/；场景 android/test/v3-scenes.mjs（onboard core :28901 + seed-v3.mjs）。
+- 未做：新手引导步骤/截图尚未按抽屉导航更新。
