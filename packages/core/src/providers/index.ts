@@ -17,6 +17,7 @@ export * from './types.ts'
 export * from './sse-reader.ts'
 export * from './url-utils.ts'
 export * from './thinking-capability.ts'
+export * from './thinking-request.ts'
 export * from './user-agent.ts'
 
 // 导出适配器类

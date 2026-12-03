@@ -21,6 +21,7 @@ import type {
   ToolDefinition,
   ContinuationMessage,
 } from './types.ts'
+import { applyChatThinking, resolveChatThinking } from './thinking-request.ts'
 import { resolveOpenAIChatCompletionsUrl } from './url-utils.ts'
 
 // ===== OpenAI 特有类型 =====
@@ -196,11 +197,15 @@ export class OpenAIAdapter implements ProviderAdapter {
     const url = resolveOpenAIChatCompletionsUrl(input.baseUrl, this.providerType)
     const messages = toOpenAIMessages(input)
 
-    const bodyObj: Record<string, unknown> = {
+    let bodyObj: Record<string, unknown> = {
       model: input.modelId,
       messages,
       stream: true,
     }
+
+    // 思考参数：reasoning_effort（OpenAI / Kimi K3）、enable_thinking + thinking_budget（通义）、
+    // thinking.type + reasoning_effort（豆包 / 智谱）。不支持思考的模型不写任何字段。
+    bodyObj = applyChatThinking(bodyObj, resolveChatThinking(input, this.providerType))
 
     // 工具定义
     if (input.tools && input.tools.length > 0) {

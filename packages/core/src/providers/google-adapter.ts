@@ -20,7 +20,7 @@ import type {
   ToolDefinition,
   ContinuationMessage,
 } from './types.ts'
-import { getGeminiModelCapability, normalizeGeminiThinkingLevel } from '@proma/shared'
+import { applyChatThinking, resolveChatThinking } from './thinking-request.ts'
 import { normalizeBaseUrl } from './url-utils.ts'
 
 // ===== Google 特有类型 =====
@@ -203,34 +203,17 @@ export class GoogleAdapter implements ProviderAdapter {
     // 构建 generationConfig
     const generationConfig: Record<string, unknown> = {}
 
-    // Gemini 3 使用 thinkingLevel 而非旧版 thinkingBudget。未知/旧模型保留预算模式，
-    // 已知 Gemini 3 文本模型则按其官方合法档位归一化，避免 3.7/3.8 收到 minimal 后 400。
-    if (input.thinkingEnabled) {
-      const geminiCapability = getGeminiModelCapability(input.modelId)
-      if (geminiCapability) {
-        const selectedLevel = normalizeGeminiThinkingLevel(
-          input.modelId,
-          input.thinkingLevel as 'minimal' | 'low' | 'medium' | 'high' | undefined,
-        )!
-        generationConfig.thinkingConfig = {
-          includeThoughts: true,
-          thinkingLevel: selectedLevel.toUpperCase(),
-        }
-      } else {
-        generationConfig.thinkingConfig = {
-          includeThoughts: true,
-          thinkingBudget: 16384,
-        }
-      }
-    }
-
-    const body: Record<string, unknown> = {
+    let body: Record<string, unknown> = {
       contents,
     }
 
+    // 思考参数：Gemini 3 → thinkingConfig.thinkingLevel；Gemini 2.5 → thinkingConfig.thinkingBudget
+    // （2.5 Flash 关闭 = thinkingBudget 0；Gemini 3 / 2.5 Pro 不能关闭）
+    body = applyChatThinking(body, resolveChatThinking(input, this.providerType))
+
     // 仅在有配置时才添加 generationConfig
     if (Object.keys(generationConfig).length > 0) {
-      body.generationConfig = generationConfig
+      body.generationConfig = { ...(body.generationConfig as Record<string, unknown> | undefined), ...generationConfig }
     }
 
     if (input.systemMessage) {

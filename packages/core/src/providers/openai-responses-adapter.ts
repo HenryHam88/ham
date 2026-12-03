@@ -17,6 +17,7 @@ import type {
   TitleRequestInput,
   ToolDefinition,
 } from './types.ts'
+import { applyChatThinking, resolveChatThinking } from './thinking-request.ts'
 import { resolveOpenAIResponsesUrl } from './url-utils.ts'
 
 // ===== Responses API 类型（只声明 Proma 需要的字段） =====
@@ -242,11 +243,14 @@ export class OpenAIResponsesAdapter implements ProviderAdapter {
 
   buildStreamRequest(input: StreamRequestInput): ProviderRequest {
     const url = resolveOpenAIResponsesUrl(input.baseUrl, this.providerType)
-    const bodyObj: Record<string, unknown> = {
+    let bodyObj: Record<string, unknown> = {
       model: input.modelId,
       input: toResponsesInput(input),
       stream: true,
     }
+
+    // 思考参数：reasoning: { effort, summary: 'auto' }（关闭 = effort: 'none'）
+    bodyObj = applyChatThinking(bodyObj, resolveChatThinking(input, this.providerType))
 
     if (input.tools && input.tools.length > 0) {
       bodyObj.tools = toResponsesTools(input.tools)
