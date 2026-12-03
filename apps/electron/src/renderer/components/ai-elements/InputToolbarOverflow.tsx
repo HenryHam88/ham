@@ -31,6 +31,8 @@ export interface ToolbarItem {
   key: string
   /** 行内渲染的节点（建议是 36px 圆角矩形按钮或带文本的紧凑按钮） */
   node: React.ReactNode
+  /** 为 true 时尽量留在主行，不被折进「更多」（例如手机上的记忆上下文、权限模式） */
+  pinned?: boolean
 }
 
 interface InputToolbarOverflowProps {
@@ -126,32 +128,32 @@ export function InputToolbarOverflow({
    * 再为「更多」按钮预留空间倒推出最终能放下的 item 数。
    * 缺失测量数据时返回 items.length，让所有 item 先显示再测量。
    */
-  const visibleCount = React.useMemo(() => {
-    if (containerWidth === 0) return items.length
-    if (!items.every((it) => itemWidths[it.key] !== undefined)) return items.length
+  const visibleFluidKeys = React.useMemo(() => {
+    const fluid = items.filter((it) => !it.pinned)
+    const pinned = items.filter((it) => it.pinned)
+    if (containerWidth === 0) return new Set(items.map((it) => it.key))
+    if (!items.every((it) => itemWidths[it.key] !== undefined)) return new Set(items.map((it) => it.key))
 
-    let total = 0
-    for (let i = 0; i < items.length; i++) {
-      const w = itemWidths[items[i]!.key]!
-      const next = total + w + (i > 0 ? gapPx : 0)
-      if (next > containerWidth) {
-        const reserved = moreButtonPx + gapPx
-        let fit = i
-        let acc = total
-        while (fit > 0 && acc + reserved > containerWidth) {
-          fit -= 1
-          const fitW = itemWidths[items[fit]!.key]!
-          acc -= fitW + (fit > 0 ? gapPx : 0)
-        }
-        return Math.max(0, fit)
-      }
-      total = next
+    const widthOf = (list: ToolbarItem[], startGap: boolean): number => {
+      let t = 0
+      list.forEach((it, i) => { t += itemWidths[it.key]! + ((startGap || i > 0) ? gapPx : 0) })
+      return t
     }
-    return items.length
+    const pinnedW = widthOf(pinned, false)
+    const maybeMore = (hidden: number): number => hidden > 0 ? moreButtonPx + gapPx : 0
+    let fit = fluid.length
+    while (fit >= 0) {
+      const shown = fluid.slice(0, fit)
+      const hidden = fluid.length - fit
+      const total = widthOf(shown, false) + (shown.length && pinned.length ? gapPx : 0) + pinnedW + maybeMore(hidden)
+      if (total <= containerWidth || fit === 0) break
+      fit -= 1
+    }
+    return new Set([...fluid.slice(0, Math.max(0, fit)).map((it) => it.key), ...pinned.map((it) => it.key)])
   }, [containerWidth, itemWidths, items, gapPx, moreButtonPx])
 
-  const visibleItems = items.slice(0, visibleCount)
-  const overflowItems = items.slice(visibleCount)
+  const visibleItems = items.filter((it) => visibleFluidKeys.has(it.key))
+  const overflowItems = items.filter((it) => !visibleFluidKeys.has(it.key))
   const hasOverflow = overflowItems.length > 0
 
   const setItemRef = (key: string) => (el: HTMLDivElement | null): void => {

@@ -2827,7 +2827,7 @@ export function AgentView({ sessionId, embedded = false }: AgentViewProps): Reac
         </Tooltip>
       ),
     }] : []),
-    { key: 'permission-mode', node: <PermissionModeSelector sessionId={sessionId} /> },
+    { key: 'permission-mode', pinned: true, node: <PermissionModeSelector sessionId={sessionId} /> },
     {
       key: 'thinking',
       node: (

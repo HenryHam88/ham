@@ -378,7 +378,7 @@ export function ChatInput({ conversationId, streaming, pendingAttachments, onSet
     },
     ...(IS_ANDROID_LOCAL ? [] : [{ key: 'speech', node: <SpeechButton className={inputToolbarButtonClass} voiceInputId={chatVoiceInputId} /> }]),
     { key: 'tools', node: <ToolSelectorPopover /> },
-    { key: 'context', node: <ContextSettingsPopover /> },
+    { key: 'context', pinned: true, node: <ContextSettingsPopover /> },
     { key: 'clear', node: <ClearContextButton onClick={onClearContext} /> },
   ], [handleOpenFileDialog, selectedModel?.modelId, onClearContext, chatVoiceInputId])
 

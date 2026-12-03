@@ -10,8 +10,9 @@ import { onboardingReplayRequestedAtom } from '@/atoms/onboarding'
 import { browserPanelMinimizedMapAtom, browserPanelOpenMapAtom, browserStateMapAtom } from '@/atoms/browser-atoms'
 import { agentDiffPanelTabAtom, currentSessionSidePanelOpenAtom, getBrowserSidePanelTab } from '@/atoms/agent-atoms'
 import { cn } from '@/lib/utils'
-import { FolderOpen, Globe, GraduationCap, HelpCircle, MessageSquarePlus, Bot, Pin, Columns2 } from 'lucide-react'
+import { FolderOpen, Globe, GraduationCap, HelpCircle, MessageSquarePlus, Bot, Pin, Columns2, BookOpen, Check } from 'lucide-react'
 import { conversationsAtom, currentConversationIdAtom, conversationParallelModeAtom } from '@/atoms/chat-atoms'
+import { promptConfigAtom, conversationPromptIdAtom, selectedPromptIdAtom } from '@/atoms/system-prompt-atoms'
 
 interface Action { key: string; label: string; hint?: string; icon: React.ComponentType<{ className?: string }>; run: () => void | Promise<void> }
 
@@ -41,6 +42,21 @@ export function MobileActionSheet({ open, onOpenChange, agentSessionId, appMode,
   const parallelMode = !!(conversationId && parallelMap.get(conversationId))
   const setParallelMode = (v: boolean): void => { if (conversationId) setParallelMap((m) => { const n = new Map(m); n.set(conversationId, v); return n }) }
 
+  const [promptConfig, setPromptConfig] = useAtom(promptConfigAtom)
+  const defaultPromptId = useAtomValue(selectedPromptIdAtom)
+  const [promptMap, setPromptMap] = useAtom(conversationPromptIdAtom)
+  const promptId = (conversationId && promptMap.get(conversationId)) || defaultPromptId
+  const promptName = promptConfig.prompts.find((x) => x.id === promptId)?.name
+  const [promptSheetOpen, setPromptSheetOpen] = React.useState(false)
+  React.useEffect(() => {
+    if (!open || appMode !== 'chat') return
+    window.electronAPI.getSystemPromptConfig().then(setPromptConfig).catch((e) => console.error('[移动端] 加载提示词失败', e))
+  }, [open, appMode, setPromptConfig])
+  const setPromptId = (id: string): void => {
+    if (!conversationId) return
+    setPromptMap((m) => { const n = new Map(m); n.set(conversationId, id); return n })
+  }
+
   const openBrowser = async (): Promise<void> => {
     if (!agentSessionId) return
     const api = window.electronAPI as Partial<typeof window.electronAPI>
@@ -59,6 +75,7 @@ export function MobileActionSheet({ open, onOpenChange, agentSessionId, appMode,
       { key: 'browser', label: hasBrowser ? '回到 Agent 浏览器' : '打开 Agent 浏览器', hint: 'Agent 可以操作的内置浏览器', icon: Globe, run: openBrowser },
     ] : []),
     ...(conversation ? [
+      { key: 'prompt', label: '系统提示词', hint: promptName || '默认', icon: BookOpen, run: () => setPromptSheetOpen(true) },
       { key: 'pin', label: conversation.pinned ? '取消置顶' : '置顶对话', icon: Pin, run: async () => {
         const updated = await window.electronAPI.togglePinConversation(conversation.id)
         setConversations((prev) => prev.map((c) => (c.id === updated.id ? updated : c)))
@@ -71,6 +88,7 @@ export function MobileActionSheet({ open, onOpenChange, agentSessionId, appMode,
   ]
 
   return (
+    <>
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="bottom" hideClose className="pm-action-sheet rounded-t-2xl px-2 pt-2" aria-describedby={undefined} onOpenAutoFocus={(e) => e.preventDefault()}>
         <div className="mx-auto mb-2 mt-1 h-1 w-10 rounded-full bg-muted-foreground/30" aria-hidden="true" />
@@ -94,5 +112,28 @@ export function MobileActionSheet({ open, onOpenChange, agentSessionId, appMode,
         </div>
       </SheetContent>
     </Sheet>
+    <Sheet open={promptSheetOpen} onOpenChange={setPromptSheetOpen}>
+      <SheetContent side="bottom" hideClose className="pm-action-sheet rounded-t-2xl px-2 pt-2" onOpenAutoFocus={(e) => e.preventDefault()}>
+        <div className="mx-auto mb-2 mt-1 h-1 w-10 rounded-full bg-muted-foreground/30" aria-hidden="true" />
+        <SheetTitle className="px-3 pb-1 text-base font-medium">系统提示词</SheetTitle>
+        <SheetDescription className="sr-only">为当前对话选择系统提示词</SheetDescription>
+        <div className="flex flex-col pb-2" data-testid="pm-prompt-sheet">
+          {promptConfig.prompts.map((prompt) => {
+            const active = prompt.id === promptId
+            return (
+              <button key={prompt.id} type="button" data-testid={`pm-prompt-${prompt.id}`}
+                className={cn('flex min-h-[52px] items-center gap-3 rounded-xl px-3 text-left active:bg-muted', active && 'bg-muted/60')}
+                onClick={() => { setPromptId(prompt.id); setPromptSheetOpen(false) }}>
+                <Check className={cn('size-4 shrink-0', active ? 'opacity-100 text-primary' : 'opacity-0')} />
+                <span className="min-w-0 flex-1 truncate text-[15px]">{prompt.name}</span>
+                {prompt.isBuiltin && <span className="shrink-0 text-xs text-muted-foreground">内置</span>}
+              </button>
+            )
+          })}
+        </div>
+      </SheetContent>
+    </Sheet>
+    </>
+
   )
 }
