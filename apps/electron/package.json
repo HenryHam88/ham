@@ -70,7 +70,8 @@
     "node-pty": "^1.1.0",
     "pdfjs-dist": "^4.10.38",
     "sharp": "^0.35.3",
-    "typebox": "1.1.38"
+    "typebox": "1.1.38",
+    "xlsx": "0.18.5"
   },
   "devDependencies": {
     "@electron/rebuild": "^4.2.0",

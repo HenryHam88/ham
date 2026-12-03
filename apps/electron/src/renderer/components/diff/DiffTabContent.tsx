@@ -43,6 +43,8 @@ import { LiveMarkdownEditor, type LiveMarkdownEditorHandle, type LiveMarkdownTex
 import { createLiveMarkdownImageResolver } from '@/components/markdown/live-markdown-media'
 import { getPreviewCandidateBasePaths, isAbsoluteFilePath } from './preview-open-path'
 import { DefaultAppOpenButton } from './DefaultAppOpenButton'
+import { PdfViewer } from './PdfViewer'
+import { detectIsAndroidLocal } from '@/lib/platform'
 import { UnsupportedFilePreview } from './UnsupportedFilePreview'
 import { PreviewFindBar } from './PreviewFindBar'
 import { MarkdownToc, MarkdownTocScrollTail } from './MarkdownToc'
@@ -84,8 +86,19 @@ const HTML_EXTS = new Set(['.html', '.htm'])
 const PLAIN_TEXT_EDIT_EXTS = new Set(['.txt', '.text', '.log'])
 const PDF_EXTS = new Set(['.pdf'])
 const OFFICE_PREVIEW_EXTS = new Set(['.docx', '.xlsx', '.pptx'])
-const LEGACY_OFFICE_EXTS = new Set(['.doc', '.xls', '.ppt'])
+// 纯 JS 解析的文档预览（doc/xls/ppt 旧版 Office、rtf、odt/ods、epub、csv/tsv 表格）
+const DOC_VIEW_EXTS = new Set(['.doc', '.dot', '.wps', '.xls', '.xlsm', '.ods', '.ppt', '.rtf', '.odt', '.epub', '.csv', '.tsv'])
+const IS_ANDROID_LOCAL = detectIsAndroidLocal()
 const IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.bmp', '.ico'])
+
+function PreviewErrorPanel({ message }: { message: string }): React.ReactElement | null {
+  if (!message) return null
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center" data-testid="pm-preview-error">
+      <div className="max-w-[320px] text-[13px] leading-relaxed text-muted-foreground">{message}</div>
+    </div>
+  )
+}
 
 function getPreviewPathLabel(filePath: string): string {
   return filePath.split(/[\\/]/).filter(Boolean).at(-1) || filePath
@@ -261,8 +274,9 @@ export function DiffTabContent({ filePath, dirPath, sessionId, gitRoot, previewO
   const isEditableText = isMarkdown || isPlainTextEditable
   const isPdf = previewOnly && PDF_EXTS.has(ext)
   // DOCX/XLSX/PPTX 没有可读的文本 diff；无论从文件区还是改动区打开都走 Office 预览。
-  const isOfficePreview = OFFICE_PREVIEW_EXTS.has(ext)
-  const isLegacyOffice = previewOnly && LEGACY_OFFICE_EXTS.has(ext)
+  const isDocPreview = previewOnly && DOC_VIEW_EXTS.has(ext)
+  const isOfficePreview = OFFICE_PREVIEW_EXTS.has(ext) || isDocPreview
+  const isLegacyOffice = false
   const isImage = previewOnly && IMAGE_EXTS.has(ext)
   const markdownEditorCacheKey = React.useMemo(
     () => createMarkdownEditorCacheKey({ filePath, dirPath, gitRoot, basePaths }),
@@ -328,6 +342,8 @@ export function DiffTabContent({ filePath, dirPath, sessionId, gitRoot, previewO
   const [htmlPreviewUrl, setHtmlPreviewUrl] = React.useState('')
   const [htmlSourceMode, setHtmlSourceMode] = React.useState(false)
   const [pdfSrc, setPdfSrc] = React.useState('')
+  // 预览失败的准确原因（文档解析 / 文件读取），在预览区直接显示，而不是只弹一个笼统的提示
+  const [previewError, setPreviewError] = React.useState('')
   const [pdfZoom, setPdfZoom] = React.useState(100)
   const pdfIframeRef = React.useRef<HTMLIFrameElement>(null)
   const [imagePath, setImagePath] = React.useState('')
@@ -646,6 +662,7 @@ export function DiffTabContent({ filePath, dirPath, sessionId, gitRoot, previewO
     setHtmlPreviewUrl('')
     setHtmlSourceMode(false)
     setPdfSrc('')
+    setPreviewError('')
     setPdfZoom(100)
     setImagePath('')
     setImageDataUrl('')
@@ -857,15 +874,24 @@ export function DiffTabContent({ filePath, dirPath, sessionId, gitRoot, previewO
               if (cancelled) return
               recordResolvedPreviewPath(resolvedPreview?.resolvedPath)
             }
-            const result = await window.electronAPI.officeToHtml(filePath, fileAccess)
-            if (cancelled) return
+            let result: import('@proma/shared').OfficePreviewResult | null = null
+            if (isDocPreview) {
+              const r = await window.electronAPI.docToHtml(filePath, fileAccess)
+              if (cancelled) return
+              if (r.ok) result = r.result
+              else setPreviewError(r.error)
+            } else {
+              result = await window.electronAPI.officeToHtml(filePath, fileAccess)
+              if (cancelled) return
+              if (!result) setPreviewError('无法解析这个文档，可能文件已损坏或格式不受支持。可以用右上角的「用其它应用打开」查看。')
+            }
             const html = DOMPurify.sanitize(result?.html ?? '')
             const htmlUrl = result?.htmlUrl ?? ''
             const text = result?.text ?? ''
             setOfficeHtml(html)
             setOfficeHtmlUrl(htmlUrl)
             setOfficeText(text)
-            setPreviewContentCache(cacheKey, { oldContent: '', newContent: '', officeHtml: html, officeHtmlUrl: htmlUrl, officeText: text })
+            if (html || htmlUrl) setPreviewContentCache(cacheKey, { oldContent: '', newContent: '', officeHtml: html, officeHtmlUrl: htmlUrl, officeText: text })
             return
           }
           if (previewOnly) {
@@ -876,9 +902,19 @@ export function DiffTabContent({ filePath, dirPath, sessionId, gitRoot, previewO
             recordResolvedPreviewPath(resolvedPreview?.resolvedPath)
 
             if (isPdf) {
-              const result = await window.electronAPI.preparePdfPreview(filePath, fileAccess)
-              if (cancelled) return
-              const src = result?.tmpHtmlUrl ?? ''
+              let src = ''
+              if (IS_ANDROID_LOCAL) {
+                // 安卓：界面内 PdfViewer 直接读文件地址（本机服务提供，受会话授权约束），不再经主进程生成 iframe 页面
+                const resolved = await window.electronAPI.resolveFilePath(filePath, fileAccess)
+                if (cancelled) return
+                src = resolved?.url ?? ''
+                if (!src) setPreviewError('找不到这个 PDF 文件，或它不在当前会话可访问的范围内')
+              } else {
+                const result = await window.electronAPI.preparePdfPreview(filePath, fileAccess)
+                if (cancelled) return
+                src = result?.tmpHtmlUrl ?? ''
+                if (!src) setPreviewError('这个 PDF 无法在此预览（文件可能已损坏、超过 50 MB，或不在可访问范围内）')
+              }
               setPdfSrc(src)
               setPreviewContentCache(cacheKey, { oldContent: '', newContent: '', pdfSrc: src })
               return
@@ -1012,9 +1048,9 @@ export function DiffTabContent({ filePath, dirPath, sessionId, gitRoot, previewO
     if (isLegacyOffice) {
       message = `暂不支持 ${ext.toUpperCase().slice(1)} 格式内联预览`
     } else if (isPdf && !pdfSrc) {
-      message = 'PDF 文件过大，无法在此预览'
+      message = previewError || '无法加载 PDF 预览'
     } else if (isOfficePreview && !officeHtml && !officeHtmlUrl) {
-      message = `无法加载 ${ext === '.pptx' ? 'PPTX' : ext === '.docx' ? 'DOCX' : 'Excel'} 预览`
+      message = previewError || `无法加载 ${ext.slice(1).toUpperCase()} 预览`
     } else if (isImage && !imageDataUrl) {
       message = '图片文件过大，无法在此预览'
     }
@@ -1022,7 +1058,7 @@ export function DiffTabContent({ filePath, dirPath, sessionId, gitRoot, previewO
       toastedPreviewFailRef.current = key
       toast.warning(message)
     }
-  }, [previewOnly, isOfficePreview, loading, filePath, ext, isLegacyOffice, isPdf, pdfSrc, officeHtml, officeHtmlUrl, isImage, imageDataUrl])
+  }, [previewOnly, isOfficePreview, loading, filePath, ext, isLegacyOffice, isPdf, pdfSrc, previewError, officeHtml, officeHtmlUrl, isImage, imageDataUrl])
 
   // scrollPosition persistent: module-level Map scoped by session, file path, and resolution context
   // content changes (refreshVersion bump) → delete stored position;
@@ -1871,7 +1907,9 @@ export function DiffTabContent({ filePath, dirPath, sessionId, gitRoot, previewO
                 metadata={previewMetadata}
               />
             ) : isPdf ? (
-              pdfSrc ? (
+              pdfSrc && IS_ANDROID_LOCAL ? (
+                <PdfViewer url={pdfSrc} fileName={getPreviewPathLabel(filePath)} />
+              ) : pdfSrc ? (
                 <div className="relative h-full">
                 <div className="absolute top-2 left-1/2 -translate-x-1/2 z-10 flex items-center gap-2 px-2 py-1 rounded-lg bg-background/80 backdrop-filter backdrop-blur-sm border border-border/30 shadow-sm">
                   <button
@@ -1893,7 +1931,7 @@ export function DiffTabContent({ filePath, dirPath, sessionId, gitRoot, previewO
                   title={filePath.split('/').pop() || 'PDF'}
                 />
               </div>
-              ) : null
+              ) : <PreviewErrorPanel message={previewError} />
             ) : isImage ? (
               imageDataUrl ? (
                 <div className="relative h-full">
@@ -1964,8 +2002,8 @@ export function DiffTabContent({ filePath, dirPath, sessionId, gitRoot, previewO
                   className="office-preview-host"
                   dangerouslySetInnerHTML={{ __html: officeHtml }}
                 />
-              ) : null
-            ) : isLegacyOffice ? null : isHtml && !htmlSourceMode ? (
+              ) : <PreviewErrorPanel message={previewError} />
+            ) : isHtml && !htmlSourceMode ? (
               htmlPreviewUrl ? (
                 <iframe
                   src={htmlPreviewUrl}

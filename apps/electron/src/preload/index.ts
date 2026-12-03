@@ -997,6 +997,12 @@ export interface ElectronAPI {
   /** Office 文件转高保真 HTML（内联预览） */
   officeToHtml: (filePath: string, access?: import('@proma/shared').FileAccessOptions) => Promise<import('@proma/shared').OfficePreviewResult | null>
 
+  /** 其它文档（doc/xls/ppt/rtf/odt/ods/epub/csv/tsv）内联预览：纯 JS 解析；失败时 error 是准确的原因 */
+  docToHtml: (filePath: string, access?: import('@proma/shared').FileAccessOptions) => Promise<{ ok: true; result: import('@proma/shared').OfficePreviewResult } | { ok: false; error: string }>
+
+  /** 文档操作：用其它应用打开 / 分享 / 保存到手机（安卓宿主实现；桌面退化为系统打开） */
+  docAction: (action: 'open' | 'share' | 'save', filePath: string, access?: import('@proma/shared').FileAccessOptions) => Promise<{ ok: boolean; message?: string }>
+
   /** 截图导出：将 HTML 渲染为 PNG 并复制到剪贴板或保存文件 */
   screenshotCapture: (input: { html: string; isDark: boolean; width?: number; mode: 'clipboard' | 'file'; css?: string; themeClass?: string }) => Promise<{ success: boolean; message: string; filePath?: string }>
 
@@ -2504,6 +2510,14 @@ const electronAPI: ElectronAPI = {
 
   readBinaryBase64: (filePath: string, access?: import('@proma/shared').FileAccessOptions, maxSize?: number) => {
     return ipcRenderer.invoke('file:read-binary-base64', filePath, access, maxSize) as Promise<string | null>
+  },
+
+  docToHtml: (filePath: string, access?: import('@proma/shared').FileAccessOptions) => {
+    return ipcRenderer.invoke('file:doc-to-html', filePath, access) as Promise<{ ok: true; result: import('@proma/shared').OfficePreviewResult } | { ok: false; error: string }>
+  },
+
+  docAction: (action: 'open' | 'share' | 'save', filePath: string, access?: import('@proma/shared').FileAccessOptions) => {
+    return ipcRenderer.invoke('file:doc-action', action, filePath, access) as Promise<{ ok: boolean; message?: string }>
   },
 
   officeToHtml: (filePath: string, access?: import('@proma/shared').FileAccessOptions) => {

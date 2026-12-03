@@ -828,7 +828,7 @@ export async function convertOfficeToHtml(filePath: string, basePaths?: string[]
       if (ext === '.xlsx') return convertXlsxToHtml(filePath, safePath)
       if (ext === '.pptx') return convertPptxToHtml(filePath, safePath)
       const mammoth = await import('mammoth')
-      const result = await mammoth.convertToHtml({ path: safePath })
+      const result = await mammoth.convertToHtml({ path: safePath }, { styleMap: ["p[style-name='Title'] => h1.doc-title:fresh", "p[style-name='Subtitle'] => p.doc-subtitle:fresh", "p[style-name='标题'] => h1.doc-title:fresh"] })
       return { resolvedPath: safePath, kind: 'document', html: result.value, text: result.value.replace(/<[^>]+>/g, ' ') }
     }
     return null

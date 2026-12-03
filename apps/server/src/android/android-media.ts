@@ -11,6 +11,7 @@ import { ipcMain } from 'electron'
 import { MAX_ATTACHMENT_SIZE } from '@proma/shared'
 import type { FileDialogResult } from '@proma/shared'
 import { host, isAndroid } from './host-client'
+import { setDocActionHandler } from '../../../electron/src/main/lib/doc-actions'
 import { readAttachmentAsBase64 } from '../../../electron/src/main/lib/attachment-service'
 
 interface HostMediaFile { path: string; filename: string; mediaType: string; size: number }
@@ -34,6 +35,23 @@ export function toDialogResult(files: HostMediaFile[]): FileDialogResult {
 
 export function registerAndroidMediaIpc(): void {
   if (!isAndroid) return
+  // 预览页「用其它应用打开 / 分享 / 保存到手机」→ Kotlin 宿主（FileProvider ACTION_VIEW / ACTION_SEND、MediaStore Downloads）
+  setDocActionHandler(async (action, path) => {
+    try {
+      if (action === 'open') {
+        const err = await host.call<string>('shell.openPath', { path }, 30_000)
+        return err ? { ok: false, message: err } : { ok: true }
+      }
+      if (action === 'share') {
+        await host.call('shell.share', { path, title: '分享文件' }, 30_000)
+        return { ok: true }
+      }
+      const r = await host.call<{ name: string; location: string }>('file.saveToDownloads', { path }, 10 * 60_000)
+      return { ok: true, message: `已保存到手机「${r.location}」：${r.name}` }
+    } catch (e) {
+      return { ok: false, message: e instanceof Error ? e.message : String(e) }
+    }
+  })
   ipcMain.handle('android:pick-media', async (_e, opts?: { kind?: string }) => {
     const kind = opts?.kind
     const method = kind === 'camera' ? 'media.takePhoto' : kind === 'recover' ? 'media.recoverPhoto' : 'media.pickVisual'

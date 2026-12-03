@@ -4326,6 +4326,34 @@ export function registerIpcHandlers(): void {
     }
   )
 
+  // 其它文档（doc/xls/ppt/rtf/odt/ods/epub/csv/tsv）→ HTML：纯 JS，失败时返回准确原因
+  ipcMain.handle(
+    'file:doc-to-html',
+    async (_, filePath: string, access?: FileAccessOptions | string[]): Promise<{ ok: true; result: import('@proma/shared').OfficePreviewResult } | { ok: false; error: string }> => {
+      const options = normalizeFileAccessOptions(access)
+      const resolved = await resolveAuthorizedPreviewPath(filePath, options)
+      if (!resolved) return { ok: false, error: '找不到这个文件，或它不在当前会话可访问的范围内' }
+      try {
+        const { convertDocumentToHtml } = await import('./lib/doc-preview')
+        return { ok: true, result: await convertDocumentToHtml(resolved) }
+      } catch (err) {
+        return { ok: false, error: err instanceof Error ? err.message : String(err) }
+      }
+    }
+  )
+
+  // 文档操作：用其它应用打开 / 分享 / 保存到手机（安卓宿主实现，桌面退化为系统打开 / 在文件夹中显示）
+  ipcMain.handle(
+    'file:doc-action',
+    async (_, action: 'open' | 'share' | 'save', filePath: string, access?: FileAccessOptions | string[]): Promise<{ ok: boolean; message?: string }> => {
+      const options = normalizeFileAccessOptions(access)
+      const resolved = await resolveAuthorizedPreviewPath(filePath, options)
+      if (!resolved) return { ok: false, message: '找不到这个文件，或它不在当前会话可访问的范围内' }
+      const { runDocAction } = await import('./lib/doc-actions')
+      return runDocAction(action, resolved)
+    }
+  )
+
   // Office 文件转高保真 HTML（内联预览；失败时由服务层降级到内置解析器）
   ipcMain.handle(
     'file:office-to-html',

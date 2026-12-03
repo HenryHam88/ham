@@ -76,12 +76,15 @@ object SystemHandlers {
                         val uri = FileProvider.getUriForFile(app, "${app.packageName}.files", f)
                         val i = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mimeOf(f.name))
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        i.clipData = android.content.ClipData.newRawUri(f.name, uri)
                         app.startActivity(Intent.createChooser(i, f.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     }
                     ""
                 } catch (e: Exception) { "没有可以打开此文件的应用：${e.message}" }
             }
         }
+        // 把文件保存到手机「下载/Proma」（MediaStore.Downloads；minSdk 29 起写入本应用新建的下载项无需权限）
+        rpc.register("file.saveToDownloads") { p -> saveToDownloads(app, p) }
         rpc.register("shell.share") { p ->
             withContext(Dispatchers.Main) {
                 val i = Intent(Intent.ACTION_SEND)
@@ -89,6 +92,7 @@ object SystemHandlers {
                 if (path.isNotEmpty()) {
                     val uri = FileProvider.getUriForFile(app, "${app.packageName}.files", File(path))
                     i.type = mimeOf(path); i.putExtra(Intent.EXTRA_STREAM, uri); i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    i.clipData = android.content.ClipData.newRawUri(File(path).name, uri)
                 } else { i.type = "text/plain"; i.putExtra(Intent.EXTRA_TEXT, p.optString("text")) }
                 app.startActivity(Intent.createChooser(i, p.optString("title", "分享")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
@@ -196,8 +200,32 @@ object SystemHandlers {
         }
     }
 
+    private suspend fun saveToDownloads(ctx: Context, p: JSONObject): Map<String, Any?> = withContext(Dispatchers.IO) {
+        val src = File(p.getString("path"))
+        if (!src.isFile) throw IllegalStateException("文件不存在：${src.name}")
+        val name = DocMime.safeFileName(p.optString("name").ifBlank { src.name })
+        val values = android.content.ContentValues().apply {
+            put(android.provider.MediaStore.Downloads.DISPLAY_NAME, name)
+            put(android.provider.MediaStore.Downloads.MIME_TYPE, mimeOf(name))
+            put(android.provider.MediaStore.Downloads.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS + "/Proma")
+            put(android.provider.MediaStore.Downloads.IS_PENDING, 1)
+        }
+        val resolver = ctx.contentResolver
+        val uri = resolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+            ?: throw IllegalStateException("无法写入「下载」目录（系统媒体库不可用）")
+        try {
+            resolver.openOutputStream(uri)?.use { out -> src.inputStream().use { it.copyTo(out) } } ?: throw IllegalStateException("无法写入「下载」目录")
+            resolver.update(uri, android.content.ContentValues().apply { put(android.provider.MediaStore.Downloads.IS_PENDING, 0) }, null, null)
+        } catch (e: Exception) {
+            resolver.delete(uri, null, null); throw e
+        }
+        // 系统遇到重名会自动改成「name (1).ext」，读回实际显示名
+        val finalName = resolver.query(uri, arrayOf(android.provider.MediaStore.Downloads.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null } ?: name
+        mapOf("uri" to uri.toString(), "name" to finalName, "location" to "下载/Proma")
+    }
+
     fun mimeOf(name: String): String =
-        MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase()) ?: "application/octet-stream"
+        DocMime.of(name) { MimeTypeMap.getSingleton().getMimeTypeFromExtension(it) }
 
     fun openExternal(ctx: Context, url: String) {
         val uri = Uri.parse(url)
