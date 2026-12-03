@@ -1,24 +1,46 @@
 #!/data/data/ai.proma.android/usr/bin/bash
 # Proma 安卓版：按需安装的 Ubuntu 24.04（proot，无需 root）
-#   proma-ubuntu install [--mirror URL]   下载 ubuntu-base 并校验 SHA256 后解压
-#   proma-ubuntu run [命令...]            在 Ubuntu 中执行命令（无参数进入交互 shell）
-#   proma-ubuntu status | remove
+#   proma-ubuntu install [--mirror official|tuna|ustc|URL]   下载 ubuntu-base（校验 SHA256）并解压；apt 源同步切换到所选镜像
+#   proma-ubuntu run [命令...]            在 Ubuntu 中执行（经 bash -lc；无参数进入交互 shell）
+#   proma-ubuntu exec 程序 [参数...]      在 Ubuntu 中直接执行程序（参数原样传递，工作目录与宿主相同）
+#   proma-ubuntu officecli-install | officecli-remove   安装 / 删除 OfficeCLI（Office 文档高保真预览）
+#   proma-ubuntu status [--json] | remove
 # 环境：PROOT_LOADER 由宿主指向 nativeLibraryDir/libproot-loader.so（W^X 合规）。
 set -euo pipefail
 DATA=/data/data/ai.proma.android
+PREFIX="${PREFIX:-$DATA/usr}"
 ROOTFS="${PROMA_UBUNTU_DIR:-$DATA/ubuntu}"
-MIRROR="${PROMA_UBUNTU_MIRROR:-https://cdimage.ubuntu.com/ubuntu-base/releases/24.04/release}"
+HOST_TMP="${TMPDIR:-$PREFIX/tmp}"
+UBUNTU_RELEASE=24.04
+OFFICECLI_VERSION=v1.0.145
 case "$(uname -m)" in
-  aarch64) ARCH=arm64 ;;
-  x86_64) ARCH=amd64 ;;
+  aarch64) ARCH=arm64; APT_PATH=ubuntu-ports; OFFICECLI_ASSET=officecli-linux-arm64; OFFICECLI_SHA=d38233bb7df4f0f5fb40313de1f00c0f0e575dc96b4164742709711ceec148c5; OFFICECLI_SIZE=34737671 ;;
+  x86_64) ARCH=amd64; APT_PATH=ubuntu; OFFICECLI_ASSET=officecli-linux-x64; OFFICECLI_SHA=449f0e6a1298e3c6d7da792d26ab53d04ba77bd990f299b51123c7aef383d2ce; OFFICECLI_SIZE=35319717 ;;
   *) echo "不支持的架构 $(uname -m)" >&2; exit 2 ;;
 esac
+# 网络：连接超时 + 低速判死（避免网络不通时无限等待）
+CURL=(curl -fsSL --connect-timeout 20 --retry 2 --retry-delay 2)
+CURL_DL=(curl -fL --connect-timeout 20 --speed-limit 1024 --speed-time 60 --retry 3 --retry-delay 3)
+FALLBACK_DNS="223.5.5.5 119.29.29.29 1.1.1.1 8.8.8.8"
 
 die() { echo "错误：$*" >&2; exit 1; }
 
+# 镜像：base = ubuntu-base 发布目录；apt = apt 源根地址
+mirror_urls() {
+  case "$1" in
+    official|"") BASE_URL="https://cdimage.ubuntu.com/ubuntu-base/releases/$UBUNTU_RELEASE/release"
+      if [ "$ARCH" = amd64 ]; then APT_URL="http://archive.ubuntu.com/ubuntu"; else APT_URL="http://ports.ubuntu.com/ubuntu-ports"; fi ;;
+    tuna|tsinghua) BASE_URL="https://mirrors.tuna.tsinghua.edu.cn/ubuntu-cdimage/ubuntu-base/releases/$UBUNTU_RELEASE/release"
+      APT_URL="https://mirrors.tuna.tsinghua.edu.cn/$APT_PATH" ;;
+    ustc) BASE_URL="https://mirrors.ustc.edu.cn/ubuntu-cdimage/ubuntu-base/releases/$UBUNTU_RELEASE/release"
+      APT_URL="https://mirrors.ustc.edu.cn/$APT_PATH" ;;
+    http://*|https://*) BASE_URL="${1%/}"; APT_URL="" ;;
+    *) die "未知镜像 $1（可选 official / tuna / ustc / 自定义 URL）" ;;
+  esac
+}
+
 # W^X：proot 经 linker64 启动（不带 termux-exec 预加载，避免注入 Ubuntu 的 glibc 进程）；
 # proot 再 execve nativeLibraryDir 中的 loader，由 loader 映射执行 rootfs 里的程序。
-PREFIX="${PREFIX:-$DATA/usr}"
 LINKER=/system/bin/linker64
 [ -e "$LINKER" ] || LINKER=/system/bin/linker
 run_proot() { env -u LD_PRELOAD "$LINKER" "$PREFIX/bin/proot" "$@"; }
@@ -29,74 +51,166 @@ need_loader() {
     [ -n "${PROMA_NATIVE_LIB_DIR:-}" ] && [ -e "$PROMA_NATIVE_LIB_DIR/libproot-loader32.so" ] && export PROOT_LOADER_32="$PROMA_NATIVE_LIB_DIR/libproot-loader32.so"
   fi
   [ -e "${PROOT_LOADER:-/nonexistent}" ] || die "找不到 proot loader（PROOT_LOADER），请升级 Proma"
-  export PROOT_TMP_DIR="${PROOT_TMP_DIR:-$DATA/tmp/proot}"
+  export PROOT_TMP_DIR="${PROOT_TMP_DIR:-$HOST_TMP/proot}"
   mkdir -p "$PROOT_TMP_DIR"
 }
 
+# 把宿主（按手机当前网络生成的）DNS 同步进 Ubuntu；宿主文件缺失时用公共 DNS 兜底
+sync_dns() {
+  local root="$1" f="$1/etc/resolv.conf"
+  [ -L "$f" ] && rm -f "$f"
+  if [ -s "$PREFIX/etc/resolv.conf" ] && grep -q '^nameserver' "$PREFIX/etc/resolv.conf"; then
+    cp -f "$PREFIX/etc/resolv.conf" "$f.proma-tmp" && mv -f "$f.proma-tmp" "$f"
+  else
+    { for s in $FALLBACK_DNS; do echo "nameserver $s"; done; echo "options timeout:2 attempts:2 rotate"; } > "$f"
+  fi
+}
+
+set_apt_mirror() {
+  local root="$1" url="$2"
+  [ -n "$url" ] || return 0
+  local src="$root/etc/apt/sources.list.d/ubuntu.sources"
+  if [ -f "$src" ]; then
+    sed -i -E "s#^URIs: .*#URIs: $url/#" "$src"
+  else
+    mkdir -p "$root/etc/apt/sources.list.d"
+    printf 'Types: deb\nURIs: %s/\nSuites: noble noble-updates noble-backports noble-security\nComponents: main restricted universe multiverse\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n' "$url" > "$src"
+  fi
+}
+
 cmd_install() {
+  local mirror="${PROMA_UBUNTU_MIRROR:-official}"
   while [ $# -gt 0 ]; do
-    case "$1" in --mirror) MIRROR="$2"; shift 2 ;; *) die "未知参数 $1" ;; esac
+    case "$1" in --mirror) mirror="$2"; shift 2 ;; *) die "未知参数 $1" ;; esac
   done
+  mirror_urls "$mirror"
   if [ -f "$ROOTFS/.proma-installed" ]; then echo "Ubuntu 已安装：$ROOTFS"; return 0; fi
   need_loader
   local avail
   avail=$(df -k "$DATA" | awk 'NR==2{print $4}')
-  [ "${avail:-0}" -gt 800000 ] || die "存储空间不足：至少需要约 800 MB"
-  local tmp="$DATA/tmp/ubuntu-dl"
+  [ "${avail:-0}" -gt 800000 ] || die "存储空间不足：至少需要约 800 MB（当前可用 $(( ${avail:-0} / 1024 )) MB）"
+  local tmp="$HOST_TMP/ubuntu-dl"
   mkdir -p "$tmp"
-  echo "[1/4] 获取版本列表…"
+  echo "[1/5] 获取版本列表（$BASE_URL）…"
   local name
-  name=$(curl -fsSL "$MIRROR/" | grep -oE "ubuntu-base-24\.04(\.[0-9]+)?-base-$ARCH\.tar\.gz" | sort -uV | tail -1)
-  [ -n "$name" ] || die "镜像中找不到 ubuntu-base（$MIRROR）"
-  echo "[2/4] 下载 $name …"
-  curl -fL --retry 3 -C - -o "$tmp/$name" "$MIRROR/$name"
-  echo "[3/4] 校验 SHA256…"
+  name=$("${CURL[@]}" "$BASE_URL/" | grep -oE "ubuntu-base-$UBUNTU_RELEASE(\.[0-9]+)?-base-$ARCH\.tar\.gz" | sort -uV | tail -1) || true
+  [ -n "$name" ] || die "无法从镜像获取 ubuntu-base 列表（$BASE_URL）。请检查网络，或换一个镜像（国内建议清华 / 中科大）"
+  echo "[2/5] 下载 $name …"
+  "${CURL_DL[@]}" -C - -o "$tmp/$name" "$BASE_URL/$name" || die "下载失败（网络中断可重试，会断点续传）"
+  echo "[3/5] 校验 SHA256…"
   local want got
-  want=$(curl -fsSL "$MIRROR/SHA256SUMS" | grep " \*\?$name\$" | awk '{print $1}')
+  want=$("${CURL[@]}" "$BASE_URL/SHA256SUMS" | grep " \*\?$name\$" | awk '{print $1}') || true
   got=$(sha256sum "$tmp/$name" | awk '{print $1}')
-  [ -n "$want" ] && [ "$want" = "$got" ] || { rm -f "$tmp/$name"; die "SHA256 校验失败（期望 $want，实际 $got）"; }
-  echo "[4/4] 解压…"
+  [ -n "$want" ] && [ "$want" = "$got" ] || { rm -f "$tmp/$name"; die "SHA256 校验失败（期望 ${want:-未取得}，实际 $got），已删除下载文件，请重试"; }
+  echo "[4/5] 解压…"
   local staging="$ROOTFS.staging"
   rm -rf "$staging"; mkdir -p "$staging"
   # --link2symlink：安卓文件系统不允许普通应用创建硬链接
-  run_proot --link2symlink -0 "$PREFIX/bin/tar" -xzf "$tmp/$name" -C "$staging" --exclude='dev/*' || die "解压失败"
-  [ -e "$staging/bin/bash" ] || [ -L "$staging/bin" ] || die "解压结果不完整"
-  printf 'nameserver 8.8.8.8\nnameserver 1.1.1.1\n' > "$staging/etc/resolv.conf"
-  printf '127.0.0.1 localhost\n::1 localhost\n' > "$staging/etc/hosts"
+  run_proot --link2symlink -0 "$PREFIX/bin/tar" -xzf "$tmp/$name" -C "$staging" --exclude='dev/*' || { rm -rf "$staging"; die "解压失败"; }
+  [ -e "$staging/bin/bash" ] || [ -L "$staging/bin" ] || { rm -rf "$staging"; die "解压结果不完整"; }
+  echo "[5/5] 配置（DNS、hosts、apt 源）…"
+  sync_dns "$staging"
+  printf '127.0.0.1 localhost\n::1 localhost ip6-localhost ip6-loopback\n' > "$staging/etc/hosts"
   # apt 在 proot 下不能切换到 _apt 用户
   mkdir -p "$staging/etc/apt/apt.conf.d"
   echo 'APT::Sandbox::User "root";' > "$staging/etc/apt/apt.conf.d/01-proma-proot"
-  date -u +%FT%TZ > "$staging/.proma-installed"
-  echo "$name" >> "$staging/.proma-installed"
+  printf 'Acquire::http::Timeout "30";\nAcquire::https::Timeout "30";\nAcquire::Retries "3";\n' > "$staging/etc/apt/apt.conf.d/02-proma-net"
+  set_apt_mirror "$staging" "$APT_URL"
+  { date -u +%FT%TZ; echo "$name"; echo "mirror=$mirror"; } > "$staging/.proma-installed"
   rm -rf "$ROOTFS"; mv "$staging" "$ROOTFS"
   rm -f "$tmp/$name"
   echo "完成。用 'proma-ubuntu run' 进入，或 'proma-ubuntu run apt update'。"
 }
 
-cmd_run() {
-  [ -f "$ROOTFS/.proma-installed" ] || die "Ubuntu 未安装，请先运行：proma-ubuntu install"
-  need_loader
-  local binds=(-b /dev -b /proc -b /sys -b "$DATA/home:/root/proma" -b "$DATA/tmp:/tmp")
-  [ -d /sdcard ] && [ -r /sdcard ] && binds+=(-b /sdcard)
-  [ -d /storage ] && binds+=(-b /storage)
-  local envs=(HOME=/root USER=root TERM="${TERM:-xterm-256color}" LANG=C.UTF-8
+proot_args() {
+  # 同路径挂载 Proma 的 HOME 与临时目录：宿主路径（工作区、文件预览输出）在 Ubuntu 内同样有效
+  PROOT_ARGS=(--link2symlink --kill-on-exit -0 -r "$ROOTFS" -b /dev -b /proc -b /sys
+    -b "$DATA/home" -b "$DATA/home:/root/proma" -b "$HOST_TMP" -b "$HOST_TMP:/tmp")
+  [ -d /sdcard ] && [ -r /sdcard ] && PROOT_ARGS+=(-b /sdcard)
+  [ -d /storage ] && PROOT_ARGS+=(-b /storage)
+  UB_ENV=(HOME=/root USER=root TERM="${TERM:-xterm-256color}" LANG=C.UTF-8 TMPDIR=/tmp
+    DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1
     PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin)
+  for v in OFFICECLI_SKIP_UPDATE OFFICECLI_NO_AUTO_INSTALL OFFICECLI_NO_AUTO_RESIDENT; do
+    [ -n "${!v:-}" ] && UB_ENV+=("$v=${!v}")
+  done
+  return 0
+}
+
+require_installed() {
+  [ -f "$ROOTFS/.proma-installed" ] || die "Ubuntu 未安装：设置 → 本机（安卓）→ Ubuntu 中安装，或运行 proma-ubuntu install --mirror tuna"
+  need_loader
+  mkdir -p "$HOST_TMP"
+  sync_dns "$ROOTFS" 2>/dev/null || true
+  proot_args
+}
+
+cmd_run() {
+  require_installed
   if [ $# -eq 0 ]; then
-    run_proot --link2symlink --kill-on-exit -0 -r "$ROOTFS" "${binds[@]}" -w /root /usr/bin/env -i "${envs[@]}" /bin/bash -l
+    run_proot "${PROOT_ARGS[@]}" -w /root /usr/bin/env -i "${UB_ENV[@]}" /bin/bash -l
   else
-    run_proot --link2symlink --kill-on-exit -0 -r "$ROOTFS" "${binds[@]}" -w /root /usr/bin/env -i "${envs[@]}" /bin/bash -lc "$*"
+    run_proot "${PROOT_ARGS[@]}" -w /root /usr/bin/env -i "${UB_ENV[@]}" /bin/bash -lc "$*"
   fi
 }
 
+cmd_exec() {
+  [ $# -gt 0 ] || die "用法：proma-ubuntu exec 程序 [参数...]"
+  require_installed
+  local cwd="$PWD"
+  case "$cwd" in "$DATA/home"*|"$HOST_TMP"*|/sdcard*|/storage*) ;; *) cwd=/root ;; esac
+  run_proot "${PROOT_ARGS[@]}" -w "$cwd" /usr/bin/env -i "${UB_ENV[@]}" "$@"
+}
+
+cmd_officecli_install() {
+  [ -f "$ROOTFS/.proma-installed" ] || die "请先安装 Ubuntu（OfficeCLI 需要在 Ubuntu 中运行）"
+  local dest="$ROOTFS/usr/local/bin/officecli"
+  if [ -x "$dest" ] && [ "$(sha256sum "$dest" | awk '{print $1}')" = "$OFFICECLI_SHA" ]; then echo "OfficeCLI $OFFICECLI_VERSION 已安装"; return 0; fi
+  local url="https://github.com/iOfficeAI/OfficeCLI/releases/download/$OFFICECLI_VERSION/$OFFICECLI_ASSET"
+  local tmp="$HOST_TMP/officecli.download"
+  mkdir -p "$HOST_TMP" "$ROOTFS/usr/local/bin"
+  echo "[1/3] 下载 OfficeCLI $OFFICECLI_VERSION（约 $((OFFICECLI_SIZE / 1048576)) MB，来自 GitHub）…"
+  local ok=0
+  for u in "$url" "${PROMA_GITHUB_PROXY:+$PROMA_GITHUB_PROXY/$url}"; do
+    [ -n "$u" ] || continue
+    if "${CURL_DL[@]}" -C - -o "$tmp" "$u"; then ok=1; break; fi
+    echo "下载失败：$u" >&2
+  done
+  [ "$ok" = 1 ] || die "下载 OfficeCLI 失败。国内网络访问 GitHub 可能不稳定，可在设置 → 代理设置中配置代理后重试"
+  echo "[2/3] 校验…"
+  local size got
+  size=$(stat -c %s "$tmp")
+  got=$(sha256sum "$tmp" | awk '{print $1}')
+  if [ "$size" != "$OFFICECLI_SIZE" ] || [ "$got" != "$OFFICECLI_SHA" ]; then rm -f "$tmp"; die "OfficeCLI 校验失败（大小 $size，SHA256 $got），已删除"; fi
+  chmod 755 "$tmp" && mv -f "$tmp" "$dest"
+  echo "[3/3] 试运行…"
+  if OFFICECLI_SKIP_UPDATE=1 OFFICECLI_NO_AUTO_INSTALL=1 OFFICECLI_NO_AUTO_RESIDENT=1 cmd_exec /usr/local/bin/officecli --version; then
+    echo "完成：Office 文档预览将优先使用 OfficeCLI；失败时自动回退内置解析器。"
+  else
+    echo "警告：OfficeCLI 已安装但试运行失败；预览会自动回退到内置解析器。" >&2
+  fi
+}
+
+cmd_officecli_remove() { rm -f "$ROOTFS/usr/local/bin/officecli"; echo "已删除 OfficeCLI"; }
+
 cmd_status() {
+  local installed=false name="" mirror="" officecli=false size_kb=0
   if [ -f "$ROOTFS/.proma-installed" ]; then
-    echo "已安装：$ROOTFS"; sed -n 2p "$ROOTFS/.proma-installed"; du -sh "$ROOTFS" 2>/dev/null | awk '{print "占用 "$1}'
+    installed=true; name=$(sed -n 2p "$ROOTFS/.proma-installed"); mirror=$(sed -n 's/^mirror=//p' "$ROOTFS/.proma-installed")
+    [ -x "$ROOTFS/usr/local/bin/officecli" ] && officecli=true
+    [ "${1:-}" = "--json" ] && [ "${2:-}" = "--size" ] && size_kb=$(du -sk "$ROOTFS" 2>/dev/null | awk '{print $1}')
+  fi
+  if [ "${1:-}" = "--json" ]; then
+    printf '{"installed":%s,"image":"%s","mirror":"%s","officecli":%s,"sizeKB":%s,"rootfs":"%s"}\n' "$installed" "$name" "$mirror" "$officecli" "${size_kb:-0}" "$ROOTFS"
+  elif [ "$installed" = true ]; then
+    echo "已安装：$ROOTFS"; echo "$name"; [ -n "$mirror" ] && echo "镜像：$mirror"; echo "OfficeCLI：$([ "$officecli" = true ] && echo 已安装 || echo 未安装)"
+    du -sh "$ROOTFS" 2>/dev/null | awk '{print "占用 "$1}'
   else echo "未安装"; fi
 }
 
 cmd_remove() {
-  [ -d "$ROOTFS" ] || { echo "未安装"; return 0; }
-  chmod -R u+rwx "$ROOTFS" 2>/dev/null || true
+  [ -d "$ROOTFS" ] || [ -d "$ROOTFS.staging" ] || { echo "未安装"; return 0; }
+  chmod -R u+rwx "$ROOTFS" "$ROOTFS.staging" 2>/dev/null || true
   rm -rf "$ROOTFS" "$ROOTFS.staging"
   echo "已删除 $ROOTFS"
 }
@@ -104,7 +218,10 @@ cmd_remove() {
 case "${1:-}" in
   install) shift; cmd_install "$@" ;;
   run|login) shift; cmd_run "$@" ;;
-  status) cmd_status ;;
+  exec) shift; cmd_exec "$@" ;;
+  officecli-install) cmd_officecli_install ;;
+  officecli-remove) cmd_officecli_remove ;;
+  status) shift; cmd_status "$@" ;;
   remove|uninstall) cmd_remove ;;
-  *) sed -n '2,6p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  *) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

@@ -156,7 +156,9 @@ if (all || suites.has('m2p')) {
   const s = await c.inv('agent:create-session', 'verify-approval', channel.id, workspace?.id)
   ok('M2P 建会话', s.ok, s.ok ? s.v.id : s.e?.message)
   const sid = s.v?.id
-  const sendA = async (msg) => { const from = c.events.length; const r = await c.inv('agent:send-message', { sessionId: sid, userMessage: msg, channelId: channel.id, modelId: 'mock-gpt', workspaceId: workspace?.id, startedAt: Date.now() }); return { r, from } }
+  // 与上游渲染进程一致：每次发送都带当前权限模式（permissionModeOverride），见 agent-orchestrator.ts:1154
+  let permMode
+  const sendA = async (msg) => { const from = c.events.length; const r = await c.inv('agent:send-message', { sessionId: sid, userMessage: msg, channelId: channel.id, modelId: 'mock-gpt', workspaceId: workspace?.id, startedAt: Date.now(), ...(permMode ? { permissionModeOverride: permMode } : {}) }); return { r, from } }
   const sessText = (from) => c.events.slice(from).filter((e) => JSON.stringify(e.a).includes(sid)).map((e) => JSON.stringify(e.a)).join('\n')
   const waitDone = (from, ms = 400000) => waitEv((e) => (e.c === 'agent:stream:complete' || e.c === 'agent:stream:error') && c.events.indexOf(e) >= from && JSON.stringify(e.a).includes(sid), ms)
   const waitText = async (from, re, ms) => { const end = Date.now() + ms; while (Date.now() < end) { const m = sessText(from).match(re); if (m) return m; await sleep(1000) } return null }
@@ -166,6 +168,7 @@ if (all || suites.has('m2p')) {
     ok('M2P 会话工作目录', !!cwd, cwd)
     const pm = await c.inv('agent:update-session-permission-mode', sid, 'plan')
     ok('切换到计划模式（plan）', pm.ok, pm.ok ? '' : pm.e?.message)
+    if (pm.ok) permMode = 'plan'
     x = await sendA('[[write:blocked-in-plan.txt|不应写入]]'); await waitDone(x.from)
     const t1 = sessText(x.from)
     ok('计划模式拦截写操作（Write 被拒绝）', /计划模式|plan mode|不允许|禁止|denied|blocked/i.test(t1) && !/工具完成：(Successfully|已写入|Wrote)/i.test(t1), (t1.match(/tool_result[^}]{0,200}/) || [''])[0].slice(0, 200))
@@ -184,6 +187,7 @@ if (all || suites.has('m2p')) {
       m = await waitText(x.from, /exit_plan_mode_request[\s\S]*?"requestId":"([^"]+)"/, 300000)
       if (m) {
         const ap = await c.inv('agent:exit-plan-mode:respond', { requestId: m[1], action: 'approve_bypass' })
+        if (ap.ok) permMode = 'bypassPermissions'
         ok('审批：批准（approve_bypass）被受理', ap.ok, ap.ok ? '' : ap.e?.message)
         await waitDone(x.from)
         ok('批准后退出计划模式（plan_mode_changed active=false）', /plan_mode_changed[\s\S]{0,200}"active":false/.test(sessText(x.from)), '')

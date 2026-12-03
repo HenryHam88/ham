@@ -23,6 +23,7 @@ import { loadKeystoreMasterKey } from './android/keystore-key'
 import { setStorageKey } from './shim/electron-main'
 import { startAndroidIntegration } from './android/integration'
 import { startWakeScheduler } from './android/wake-scheduler'
+import { registerAndroidSettingsIpc } from './android/android-settings'
 
 const command = process.argv[2]
 
@@ -97,6 +98,7 @@ async function main(): Promise<void> {
     console.log(`PROMA_READY ${config.port}`)
     startAndroidIntegration()
     startWakeScheduler()
+    registerAndroidSettingsIpc()
   } else {
     printBanner(firstToken, `http://${config.host}:${config.port}`)
   }

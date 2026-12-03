@@ -22,6 +22,7 @@ class PromaApplication : Application() {
         PlanningSyncHandlers.register(this)
         SchedulerHandlers.register(this)
         BrowserHandlers.register(this)
+        ai.proma.android.system.AndroidSettingsHandlers.register(this)
         HostRpcServer.register("core.setActiveTasks") { p -> CoreService.setActiveTasks(this, p.optInt("count")); true }
         HostRpcServer.start(NodeCore.HOST_SOCKET_NAME)
     }

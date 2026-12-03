@@ -121,3 +121,11 @@ device-ui 截图确认 → curl https → m2p → M4（终端 UI、Agent 浏览�
 5. M6：设置页「本机（安卓）」tab（Ubuntu 安装/删除/镜像（含清华镜像）、OfficeCLI 经 Ubuntu 运行的包装脚本、所有文件访问、电池优化、精确闹钟）；proma-ubuntu 加 officecli-install、同路径挂载。
 6. M7：生成 release keystore（放 /workspace/proma-android-signing/，非 build 目录名）、次用户检测、隐藏安卓本地模式下的「☁」悬浮按钮与“退出登录”。
 7. 打包 arm64 release + x64 到 /workspace/proma-android-apks/（日期命名）；更新 VERIFICATION.md（标注新工作未上机）。
+
+## 2026-12-02 17:00 (UTC-8) 续做（无模拟器，只做宿主侧检查）
+- 已完成：m2p 每次发送带 permissionModeOverride；Kotlin 编译 + 6 个 JVM 单测通过；server 构建通过；mobile tsc 仅上游 1 处既有错误。
+- 新增（待编译）：core/NetworkConfig.kt（系统 DNS→resolv.conf + 223.5.5.5/119.29.29.29/1.1.1.1/8.8.8.8 兜底，~/.curlrc 超时）；
+  system/AndroidSettingsHandlers.kt（WebView 调试开关、电池/精确闹钟/通知/所有文件、诊断日志导出）；MainActivity 次用户提示；
+  proma-ubuntu 重写（镜像 official/tuna/ustc、exec、officecli-install、status --json、DNS 同步、curl 超时）；OfficeCLI 包装脚本；
+  apps/server/src/android/android-settings.ts（android:* IPC）。
+- 待做：设置页「本机（安卓）」tab UI；终端快捷键栏；去掉 ☁ 按钮；release 签名；打包；VERIFICATION.md；docs/PHONE-TEST.md。

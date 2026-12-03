@@ -66,6 +66,8 @@ mkdirSync(join(stage, 'node_modules/node-pty/build/Release'), { recursive: true 
 writeFileSync(join(stage, 'node_modules/node-pty/build/Release/.android-native'), 'libnodepty.so\n')
 // 安卓专用命令行工具（core/bin 在 PATH 中）
 cpSync(join(repo, 'android/core-bin'), join(stage, 'bin'), { recursive: true })
+// OfficeCLI 包装脚本（getBundledOfficeCliPath() = resources/officecli/officecli）：转到 Ubuntu 中运行，未安装时退出 127 → 回退内置解析器
+cpSync(join(repo, 'android/core-resources'), join(stage, 'resources'), { recursive: true })
 writeFileSync(join(stage, 'package.json'), JSON.stringify({ name: 'proma-android-core', private: true, type: 'commonjs' }))
 
 function hashDir(dir) {

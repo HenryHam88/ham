@@ -107,6 +107,7 @@ class NodeCore(private val ctx: Context, private val scope: CoroutineScope) {
         // Node 本体放在 APK 原生库目录（nativeLibraryDir 可执行，符合 W^X）
         val node = File(ctx.applicationInfo.nativeLibraryDir, "libnode.so")
         RuntimeInstaller(ctx).linkNativeBinaries()
+        NetworkConfig.apply(ctx); NetworkConfig.watch(ctx)
         if (!node.exists()) {
             _state.value = State.Failed("找不到内置 Node.js（${node.absolutePath}），请在设置中修复运行时。", "")
             stopping = true

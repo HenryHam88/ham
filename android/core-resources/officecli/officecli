@@ -1,0 +1,9 @@
+#!/data/data/ai.proma.android/usr/bin/bash
+# OfficeCLI 包装（安卓）：OfficeCLI 是 Linux glibc 程序，在按需安装的 Ubuntu（proot）里运行。
+# 未安装时以 127 退出，上游 file-preview-service 会自动回退到内置 OOXML 解析器。
+R="${PROMA_UBUNTU_DIR:-/data/data/ai.proma.android/ubuntu}"
+if [ ! -f "$R/.proma-installed" ] || [ ! -x "$R/usr/local/bin/officecli" ]; then
+  echo "OfficeCLI 未安装（设置 → 本机（安卓）→ Office 文档预览）" >&2
+  exit 127
+fi
+exec proma-ubuntu exec /usr/local/bin/officecli "$@"

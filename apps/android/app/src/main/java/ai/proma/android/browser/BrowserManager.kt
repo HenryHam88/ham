@@ -72,7 +72,7 @@ object BrowserManager {
         app = ctx.applicationContext
         val r = HostRpcServer::register
         r("browser.devtoolsSocket") { _ ->
-            onMain { WebView.setWebContentsDebuggingEnabled(true) }
+            ai.proma.android.system.AndroidSettingsHandlers.enableWebViewDebugging(app)
             mapOf("name" to "webview_devtools_remote_${Process.myPid()}")
         }
         r("browser.list") { _ -> mapOf("viewIds" to tabs.keys.toList()) }

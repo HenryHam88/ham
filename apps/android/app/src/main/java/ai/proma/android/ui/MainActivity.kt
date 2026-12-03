@@ -76,6 +76,7 @@ class MainActivity : ComponentActivity() {
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         buildViews()
         pendingRoute = intent?.getStringExtra("route")
+        if (!ai.proma.android.core.Paths.isSupportedUser(this)) { showUnsupportedUser(); return }
         CoreService.ensureRunning(this)
         if (Build.VERSION.SDK_INT >= 33) lifecycleScope.launch {
             try { ActivityBridge.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS)) } catch (_: Exception) {}
@@ -137,6 +138,19 @@ class MainActivity : ComponentActivity() {
             is NodeCore.State.Failed -> { showSplash("Proma 无法启动", s.message + "\n\n" + s.logTail.takeLast(1500), -1); actions.visibility = View.VISIBLE; progress.visibility = View.GONE }
             is NodeCore.State.Ready -> loadUi(s.port)
         }
+    }
+
+    /** 次用户 / 工作资料（含“应用分身”“双开”）：内置运行时的路径写死在主用户数据目录，无法运行 */
+    private fun showUnsupportedUser() {
+        val info = ai.proma.android.system.AndroidSettingsHandlers.userInfo(this)
+        val kind = if (info["isManagedProfile"] == true) "工作资料（Work Profile）" else "第 ${info["userId"]} 号用户（次用户 / 应用分身 / 双开空间）"
+        showSplash("暂不支持在此用户下运行",
+            "当前 Proma 运行在$kind。\n\n" +
+                "Proma 安卓版内置的命令行工具与 Node.js 运行时只能在手机的主用户（机主空间）中使用，" +
+                "在次用户、工作资料、应用分身或双开环境下无法启动。\n\n" +
+                "请切换到手机主用户（机主）后安装 Proma；如手机开启了“应用分身”，请打开主应用图标而不是分身图标。", -1)
+        progress.visibility = View.GONE
+        actions.visibility = View.GONE
     }
 
     private fun showSplash(title: String, detail: String, pct: Int) {
@@ -278,9 +292,12 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun shareLog() {
-        val log = File(Paths.logs(this), "core.log")
-        if (!log.exists()) return
-        lifecycleScope.launch { try { HostRpcServer.toJson(null); SystemHandlerShare.share(this@MainActivity, log) } catch (_: Exception) {} }
+        lifecycleScope.launch {
+            try {
+                val f = withContext(Dispatchers.IO) { ai.proma.android.system.AndroidSettingsHandlers.buildDiagnostics(this@MainActivity) }
+                SystemHandlerShare.share(this@MainActivity, f)
+            } catch (e: Exception) { android.widget.Toast.makeText(this@MainActivity, "导出日志失败：${e.message}", android.widget.Toast.LENGTH_LONG).show() }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
