@@ -14,6 +14,14 @@ import { DEFAULT_SUBAGENT_SETTINGS } from '../settings-core'
 import type { RunRecord } from '../store'
 import type { PiToolFactory } from '../tools'
 
+/** 真实 Pi 工具定义；其它测试文件用 mock.module 替换过该包时（bun 的模块 mock 跨文件生效），按真实文件路径加载 */
+async function loadPiTools(): Promise<PiToolFactory> {
+  const mod = (await import('@earendil-works/pi-coding-agent')) as unknown as Partial<PiToolFactory>
+  if (typeof mod.createReadToolDefinition === 'function') return mod as PiToolFactory
+  const path = Bun.resolveSync('@earendil-works/pi-coding-agent', import.meta.dir)
+  return (await import(`${path}?real`)) as unknown as PiToolFactory
+}
+
 export class MemoryPersistence implements RunPersistence {
   files = new Map<string, { data: string; mtime: number }>()
   saves = 0
@@ -62,7 +70,7 @@ export function makeHarness(mockUrl: string, opts: { settings?: Partial<Subagent
       deepseekFetchKey: () => undefined,
       limiter: new KeyedRateLimiter(() => ({ maxConcurrent: 4, minIntervalMs: 0 }), { backoff: { baseMs: 10, maxMs: 50 } }),
     },
-    ...(opts.pi !== false ? { piTools: async () => (await import('@earendil-works/pi-coding-agent')) as unknown as PiToolFactory } : {}),
+    ...(opts.pi !== false ? { piTools: loadPiTools } : {}),
     persistence,
     broadcast: (u) => { updates.push(u) },
     timings: { watchdogMs: 100, broadcastMs: 50, saveMs: 30, pumpMs: 100, confirmTimeoutMs: 5000, retryBaseMs: 20, retryMaxMs: 100 },

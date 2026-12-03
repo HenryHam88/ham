@@ -105,8 +105,10 @@ function decideSubagent(messages, tools, last) {
   const brief = lastUserText(messages)
   const title = (brief.match(/<title>([\s\S]*?)<\/title>/) || brief.match(/title[:：]\s*(.+)/i) || [])[1] || brief.slice(0, 40)
   const low = brief.includes('[[sa-low]]')
-  if (isToolResult && names.includes('submit_result')) return { tool: 'submit_result', args: { conclusion: `Mock 子代理结论：${String(title).trim().slice(0, 60)}`, evidence: ['mock evidence'], sources: ['https://example.com/mock'], confidence: 0.82 } }
-  return { tool: 'submit_result', args: { conclusion: `Mock 子代理结论：${String(title).trim().slice(0, 60)}`, evidence: ['mock evidence A', 'mock evidence B'], sources: low ? [] : ['https://example.com/mock'], confidence: low ? 0.3 : 0.82 } }
+  const delayMs = Number(brief.match(/\[\[sa-slow:(\d+)\]\]/)?.[1] ?? 0)
+  if (brief.includes('[[sa-fail]]')) return { errorStatus: 400, errorMessage: 'invalid request: mock fatal', delayMs }
+  if (isToolResult && names.includes('submit_result')) return { delayMs, tool: 'submit_result', args: { conclusion: `Mock 子代理结论：${String(title).trim().slice(0, 60)}`, evidence: ['mock evidence'], sources: ['https://example.com/mock'], confidence: 0.82 } }
+  return { delayMs, tool: 'submit_result', args: { conclusion: `Mock 子代理结论：${String(title).trim().slice(0, 60)}`, evidence: ['mock evidence A', 'mock evidence B'], sources: low ? [] : ['https://example.com/mock'], confidence: low ? 0.3 : 0.82 } }
 }
 
 function sse(res) { res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' }) }
@@ -115,6 +117,8 @@ function chunks(s) { const out = []; for (let i = 0; i < s.length; i += 6) out.p
 
 async function openai(req, res, body) {
   const d = decide(body.messages || [], body.tools)
+  if (d.delayMs) await sleep(d.delayMs)
+  if (d.errorStatus) { res.writeHead(d.errorStatus, { 'content-type': 'application/json' }); res.end(JSON.stringify({ error: { message: d.errorMessage } })); return }
   const id = `chatcmpl-${++seq}`
   const base = { id, object: 'chat.completion.chunk', created: Math.floor(Date.now() / 1000), model: body.model }
   console.log(`[openai] ${body.model} msgs=${body.messages?.length} tools=${body.tools?.length ?? 0} → ${d.tool ? 'tool ' + d.tool : 'text'}`)
