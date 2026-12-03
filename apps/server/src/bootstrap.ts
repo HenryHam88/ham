@@ -6,7 +6,8 @@
  * 保留：运行时初始化、默认 Skills、全部 IPC 处理器、工作区监听、
  * 远程 Bridge（飞书/钉钉/Slack/微信）、定时任务与提醒调度器。
  */
-import { app, createServerMainWindow } from 'electron'
+import { app, createServerMainWindow, protocol } from 'electron'
+import { handlePromaFileRequest } from '../../electron/src/main/lib/local-file-protocol'
 import { setPromaVersion } from '@proma/core'
 import { registerIpcHandlers } from '../../electron/src/main/ipc'
 import { initializeRuntime } from '../../electron/src/main/lib/runtime-init'
@@ -124,6 +125,9 @@ export async function bootstrapProma(): Promise<void> {
   setMainWindow(win as never)
   safeRun('browserController.setOwnerWindow', () => browserController.setOwnerWindow(win as never))
 
+  // proma-file:// 预览协议（桌面在 main/index.ts 的 bootstrap 里注册；服务端不跑那段，必须在这里注册，
+  // 否则 /proma-file/<token> 全部 404：图片内联预览、PDF 预览、HTML 预览都会失败）
+  protocol.handle('proma-file', handlePromaFileRequest)
   registerIpcHandlers()
   safeRun('markRunningDelegationsAsInterrupted', markRunningDelegationsAsInterrupted)
 
