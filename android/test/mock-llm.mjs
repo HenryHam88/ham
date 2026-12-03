@@ -113,7 +113,7 @@ function decideSubagent(messages, tools, last) {
 
 function sse(res) { res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' }) }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
-function chunks(s) { const out = []; for (let i = 0; i < s.length; i += 6) out.push(s.slice(i, i + 6)); return out }
+function chunks(s) { const n = Math.max(6, Math.ceil(s.length / 200)); const out = []; for (let i = 0; i < s.length; i += n) out.push(s.slice(i, i + n)); return out }
 
 async function openai(req, res, body) {
   const d = decide(body.messages || [], body.tools)
