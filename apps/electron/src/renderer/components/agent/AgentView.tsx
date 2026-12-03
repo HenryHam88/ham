@@ -2863,7 +2863,7 @@ export function AgentView({ sessionId, embedded = false }: AgentViewProps): Reac
         />
       ),
     },
-    ...(IS_ANDROID_LOCAL ? [{ key: 'web', pinned: true, node: <WebToggleButton id={sessionId} mode="agent" channelId={agentChannelId} /> }] : []),
+    ...(IS_ANDROID_LOCAL ? [{ key: 'web', node: <WebToggleButton id={sessionId} mode="agent" channelId={agentChannelId} /> }] : []),
     {
       key: 'context-usage',
       node: (

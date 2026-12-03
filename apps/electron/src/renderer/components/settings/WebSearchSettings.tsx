@@ -79,7 +79,7 @@ export function WebSearchSettings(): React.ReactElement {
 
   return (
     <div className="space-y-8" data-testid="pm-web-settings">
-      <SettingsSection title="联网搜索" description="在输入栏点「🌐 联网」后，模型可以搜索网页并读取网页内容。每个对话单独记住开关。">
+      <SettingsSection title="联网搜索" description="在输入栏点地球图标（联网，窄屏在「⋯」里）后，模型可以搜索网页并读取网页内容。每个对话单独记住开关。">
         <SettingsCard>
           <SettingsRow label="自带联网的渠道" icon={<Globe className="size-4 text-sky-500" />}
             description="Chat 模式下，官方 DeepSeek 渠道使用 DeepSeek 自带的联网搜索与链接阅读；阿里百炼（通义千问）渠道使用百炼联网搜索，都不需要下方的 Key。其它模型和 Agent 模式使用下方的搜索服务。" />

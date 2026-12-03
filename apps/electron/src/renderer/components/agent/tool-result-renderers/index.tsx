@@ -17,6 +17,7 @@ import { WebFetchResultRenderer } from './web-fetch-result'
 import { TaskGetResultRenderer } from './task-get-result'
 import { TaskListResultRenderer } from './task-list-result'
 import { DefaultResultRenderer } from './default-result'
+import { GenerateImageResultRenderer } from './generate-image-result'
 
 export interface ToolResultRendererProps {
   toolName: string
@@ -44,6 +45,8 @@ export function ToolResultRenderer({ toolName, input, result, isError, basePath 
       return <WebSearchResultRenderer result={result} isError={isError} />
     case 'WebFetch':
       return <WebFetchResultRenderer result={result} isError={isError} />
+    case 'generate_image':
+      return <GenerateImageResultRenderer result={result} isError={isError} />
     case 'TaskGet':
       return <TaskGetResultRenderer result={result} isError={isError} />
     case 'TaskList':

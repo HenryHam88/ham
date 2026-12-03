@@ -107,11 +107,11 @@ export function WebToggleButton({ id, mode, channelId, modelId }: { id: string; 
       aria-disabled={unsupported || undefined}
       aria-label={unsupported ? '当前模型不支持联网' : on ? '联网已开启' : '联网已关闭'}
       disabled={busy || !id}
-      onClick={() => void toggle()}
-      className={cn(inputToolbarButtonClass, on && inputToolbarActiveButtonClass, narrow && on && 'w-auto min-w-8 gap-1 px-2', unsupported && 'opacity-40')}
+      onClick={() => { window.dispatchEvent(new Event('pm-toolbar-overflow-close')); void toggle() }}
+      className={cn(inputToolbarButtonClass, 'relative', on && inputToolbarActiveButtonClass, unsupported && 'opacity-40')}
     >
       <Globe className="size-[18px] shrink-0" />
-      {narrow && on && <span className="text-[11px] leading-none">联网</span>}
+      {on && <span aria-hidden className="absolute right-1 top-1 size-1.5 rounded-full bg-primary" />}
     </Button>
   )
   if (narrow) return button

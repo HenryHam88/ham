@@ -64,6 +64,13 @@ export function InputToolbarOverflow({
   const [itemWidths, setItemWidths] = React.useState<Record<string, number>>({})
   const [popoverOpen, setPopoverOpen] = React.useState(false)
 
+  // 溢出菜单里的按钮打开自己的底部弹层（附件 / 联网提示）时先收起菜单，避免菜单盖住弹层
+  React.useEffect(() => {
+    const close = (): void => setPopoverOpen(false)
+    window.addEventListener('pm-toolbar-overflow-close', close)
+    return () => window.removeEventListener('pm-toolbar-overflow-close', close)
+  }, [])
+
   // 容器宽度监听
   React.useLayoutEffect(() => {
     const el = containerRef.current
@@ -93,7 +100,8 @@ export function InputToolbarOverflow({
       let changed = false
       for (const [key, el] of itemRefs.current.entries()) {
         const w = el.getBoundingClientRect().width
-        if (w <= 0) continue
+        // 宽度为 0 的项（如暂无数据的上下文用量徽标）也记为已测量，否则「全部测到才计算」永远不成立、溢出失效
+        if (w < 0 || !el.isConnected) continue
         if (next[key] === undefined || Math.abs(next[key]! - w) > 0.5) {
           next[key] = w
           changed = true
