@@ -1,3 +1,5 @@
+> **This file is the upstream Proma desktop English README.** For the Android port, start at [README.md](README.md) and download the APK from [Releases](https://github.com/HenryHam88/proma-android/releases).
+
 # Proma
 
 ![Proma Poster](https://img.erlich.fun/personal-blog/uPic/pb.png)

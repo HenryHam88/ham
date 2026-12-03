@@ -72,3 +72,9 @@ apps/android/local.properties
 apps/android/app/src/*/assets/bootstrap-*.zip
 apps/android/app/src/*/assets/proma-core.zip
 apps/android/app/src/*/jniLibs/
+
+# Android release signing (never commit keystores or signing passwords)
+*.jks
+*.keystore
+keystore.properties
+signing.properties
