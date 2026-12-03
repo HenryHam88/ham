@@ -131,3 +131,11 @@ device-ui 截图确认 → curl https → m2p → M4（终端 UI、Agent 浏览�
 - 待做：设置页「本机（安卓）」tab UI；终端快捷键栏；去掉 ☁ 按钮；release 签名；打包；VERIFICATION.md；docs/PHONE-TEST.md。
 - 17:20 (UTC-8)：全部待做项完成并打包：终端快捷键栏、「本机（安卓）」设置页、隐藏 ☁、release 密钥（/workspace/proma-android-signing）、
   APK 见 /workspace/proma-android-apks/*-20261203-0913.apk（旧包在 old/）、VERIFICATION.md 收尾、docs/PHONE-TEST.md。所有新功能未上机。
+
+## 2026-12-03 10:10 (UTC+8) 手机界面 v2（用户录屏反馈）
+- 已提交：触屏隐藏快捷键（键帽/占位符/Tips/快捷键地图/快捷键管理）；手机隐藏桌面标签栏，顶栏「⋯」底部菜单；侧栏永不折叠；
+  设置手机列表（标题+分组、返回键回列表、安卓隐藏语音输入、安卓关于/更新查 GitHub Releases、远程连接顶部平台选项卡、子页窄屏通用修正）；
+  宿主上报安全区/输入法（MainActivity getInsets + __promaSetInsets）；系统栏跟随主题；软键盘回车换行；并排模式竖屏分段切换；
+  会话页：占位符一行、去重复面板按钮、隐藏迷你地图、回到底部右下、执行过程换行、模型按钮截断。
+- 截图工具：android/test/mobile-shots.mjs（+ mobile-scenes.mjs / settings-scenes.mjs），宿主内核 :28900，web 构建输出到 core-stage/web。
+- 待做：手机版新手引导（apps/mobile/src/onboarding，构建别名替换）→ 自查截图 after/ → 等 fix/background-keepalive 合并后再打包发布 0.19.58-android.2。
