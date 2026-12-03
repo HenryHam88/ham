@@ -24,6 +24,10 @@ export function startAndroidIntegration(): void {
     if (d?.actionId === 'stop' && d.payload) {
       try { stopAgent(JSON.parse(d.payload).sessionId) } catch { /* 忽略 */ }
     }
+    // 常驻通知上的「停止任务」：停止全部运行中的 Agent
+    if (d?.actionId === 'stop-all') {
+      try { for (const s of listActiveAgentSessionSnapshots()) stopAgent(s.sessionId) } catch { /* 忽略 */ }
+    }
   })
 
   // 观察流式事件中的错误，后台时提醒

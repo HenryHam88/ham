@@ -53,6 +53,16 @@ export interface AgentRuntimeRequestOptions {
   timeoutMs?: number
 }
 
+/** 运行进程意外退出的中文说明（>128 为被信号结束：多为系统在后台清理进程） */
+export function describeRuntimeExit(code: number): string {
+  const signals: Record<number, string> = { 6: 'SIGABRT', 9: 'SIGKILL', 11: 'SIGSEGV', 15: 'SIGTERM' }
+  if (code > 128) {
+    const name = signals[code - 128] ?? `信号 ${code - 128}`
+    return `任务在后台被中断：Agent 运行进程被系统结束（${name}，多为省电策略或内存不足清理后台）。已完成的步骤都已保存，发送“继续”即可接着做。（Agent runtime exited, code=${code}）`
+  }
+  return `任务被中断：Agent 运行进程意外退出（退出码 ${code}）。已完成的步骤都已保存，发送“继续”即可接着做；反复出现请在设置中导出日志反馈。（Agent runtime exited, code=${code}）`
+}
+
 const DEFAULT_STARTUP_TIMEOUT_MS = scaleTimeout(15_000)
 const DEFAULT_REQUEST_TIMEOUT_MS = 120_000
 
@@ -394,7 +404,7 @@ export class AgentRuntimeClient {
     if (this.state.status === 'stopping' || this.state.status === 'stopped') return
     this.handleRuntimeFailure({
       code: 'runtime.process_exit',
-      message: `Agent runtime exited (code=${code})`,
+      message: describeRuntimeExit(code),
       retryable: true,
       details: { code, sessionId: this.sessionId },
     })
