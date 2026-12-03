@@ -1,6 +1,7 @@
 /** 参考文献格式：GB/T 7714—2015、APA 第 7 版、IEEE；正文引用标记渲染；BibTeX 生成 */
 import type { CitationStyle, Paper } from '@proma/shared'
-import { hasCjk } from './text'
+/** 与 text.ts 的 hasCjk 相同；这里不引用 text.ts，便于界面直接复用本文件（text.ts 依赖 node:crypto） */
+function hasCjk(s: string): boolean { return /\p{Script=Han}/u.test(s) }
 
 function splitName(full: string): { given: string; family: string } {
   const s = full.trim()
