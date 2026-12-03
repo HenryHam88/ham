@@ -257,7 +257,7 @@ describe('搜索链：顺序与自动回退', () => {
   })
   test('全部失败：给模型一条带每个服务原因的清晰错误', async () => {
     state.status = 401
-    const err = await searchChain([A, B], 'q', 5, fetchFn).catch((e) => e as WebToolError)
+    const err = await searchChain([A, B], 'q', 5, fetchFn).catch((e) => e as WebToolError) as WebToolError
     state.status = 200
     expect(err).toBeInstanceOf(WebToolError)
     expect(err.message).toContain('所有搜索服务都失败了（共 2 个）')
@@ -267,7 +267,7 @@ describe('搜索链：顺序与自动回退', () => {
   })
   test('只有一个服务失败：直接给该服务的原因；空链提示去设置', async () => {
     state.status = 402
-    const e1 = await searchChain([A], 'q', 5, fetchFn).catch((e) => e as WebToolError)
+    const e1 = await searchChain([A], 'q', 5, fetchFn).catch((e) => e as WebToolError) as WebToolError
     state.status = 200
     expect(e1.message).toContain('余额不足')
     expect(e1.code).toBe('quota')
