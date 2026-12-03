@@ -55,13 +55,14 @@ const drawBars = `(() => { if (!${fakeBars}) return; document.getElementById('__
 const report = []
 for (const [name, js, wait = 1800] of scenes(ids)) {
   if (only && !only.has(name)) continue
-  try { await page.evaluate(`document.getElementById('__fakebars')?.remove()`); await page.evaluate(js) } catch (e) { errors.push(name + ': ' + e) }
+  let result = null
+  try { await page.evaluate(`document.getElementById('__fakebars')?.remove()`); result = await page.evaluate(js) } catch (e) { errors.push(name + ': ' + e) }
   await page.waitForTimeout(wait)
   await page.evaluate(drawBars)
   const file = `${out}/${name}.png`
   await page.screenshot({ path: file })
   const p = await page.evaluate(`(() => { const w = innerWidth; const off = [...document.querySelectorAll('body *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && (r.right > w + 2 || r.left < -2) && getComputedStyle(e).position !== 'fixed' && e.closest('[data-allow-overflow]') == null }).slice(0, 6).map((e) => (e.tagName + '.' + String(e.className).slice(0, 50))); const small = [...document.querySelectorAll('button, [role=button], [role=switch], [role=tab]')].filter((e) => { const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return r.width > 0 && r.height > 0 && r.top < innerHeight && r.bottom > 0 && cs.visibility !== 'hidden' && (r.width < 30 || r.height < 30) }).length; return { overflowX: document.documentElement.scrollWidth > w + 1, offscreen: off, smallTargets: small, bars: window.__promaBars || null } })()`)
-  report.push({ name, ...p }); console.log(name, JSON.stringify(p))
+  report.push({ name, result, ...p }); console.log(name, JSON.stringify({ result, ...p }).slice(0, 600))
 }
 report.push({ errors })
 if (errors.length) console.log('errors', errors)
