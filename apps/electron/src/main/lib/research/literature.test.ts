@@ -35,7 +35,7 @@ describe('HTTP 层：退避与熔断', () => {
   test('429 按 Retry-After 重试后成功', async () => {
     let n = 0; const waits: number[] = []
     const http = new ResearchHttp({ fetchFn: async () => (++n < 3 ? new Response('x', { status: 429, headers: { 'retry-after': '2' } }) : Response.json({ ok: 1 })), sleep: async (ms) => { waits.push(ms) }, intervals: { openalex: 0 } })
-    expect(await http.getJson('openalex', 'http://x')).toEqual({ ok: 1 })
+    expect(await http.getJson<unknown>('openalex', 'http://x')).toEqual({ ok: 1 })
     expect(n).toBe(3)
     expect(waits.filter((w) => w === 2000).length).toBe(2)
   })
@@ -56,7 +56,7 @@ describe('HTTP 层：退避与熔断', () => {
   })
   test('礼貌请求头带联系邮箱', async () => {
     let ua = ''
-    const http = new ResearchHttp({ contactEmail: 'me@example.com', fetchFn: async (_u, i) => { ua = (i?.headers as Record<string, string>)['User-Agent']; return Response.json({}) }, sleep: noSleep })
+    const http = new ResearchHttp({ contactEmail: 'me@example.com', fetchFn: async (_u, i) => { ua = (i?.headers as Record<string, string>)['User-Agent'] ?? ''; return Response.json({}) }, sleep: noSleep })
     await http.get('openalex', 'http://x')
     expect(ua).toContain('mailto:me@example.com')
   })

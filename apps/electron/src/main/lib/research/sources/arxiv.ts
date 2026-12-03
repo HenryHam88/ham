@@ -7,7 +7,7 @@ import type { RawPaper } from './common'
 function text(el: Element | null | undefined): string { return (el?.textContent ?? '').replace(/\s+/g, ' ').trim() }
 
 export function parseArxivAtom(xml: string): RawPaper[] {
-  const doc = new DOMParser({ onError: () => {} }).parseFromString(xml, 'text/xml')
+  const doc = new DOMParser({ errorHandler: { warning: () => {}, error: () => {}, fatalError: () => {} } }).parseFromString(xml, 'text/xml')
   const entries = Array.from(doc.getElementsByTagName('entry'))
   const out: RawPaper[] = []
   for (const e of entries) {
