@@ -152,6 +152,11 @@ export function createCoreLlmCaller(opts: CoreLlmCallerOptions = {}): LlmCaller 
     const baseFetch = opts.fetchFn ? await opts.fetchFn() : fetch
     const gate = opts.gate
     let rateLimitedOnce: RateLimitedError | undefined
+    // 429 不走 streamSSE 内部的固定重试（无抖动、不看 Retry-After）：立刻中止，交给运行器按渠道 AIMD + 退避重试
+    const inner = new AbortController()
+    const onOuterAbort = (): void => inner.abort(input.signal?.reason)
+    if (input.signal?.aborted) inner.abort(input.signal.reason)
+    else input.signal?.addEventListener('abort', onOuterAbort, { once: true })
     const fetchFn = (async (url: RequestInfo | URL, init?: RequestInit) => {
       await gate?.waitCooldown(target.channelId, input.signal)
       const res = await baseFetch(url, init)
@@ -159,7 +164,9 @@ export function createCoreLlmCaller(opts: CoreLlmCallerOptions = {}): LlmCaller 
         const retryAfterMs = parseRetryAfter(res.headers.get('retry-after'))
         gate?.onRateLimit(target.channelId, retryAfterMs)
         rateLimitedOnce = new RateLimitedError(`${target.channelName} 限流（HTTP 429）`, retryAfterMs)
-        return res
+        await res.text().catch(() => '')
+        inner.abort(rateLimitedOnce)
+        throw rateLimitedOnce
       }
       return res.ok ? teeUsage(res, acc, () => input.onActivity?.()) : res
     }) as typeof globalThis.fetch
@@ -169,15 +176,16 @@ export function createCoreLlmCaller(opts: CoreLlmCallerOptions = {}): LlmCaller 
       out = await streamSSE({
         request,
         adapter,
-        signal: input.signal,
+        signal: inner.signal,
         fetchFn,
         timeoutMs: opts.timeoutMs ?? 60_000,
         onEvent: () => input.onActivity?.(),
       })
     } catch (error) {
-      // streamSSE 内部的首字节前重试用尽后仍是 429：交给运行器做更长的退避
-      if (rateLimitedOnce && /\(429\)/.test(String((error as Error)?.message))) throw rateLimitedOnce
+      if (rateLimitedOnce && !input.signal?.aborted) throw rateLimitedOnce
       throw error
+    } finally {
+      input.signal?.removeEventListener('abort', onOuterAbort)
     }
     gate?.onSuccess(target.channelId)
     const usage: LlmUsage = acc.seen
