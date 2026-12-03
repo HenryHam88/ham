@@ -139,3 +139,8 @@ APK：`/workspace/proma-android-apks/proma-arm64-release-20261203-0913.apk`（11
 - **仅 mock 验证**：学术接口与模型（mock）；安卓 PDF（Kotlin）未编译未上机；Python 在设备上的安装与运行。
 - **触控目标**：科研页面内的筛选片、导出栏、重新核查、关闭按钮已放大到 ≥32 px；正文里的引用角标是行内文字，用透明扩展热区（after: 伪元素）放大点击范围。
   剩余 < 30 px 的只有共享组件：抽屉底部「用户 / 打开设置」28 px、密码框眼睛按钮 24×36，未改动。
+
+## 2026-12-04 (UTC+8) v0.19.58-android.9（科研模式 + 思考深度；宿主 mock 验证）
+- 合并 research + thinking 后：research/subagents/packages 单测 246 pass / 0 fail；research-e2e 23/23；v9-thinking-verify 103/103（mock 模型）；思考截图 360 深色 22/22 场景无溢出。
+- 签名证书 SHA-256 c984ec9a030b9e553d1cd6a017e09ea79ec8f6fc3e13cb3211c59ce6f27e4de3；versionCode=9、versionName=0.19.58-android.9、arm64-v8a。大小 122,264,048 字节；APK SHA-256 a40d96f6d088da10e3efa3df91c9edac21e1dcb88d99bc699760fb159f48991c。
+- Kotlin（含 PdfExportHandlers）首次编译通过；未在真机 / 模拟器上测试（PDF 导出、Python 安装在设备上均未验证）。

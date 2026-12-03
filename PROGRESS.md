@@ -215,3 +215,7 @@ device-ui 截图确认 → curl https → m2p → M4（终端 UI、Agent 浏览�
 - Python（可选下载，不打包）：设置 → 科研 → Python 数据分析 一键安装；Termux 包 42 个，固定版本 + SHA256（`research/python/termux-plan-*.json`），
   进度/取消/续传/重试、空间检查、卸载、清缓存。**实测（aarch64）：下载 52.5 MB（50.1 MiB），安装后 171.3 MiB（裁剪前 305 MB）**，宿主解包 14 s。
 - 测试：`bun test apps/electron/src/main/lib/research/`（57 项）；宿主端到端 `android/test/research-e2e.mjs`（22 项）；截图 `android/test/research-scenes.mjs`（r01–r20）。
+
+## v0.19.58-android.9（2026-12-04）
+- 科研模式（Agent / Chat / 科研）：六阶段文献研究流水线、四个确认关口、文献库、文稿（引用核查/编辑/版本）、知识库、分支对比；导出 Markdown / LaTeX / Word / PDF；Python 数据分析可选下载；子代理跑在 android.8 子代理内核上。
+- 思考深度统一控制（Codex 风格档位）：Agent / Chat 共用「模型 · 深度」；按模型默认档；自定义渠道按模型名自动识别或手动声明，可覆盖请求方言；「检测」按钮发一条极小请求探测。
