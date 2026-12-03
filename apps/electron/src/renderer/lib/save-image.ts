@@ -29,3 +29,36 @@ export function saveImage(localPath: string, filename: string, mimeType?: string
     }
   })()
 }
+
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader()
+    r.onerror = () => reject(new Error('读取图片失败'))
+    r.onload = () => resolve(String(r.result).split(',')[1] ?? '')
+    r.readAsDataURL(blob)
+  })
+}
+
+/**
+ * 保存已解析成 URL 的图片（工作区里的图片文件，不一定在 ~/.proma 下）：
+ * 安卓取回字节后交给宿主写入相册；其它平台用「另存为」（按原路径）。
+ */
+export function saveImageFromUrl(url: string, filename: string, mimeType: string | undefined, fallbackPath?: string): void {
+  if (!IS_ANDROID_LOCAL) {
+    if (fallbackPath) void window.electronAPI.saveImageAs(fallbackPath, filename)
+    return
+  }
+  void (async () => {
+    const id = toast.loading('正在保存到相册…')
+    try {
+      const res = await fetch(url)
+      if (!res.ok) throw new Error(`读取图片失败（${res.status}）`)
+      const blob = await res.blob()
+      const dataBase64 = await blobToBase64(blob)
+      const r = await androidInvoke<{ album: string; name: string }>('android:save-to-gallery', { dataBase64, mimeType: mimeType ?? (blob.type || guessMime(filename)), name: filename })
+      toast.success(`已保存到相册（${r?.album ?? 'Pictures/Proma'}）`, { id })
+    } catch (error) {
+      toast.error(`保存失败：${cleanIpcError(error)}`, { id, action: { label: '重试', onClick: () => saveImageFromUrl(url, filename, mimeType, fallbackPath) } })
+    }
+  })()
+}

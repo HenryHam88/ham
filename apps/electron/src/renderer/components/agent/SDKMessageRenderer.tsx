@@ -19,6 +19,9 @@ import { cn } from '@/lib/utils'
 import { ImageLightbox, type LightboxImage } from '@/components/ui/image-lightbox'
 import { ContentBlock } from './ContentBlock'
 import { TurnFileChangesSummary, buildTurnFileNameMap } from './TurnFileChangesSummary'
+import { GeneratedImages } from './GeneratedImages'
+import { GeneratedImageNamesContext } from '@/components/ai-elements/inline-image'
+import { collectGeneratedImagePaths } from './generated-images'
 import { TurnSkillUsageSummary } from './TurnSkillUsageSummary'
 import { ProcessBlockGroup, buildAssistantTurnRenderItems } from './ProcessBlockGroup'
 import { extractToolResultText, TASK_TOOL_NAMES } from './task-progress'
@@ -476,6 +479,10 @@ export function AssistantTurnRenderer({ turn, allMessages, basePath, onFork, onR
     [turn.turnMessages]
   )
 
+  // 本轮 generate_image 生成的图片：始终显示在回复正文下方（不依赖模型是否在文字里提到文件名，也不折叠在执行过程里）
+  const generatedImagePaths = React.useMemo(() => collectGeneratedImagePaths(turn.turnMessages), [turn.turnMessages])
+  const generatedImageNames = React.useMemo(() => new Set(generatedImagePaths.map((p) => p.split(/[\\/]/).pop() ?? p)), [generatedImagePaths])
+
   // 如果只有错误消息
   if (enrichedBlocks.length === 0 && hasError && errorContent) {
     return (
@@ -533,6 +540,7 @@ export function AssistantTurnRenderer({ turn, allMessages, basePath, onFork, onR
       />
       <MessageContent>
         <TurnFileMapProvider map={turnFileMap}>
+        <GeneratedImageNamesContext.Provider value={generatedImageNames}>
         <div className={cn('space-y-2')}>
           {renderItems.map((item, itemIndex) => {
             if (item.type === 'block') {
@@ -557,6 +565,7 @@ export function AssistantTurnRenderer({ turn, allMessages, basePath, onFork, onR
             )
           })}
         </div>
+        <GeneratedImages paths={generatedImagePaths} basePath={basePath} />
         {/* 如果有错误但也有内容块，在末尾以 tail 形式挂错误横幅附错误提示 + 重试按钮，保留正文本身的 markdown 排版 */}
         {hasError && errorContent && topLevelBlocks.length > 0 && (
           <AssistantErrorTail
@@ -568,6 +577,7 @@ export function AssistantTurnRenderer({ turn, allMessages, basePath, onFork, onR
             onRestoreProjectRoot={onRestoreProjectRoot}
           />
         )}
+        </GeneratedImageNamesContext.Provider>
         </TurnFileMapProvider>
       </MessageContent>
       {/* 完成态汇总：Skill 使用记录与文件改动 chip */}

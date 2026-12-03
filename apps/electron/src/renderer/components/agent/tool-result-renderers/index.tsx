@@ -46,7 +46,7 @@ export function ToolResultRenderer({ toolName, input, result, isError, basePath 
     case 'WebFetch':
       return <WebFetchResultRenderer result={result} isError={isError} />
     case 'generate_image':
-      return <GenerateImageResultRenderer result={result} isError={isError} />
+      return <GenerateImageResultRenderer result={result} isError={isError} basePath={basePath} />
     case 'TaskGet':
       return <TaskGetResultRenderer result={result} isError={isError} />
     case 'TaskList':

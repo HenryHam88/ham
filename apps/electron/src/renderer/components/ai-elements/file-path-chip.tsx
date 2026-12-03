@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils'
 import { FileTypeIcon } from '@/components/file-browser/FileTypeIcon'
 import { useOpenPreview } from '@/components/diff/preview-opener'
 import { currentAgentSessionIdAtom } from '@/atoms/agent-atoms'
+import { InlineImage, GeneratedImageNamesContext } from './inline-image'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import {
   ContextMenu,
@@ -191,6 +192,21 @@ export function FilePathChip({ filePath, basePath, basePaths, sessionId, classNa
       .then((ok) => { if (!ok) toast.error(`未找到文件：${filename}`) })
       .catch(() => toast.error(`未找到文件：${filename}`))
   }, [cleanPath, candidateBases, filename])
+
+  // 指向图片文件（工作区 / generated-images）且文件可读：直接显示内联图片预览（点击放大、可保存到相册）；
+  // 本轮已在正文下方展示的生成图保持紧凑芯片，避免重复
+  const generatedNames = React.useContext(GeneratedImageNamesContext)
+  if (isImageFilePath(cleanPath) && fileStatus === 'resolved' && !generatedNames.has(filename)) {
+    return (
+      <InlineImage
+        filePath={resolvedPath ?? cleanPath}
+        basePaths={candidateBases.length > 0 ? candidateBases : undefined}
+        sessionId={getSessionId()}
+        className={className}
+        fallback={<span className="text-[0.875em] text-muted-foreground break-all">{filename}</span>}
+      />
+    )
+  }
 
   return (
     <ContextMenu>

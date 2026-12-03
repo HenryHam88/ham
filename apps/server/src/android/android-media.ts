@@ -41,8 +41,12 @@ export function registerAndroidMediaIpc(): void {
     return { ...toDialogResult(r.files ?? []), recovered: !!r.recovered }
   })
   // localPath：附件相对路径（或 ~/.proma 内绝对路径），沿用 readAttachmentAsBase64 的路径安全校验
-  ipcMain.handle('android:save-to-gallery', async (_e, opts: { localPath: string; mimeType?: string; name?: string }) => {
-    const data = Buffer.from(readAttachmentAsBase64(opts.localPath), 'base64')
+  ipcMain.handle('android:save-to-gallery', async (_e, opts: { localPath?: string; dataBase64?: string; mimeType?: string; name?: string }) => {
+    // dataBase64：渲染层已取回的图片字节（工作区里不在 ~/.proma 下的图片）；否则按附件路径读取
+    const raw = opts.dataBase64 ?? (opts.localPath ? readAttachmentAsBase64(opts.localPath) : '')
+    if (!raw) throw new Error('没有可保存的图片数据')
+    const data = Buffer.from(raw, 'base64')
+    if (data.length > 50 * 1024 * 1024) throw new Error('图片过大，无法保存到相册')
     const dir = join(tmpdir(), 'proma-gallery')
     mkdirSync(dir, { recursive: true })
     const tmp = join(dir, `${Date.now()}-${(opts.name || 'image').replace(/[^\w.\-\u4e00-\u9fa5]/g, '_')}`)
