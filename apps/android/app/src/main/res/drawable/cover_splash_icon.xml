@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- API 31+ 系统启动画面图标：系统按 288dp 绘制（192dp 圆形遮罩），内部 96dp 图标居中，与 cover_background 完全重合。 -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:width="288dp" android:height="288dp">
+        <shape android:shape="rectangle"><solid android:color="#00000000" /></shape>
+    </item>
+    <item android:width="96dp" android:height="96dp" android:gravity="center" android:drawable="@mipmap/ic_launcher" />
+</layer-list>

@@ -1,0 +1,11 @@
+<resources>
+    <style name="Theme.Proma" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@drawable/cover_background</item>
+        <item name="android:statusBarColor">@color/bg</item>
+        <item name="android:navigationBarColor">@color/bg</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:colorAccent">#7FB89A</item>
+        <item name="android:windowSplashScreenBackground">@color/bg</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/cover_splash_icon</item>
+    </style>
+</resources>

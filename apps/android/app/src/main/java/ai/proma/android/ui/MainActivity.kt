@@ -101,25 +101,31 @@ class MainActivity : ComponentActivity() {
 
     private fun isDark() = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
 
+    /** 封面开始显示的时刻：封面至少停留 [COVER_MIN_MS]，状态文字之后才淡入，界面就绪后交叉淡出 */
+    private val coverStartedAt = android.os.SystemClock.uptimeMillis()
+    private var coverVisible = true
+    private var statusFadeScheduled = false
+
     private fun buildViews() {
         root = FrameLayout(this)
         browserLayer = FrameLayout(this).apply { visibility = View.GONE }
         val bg = if (isDark()) Color.parseColor("#101412") else Color.parseColor("#FAF9F7")
         val fg = if (isDark()) Color.parseColor("#E8EAE8") else Color.parseColor("#1F2420")
+        // 封面 = 窗口背景（drawable/cover_background：底色 + 窗口正中 96dp 图标，API 31+ 系统启动画面同一几何）。
+        // 这里的 splash 是透明叠加层，只在图标下方放状态文字 / 进度 / 修复按钮，因此图标从系统启动画面到内核就绪全程不动。
         splash = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setBackgroundColor(bg)
-            setPadding(dp(32), dp(32), dp(32), dp(32))
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(32), 0, dp(32), dp(24))
+            alpha = 0f
         }
-        splash.addView(ImageView(this).apply { setImageResource(R.mipmap.ic_launcher) }, LinearLayout.LayoutParams(dp(72), dp(72)))
-        splash.addView(TextView(this).apply { text = "Proma"; textSize = 26f; setTextColor(fg); gravity = Gravity.CENTER; setPadding(0, dp(12), 0, dp(4)) })
+        splash.addView(TextView(this).apply { text = "Proma"; textSize = 24f; setTextColor(fg); gravity = Gravity.CENTER; setPadding(0, 0, 0, dp(4)) })
         statusText = TextView(this).apply { text = "正在启动…"; textSize = 15f; setTextColor(fg); gravity = Gravity.CENTER }
         splash.addView(statusText)
         progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { isIndeterminate = true; max = 100 }
         splash.addView(progress, LinearLayout.LayoutParams(dp(240), dp(16)).apply { topMargin = dp(16) })
         detailText = TextView(this).apply { textSize = 12f; setTextColor(Color.GRAY); gravity = Gravity.CENTER; setPadding(0, dp(8), 0, 0); setTextIsSelectable(true) }
-        splash.addView(ScrollView(this).apply { addView(detailText) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { weight = 0f })
+        splash.addView(ScrollView(this).apply { addView(detailText) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0).apply { weight = 1f })
         actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; visibility = View.GONE }
         actions.addView(Button(this).apply { text = "重试"; setOnClickListener { CoreService.restart(this@MainActivity) } })
         actions.addView(Button(this).apply { text = "修复运行时"; setOnClickListener { repairRuntime() } })
@@ -128,6 +134,13 @@ class MainActivity : ComponentActivity() {
         root.addView(splash, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         root.addView(browserLayer, FrameLayout.LayoutParams(0, 0))
         setContentView(root)
+        // 文字列的顶部 = 窗口中心（图标中心）+ 图标半高 + 间距，换算到 root 坐标（root 不含状态栏）
+        root.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+            val loc = IntArray(2); v.getLocationInWindow(loc)
+            val winH = window.decorView.height.takeIf { it > 0 } ?: return@addOnLayoutChangeListener
+            val top = (winH / 2 - loc[1] + dp(48) + dp(20)).coerceAtLeast(0)
+            if (splash.paddingTop != top) splash.setPadding(dp(32), top, dp(32), dp(24))
+        }
         // 安全区与输入法：把界面 WebView 与系统栏 / 挖孔 / 手势条的真实重叠量（CSS px）及软键盘状态推给渲染层
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
             lastInsetsJson = computeInsetsJson(v, insets)
@@ -138,12 +151,49 @@ class MainActivity : ComponentActivity() {
         BrowserManager.attachLayer(this, browserLayer)
     }
 
+    /** 封面状态列在最短停留时间后淡入（快速启动时用户只看到一个静止的图标封面，不闪字） */
+    private fun scheduleStatusFadeIn() {
+        if (statusFadeScheduled) return
+        statusFadeScheduled = true
+        val wait = (COVER_MIN_MS - (android.os.SystemClock.uptimeMillis() - coverStartedAt)).coerceAtLeast(0)
+        root.postDelayed({ if (coverVisible) splash.animate().alpha(1f).setDuration(220).start() }, wait)
+    }
+
+    /** 重新显示封面（首次、渲染进程崩溃恢复、内核重启） */
+    private fun showCover() {
+        if (!coverVisible) {
+            coverVisible = true
+            window.setBackgroundDrawableResource(R.drawable.cover_background)
+            webView?.alpha = 0f
+        }
+        splash.visibility = View.VISIBLE
+        scheduleStatusFadeIn()
+    }
+
+    /** 界面首屏就绪：等满最短停留时间后，WebView 淡入、状态列淡出，然后窗口背景换回纯色（避免键盘收放时露出图标） */
+    private fun revealUi() {
+        val wv = webView ?: return
+        val wait = (COVER_MIN_MS - (android.os.SystemClock.uptimeMillis() - coverStartedAt)).coerceAtLeast(0) + 120
+        root.postDelayed({
+            if (webView !== wv || loadedPort == 0) return@postDelayed
+            coverVisible = false
+            splash.animate().cancel()
+            splash.animate().alpha(0f).setDuration(200).start()
+            wv.animate().alpha(1f).setDuration(260).withEndAction {
+                if (!coverVisible) {
+                    splash.visibility = View.GONE
+                    window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(if (isDark()) Color.parseColor("#101412") else Color.parseColor("#FAF9F7")))
+                }
+            }.start()
+        }, wait)
+    }
+
     private fun render(s: NodeCore.State) {
         when (s) {
             is NodeCore.State.Installing -> showSplash("${s.stage}…", s.detail, s.percent)
             NodeCore.State.Starting, NodeCore.State.Idle -> if (loadedPort == 0) showSplash("正在启动 Proma 内核…", "", -1)
             is NodeCore.State.Restarting -> if (loadedPort == 0) showSplash("内核正在恢复…", s.reason, -1)
-            is NodeCore.State.Failed -> { showSplash("Proma 无法启动", s.message + "\n\n" + s.logTail.takeLast(1500), -1); actions.visibility = View.VISIBLE; progress.visibility = View.GONE }
+            is NodeCore.State.Failed -> { showSplash("Proma 无法启动", s.message + "\n\n" + s.logTail.takeLast(1500), -1); actions.visibility = View.VISIBLE; progress.visibility = View.GONE; splash.animate().cancel(); splash.alpha = 1f }
             is NodeCore.State.Ready -> loadUi(s.port)
         }
     }
@@ -159,10 +209,11 @@ class MainActivity : ComponentActivity() {
                 "请切换到手机主用户（机主）后安装 Proma；如手机开启了“应用分身”，请打开主应用图标而不是分身图标。", -1)
         progress.visibility = View.GONE
         actions.visibility = View.GONE
+        splash.alpha = 1f
     }
 
     private fun showSplash(title: String, detail: String, pct: Int) {
-        splash.visibility = View.VISIBLE
+        showCover()
         actions.visibility = View.GONE
         progress.visibility = View.VISIBLE
         statusText.text = title
@@ -195,13 +246,14 @@ class MainActivity : ComponentActivity() {
                 return true
             }
             override fun onPageFinished(view: WebView, url: String) {
-                splash.visibility = View.GONE
+                revealUi()
                 ViewCompat.requestApplyInsets(root)
                 pushInsets()
                 pendingRoute?.let { openRoute(it); pendingRoute = null }
             }
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
                 Log.w(TAG, "界面渲染进程退出（crash=${detail.didCrash()}），正在恢复")
+                showCover()
                 (view.parent as? ViewGroup)?.removeView(view)
                 view.destroy()
                 webView = null
@@ -259,6 +311,7 @@ class MainActivity : ComponentActivity() {
             detailText.text = "请在应用商店更新「Android System WebView」或「Chrome」后重新打开 Proma。\n当前：$wvPkg"
             progress.visibility = View.GONE
             actions.visibility = View.VISIBLE
+            showCover(); splash.animate().cancel(); splash.alpha = 1f
             if (actions.findViewWithTag<View>("wv-update") == null) actions.addView(Button(this).apply {
                 tag = "wv-update"; text = "更新 WebView"
                 setOnClickListener {
@@ -271,6 +324,7 @@ class MainActivity : ComponentActivity() {
         }
         val wv = webView ?: createWebView().also {
             webView = it
+            it.alpha = 0f
             root.addView(it, 0, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         }
         loadedPort = port
@@ -388,5 +442,5 @@ class MainActivity : ComponentActivity() {
             .put("abi", Build.SUPPORTED_ABIS.firstOrNull()).toString()
     }
 
-    companion object { private const val TAG = "PromaMain" }
+    companion object { private const val TAG = "PromaMain"; private const val COVER_MIN_MS = 800L }
 }
