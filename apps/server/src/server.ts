@@ -24,6 +24,7 @@ import { setStorageKey } from './shim/electron-main'
 import { startAndroidIntegration } from './android/integration'
 import { startWakeScheduler } from './android/wake-scheduler'
 import { registerAndroidSettingsIpc } from './android/android-settings'
+import { registerAndroidMediaIpc } from './android/android-media'
 import { startRunWatchdog, transformInvokeArgs } from './run-watchdog'
 import { notifyNetworkChanged, registerNetworkChangeIpc } from './network-change'
 
@@ -105,6 +106,7 @@ async function main(): Promise<void> {
     startAndroidIntegration()
     startWakeScheduler()
     registerAndroidSettingsIpc()
+    registerAndroidMediaIpc()
   } else {
     printBanner(firstToken, `http://${config.host}:${config.port}`)
   }

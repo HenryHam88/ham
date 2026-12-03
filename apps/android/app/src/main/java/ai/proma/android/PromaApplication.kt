@@ -19,6 +19,7 @@ class PromaApplication : Application() {
         // 注意：不要在这里触碰 WebView（会同步加载 WebView 提供者，慢设备上导致启动 ANR）；
         // 调试开关由 Agent 浏览器首次使用时（browser.devtoolsSocket）或 Debug 包的 MainActivity 打开。
         SystemHandlers.register(this)
+        ai.proma.android.host.MediaHandlers.register(this)
         CalendarHandlers.register(this)
         PlanningSyncHandlers.register(this)
         SchedulerHandlers.register(this)

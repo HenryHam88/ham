@@ -39,6 +39,7 @@ import { detectIsAndroidLocal, detectIsTouchPrimary } from '@/lib/platform'
 const IS_TOUCH = detectIsTouchPrimary()
 const IS_ANDROID_LOCAL = detectIsAndroidLocal()
 import { InputToolbarOverflow, type ToolbarItem } from '@/components/ai-elements/InputToolbarOverflow'
+import { AttachMenuButton } from '@/components/ai-elements/AttachMenuButton'
 import {
   inputToolbarActiveButtonClass,
   inputToolbarButtonClass,
@@ -2852,21 +2853,13 @@ export function AgentView({ sessionId, embedded = false }: AgentViewProps): Reac
     {
       key: 'attach-content',
       node: (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className={inputToolbarButtonClass}
-              onClick={() => void handleAttachContent()}
-              aria-label="附加文件或文件夹"
-            >
-              <Paperclip className="size-[17px]" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="top"><p>附加文件或文件夹</p></TooltipContent>
-        </Tooltip>
+        <AttachMenuButton
+          onMediaResult={addDialogFilesAsAttachments}
+          onPickFile={handleAttachContent}
+          fileLabel="文件或文件夹"
+          tooltip="附加文件或文件夹"
+          iconClassName="size-[17px]"
+        />
       ),
     },
     {
@@ -2897,6 +2890,7 @@ export function AgentView({ sessionId, embedded = false }: AgentViewProps): Reac
     setAgentThinking,
     streaming,
     handleAttachContent,
+    addDialogFilesAsAttachments,
     handleCompact,
     agentVoiceInputId,
   ])

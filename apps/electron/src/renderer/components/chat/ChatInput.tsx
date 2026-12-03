@@ -57,6 +57,8 @@ import {
 import { cn } from '@/lib/utils'
 import { fileToBase64, formatFileNames } from '@/lib/file-utils'
 import { MAX_ATTACHMENT_SIZE } from '@proma/shared'
+import type { FileDialogResult } from '@proma/shared'
+import { AttachMenuButton } from '@/components/ai-elements/AttachMenuButton'
 import { sendWithCmdEnterAtom } from '@/atoms/shortcut-atoms'
 import { toast } from 'sonner'
 
@@ -177,56 +179,61 @@ export function ChatInput({ conversationId, streaming, pendingAttachments, onSet
     }
   }, [setPendingAttachments])
 
+  /** 把文件对话框 / 相册 / 拍照的结果加入待发送附件（视频等非图片按普通文件附件处理） */
+  const addDialogResult = React.useCallback(async (result: FileDialogResult): Promise<void> => {
+    const largeFiles = result.largeFiles ?? []
+    const skippedFiles = result.skippedFiles ?? []
+    if (result.files.length === 0 && largeFiles.length === 0 && skippedFiles.length === 0) return
+
+    if (largeFiles.length > 0) {
+      toast.error(`以下文件超过 100MB，Chat 附件暂不支持，已跳过：${formatFileNames(largeFiles.map((f) => f.filename))}`)
+    }
+    if (skippedFiles.length > 0) {
+      toast.warning(`以下文件无法读取，已跳过：${formatFileNames(skippedFiles.map((f) => f.filename))}`)
+    }
+
+    const oversized: string[] = []
+
+    for (const fileInfo of result.files) {
+      if (fileInfo.size > MAX_ATTACHMENT_SIZE) {
+        oversized.push(fileInfo.filename)
+        continue
+      }
+      const previewUrl = fileInfo.mediaType.startsWith('image/')
+        ? `data:${fileInfo.mediaType};base64,${fileInfo.data}`
+        : undefined
+
+      const pendingAttachment: PendingAttachment = {
+        id: `pending-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+        filename: fileInfo.filename,
+        mediaType: fileInfo.mediaType,
+        localPath: '',
+        size: fileInfo.size,
+        previewUrl,
+      }
+
+      if (!window.__pendingAttachmentData) {
+        window.__pendingAttachmentData = new Map<string, string>()
+      }
+      window.__pendingAttachmentData.set(pendingAttachment.id, fileInfo.data)
+
+      setPendingAttachments((prev) => [...prev, pendingAttachment])
+    }
+
+    if (oversized.length > 0) {
+      toast.error(`以下文件超过 100MB，Chat 附件暂不支持，已跳过：${formatFileNames(oversized)}`)
+    }
+  }, [setPendingAttachments])
+
   /** 通过 IPC 打开文件选择对话框 */
   const handleOpenFileDialog = React.useCallback(async (): Promise<void> => {
     try {
       const result = await window.electronAPI.openFileDialog()
-      const largeFiles = result.largeFiles ?? []
-      const skippedFiles = result.skippedFiles ?? []
-      if (result.files.length === 0 && largeFiles.length === 0 && skippedFiles.length === 0) return
-
-      if (largeFiles.length > 0) {
-        toast.error(`以下文件超过 100MB，Chat 附件暂不支持，已跳过：${formatFileNames(largeFiles.map((f) => f.filename))}`)
-      }
-      if (skippedFiles.length > 0) {
-        toast.warning(`以下文件无法读取，已跳过：${formatFileNames(skippedFiles.map((f) => f.filename))}`)
-      }
-
-      const oversized: string[] = []
-
-      for (const fileInfo of result.files) {
-        if (fileInfo.size > MAX_ATTACHMENT_SIZE) {
-          oversized.push(fileInfo.filename)
-          continue
-        }
-        const previewUrl = fileInfo.mediaType.startsWith('image/')
-          ? `data:${fileInfo.mediaType};base64,${fileInfo.data}`
-          : undefined
-
-        const pendingAttachment: PendingAttachment = {
-          id: `pending-${Date.now()}-${Math.random().toString(36).slice(2)}`,
-          filename: fileInfo.filename,
-          mediaType: fileInfo.mediaType,
-          localPath: '',
-          size: fileInfo.size,
-          previewUrl,
-        }
-
-        if (!window.__pendingAttachmentData) {
-          window.__pendingAttachmentData = new Map<string, string>()
-        }
-        window.__pendingAttachmentData.set(pendingAttachment.id, fileInfo.data)
-
-        setPendingAttachments((prev) => [...prev, pendingAttachment])
-      }
-
-      if (oversized.length > 0) {
-        toast.error(`以下文件超过 100MB，Chat 附件暂不支持，已跳过：${formatFileNames(oversized)}`)
-      }
+      await addDialogResult(result)
     } catch (error) {
       console.error('[ChatInput] 文件选择对话框失败:', error)
     }
-  }, [setPendingAttachments])
+  }, [addDialogResult])
 
   /** 移除待发送附件 */
   const handleRemoveAttachment = React.useCallback((id: string): void => {
@@ -355,32 +362,12 @@ export function ChatInput({ conversationId, streaming, pendingAttachments, onSet
     // Chat 可能与主 Agent 输入框并存；不能复用其全局 open atom，否则两个 Popover 会同时打开、互相关闭。
     { key: 'model', node: <ModelSelector excludedProviders={['openai-codex', 'github-copilot', 'xai']} /> },
     { key: 'thinking', node: <ChatThinkingPopover modelId={selectedModel?.modelId} /> },
-    {
-      key: 'attach',
-      node: (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className={inputToolbarButtonClass}
-              onClick={handleOpenFileDialog}
-            >
-              <Paperclip className="size-5" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="top">
-            <p>添加附件</p>
-          </TooltipContent>
-        </Tooltip>
-      ),
-    },
+    { key: 'attach', node: <AttachMenuButton onMediaResult={addDialogResult} onPickFile={handleOpenFileDialog} /> },
     ...(IS_ANDROID_LOCAL ? [] : [{ key: 'speech', node: <SpeechButton className={inputToolbarButtonClass} voiceInputId={chatVoiceInputId} /> }]),
     { key: 'tools', node: <ToolSelectorPopover /> },
     { key: 'context', pinned: true, node: <ContextSettingsPopover /> },
     { key: 'clear', node: <ClearContextButton onClick={onClearContext} /> },
-  ], [handleOpenFileDialog, selectedModel?.modelId, onClearContext, chatVoiceInputId])
+  ], [handleOpenFileDialog, addDialogResult, selectedModel?.modelId, onClearContext, chatVoiceInputId])
 
   const trailingNode = streaming ? (
     <Tooltip>

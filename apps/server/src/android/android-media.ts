@@ -1,0 +1,52 @@
+/**
+ * 输入栏 📎 底部弹层的「相册 / 拍照」（仅安卓本地版）：
+ *   android:pick-media { kind: 'gallery' | 'camera' | 'recover' } → FileDialogResult（与 openFileDialog 同形）
+ *   android:save-to-gallery { localPath | absolutePath, mimeType, name } → { album }
+ * 选择 / 拍照 / EXIF 校正 / 缩放由 Kotlin 宿主完成（host/MediaHandlers.kt），这里只负责读入为附件。
+ */
+import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { ipcMain } from 'electron'
+import { MAX_ATTACHMENT_SIZE } from '@proma/shared'
+import type { FileDialogResult } from '@proma/shared'
+import { host, isAndroid } from './host-client'
+import { readAttachmentAsBase64 } from '../../../electron/src/main/lib/attachment-service'
+
+interface HostMediaFile { path: string; filename: string; mediaType: string; size: number }
+
+export function toDialogResult(files: HostMediaFile[]): FileDialogResult {
+  const result: Required<FileDialogResult> = { files: [], largeFiles: [], skippedFiles: [] }
+  for (const f of files) {
+    try {
+      const size = statSync(f.path).size
+      if (size > MAX_ATTACHMENT_SIZE) {
+        result.largeFiles.push({ filename: f.filename, mediaType: f.mediaType, size, path: f.path })
+        continue
+      }
+      result.files.push({ filename: f.filename, mediaType: f.mediaType || 'application/octet-stream', size, data: readFileSync(f.path).toString('base64') })
+    } catch (e) {
+      result.skippedFiles.push({ filename: f.filename, path: f.path, reason: 'unreadable', message: e instanceof Error ? e.message : String(e) })
+    }
+  }
+  return result
+}
+
+export function registerAndroidMediaIpc(): void {
+  if (!isAndroid) return
+  ipcMain.handle('android:pick-media', async (_e, opts?: { kind?: string }) => {
+    const kind = opts?.kind
+    const method = kind === 'camera' ? 'media.takePhoto' : kind === 'recover' ? 'media.recoverPhoto' : 'media.pickVisual'
+    const r = await host.call<{ canceled?: boolean; files?: HostMediaFile[]; recovered?: boolean }>(method, {}, 30 * 60_000)
+    return { ...toDialogResult(r.files ?? []), recovered: !!r.recovered }
+  })
+  // localPath：附件相对路径（或 ~/.proma 内绝对路径），沿用 readAttachmentAsBase64 的路径安全校验
+  ipcMain.handle('android:save-to-gallery', async (_e, opts: { localPath: string; mimeType?: string; name?: string }) => {
+    const data = Buffer.from(readAttachmentAsBase64(opts.localPath), 'base64')
+    const dir = join(tmpdir(), 'proma-gallery')
+    mkdirSync(dir, { recursive: true })
+    const tmp = join(dir, `${Date.now()}-${(opts.name || 'image').replace(/[^\w.\-\u4e00-\u9fa5]/g, '_')}`)
+    writeFileSync(tmp, data)
+    return host.call<{ album: string; name: string }>('media.saveToGallery', { path: tmp, mimeType: opts.mimeType, name: opts.name }, 60_000)
+  })
+}
