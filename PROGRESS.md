@@ -129,3 +129,5 @@ device-ui 截图确认 → curl https → m2p → M4（终端 UI、Agent 浏览�
   proma-ubuntu 重写（镜像 official/tuna/ustc、exec、officecli-install、status --json、DNS 同步、curl 超时）；OfficeCLI 包装脚本；
   apps/server/src/android/android-settings.ts（android:* IPC）。
 - 待做：设置页「本机（安卓）」tab UI；终端快捷键栏；去掉 ☁ 按钮；release 签名；打包；VERIFICATION.md；docs/PHONE-TEST.md。
+- 17:20 (UTC-8)：全部待做项完成并打包：终端快捷键栏、「本机（安卓）」设置页、隐藏 ☁、release 密钥（/workspace/proma-android-signing）、
+  APK 见 /workspace/proma-android-apks/*-20261203-0913.apk（旧包在 old/）、VERIFICATION.md 收尾、docs/PHONE-TEST.md。所有新功能未上机。

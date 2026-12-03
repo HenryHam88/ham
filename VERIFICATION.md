@@ -71,3 +71,21 @@
 | M0 | curl https（网络+CA） | ❌ 未确认 | run3 25 s 内无 curl 输出（模拟器外网或超时，待查） |
 | M3 | 布局（宿主渲染，**host-rendered，非设备**） | 部分 | `proma-android-shots/M3-host-rendered/`：360×800、600×960 亮/暗。引导教程页 360 宽裁切 → 已修（窄屏上下堆叠），宿主渲染复查通过；主界面未截到（引导未走完） |
 | M4–M7 | — | 未验证 | — |
+
+## 最终打包轮（M4–M7 收尾）——**按用户要求未做任何设备/模拟器测试**
+> 以下新功能**从未在手机或模拟器上运行过**，只做了宿主侧检查。手机实测清单：`docs/PHONE-TEST.md`。
+
+| 项目 | 宿主侧检查 | 设备 |
+|---|---|---|
+| m2p 计划模式用例：每次发送带 permissionModeOverride（与上游渲染进程一致） | `node --check` 通过 | 未运行 |
+| M5 日历同步（CalendarContract 实现 EventKit 7 命令）、设置链接映射 | Kotlin 编译通过；导出函数与上游逐一一致 | **未验证** |
+| DNS：按系统 DNS 生成 `$PREFIX/etc/resolv.conf` + 223.5.5.5/119.29.29.29/1.1.1.1/8.8.8.8 兜底，网络变化自动更新，同步进 Ubuntu；`~/.curlrc` 连接超时 20 s；CA 变量（SSL_CERT_FILE/CURL_CA_BUNDLE/GIT_SSL_CAINFO/NODE_EXTRA_CA_CERTS）指向前缀中存在的 `etc/tls/cert.pem` | 编译通过 | **未验证**（此前 curl https ❌ 根因未定） |
+| M4 终端触屏快捷键栏（Esc/Tab/Ctrl/Alt 一次性修饰/方向/Home/End/PgUp/PgDn/^C/常用符号） | tsc 通过 | **未验证**（软键盘交互） |
+| M4 Agent 浏览器 WebView 调试开关（首次使用时开启 / 关闭；关闭立即生效，工具给出明确提示） | 编译通过 | **未验证** |
+| M6 设置「本机（安卓）」：电池优化、精确闹钟、通知、所有文件访问、Ubuntu 安装/删除（镜像：清华/中科大/官方，apt 源同步）、OfficeCLI（Ubuntu 内运行，未装时回退内置解析器）、诊断日志导出 | tsc 通过；`bash -n proma-ubuntu` 通过；core zip 含 `bin/proma-ubuntu` 与 `resources/officecli/officecli` | **未验证**（OfficeCLI 在 proot 下能否运行未知；GitHub 在国内可能下载失败） |
+| M7 次用户/工作资料检测 → 明确“不支持”提示，不启动内核 | 编译通过 | **未验证** |
+| M7 安卓本地版隐藏 ☁ 连接按钮（退出登录/切换服务器随之不可达） | tsc 通过 | 未验证 |
+| M7 release 签名：`/workspace/proma-android-signing/`（RSA 4096，不入库），SHA-256 `c984ec9a…7e4de3` | `apksigner verify` 通过 | — |
+
+构建：server 构建 ✅；mobile tsc 仅上游既有 1 处（model-logo.ts）；server tsc 442 处均在上游桌面代码与 `ws` 类型缺失（既有，打包不受影响）；JVM 单测 6/6 ✅；
+APK：`/workspace/proma-android-apks/proma-arm64-release-20261203-0913.apk`（117 MB，release 签名）、`proma-x64-debug-20261203-0913.apk`（160 MB，debug 签名，仅模拟器）；旧包移至 `old/` 并加 `-OLD` 后缀。
