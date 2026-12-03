@@ -36,6 +36,10 @@ describe('科研流水线（mock 文献接口 + mock 模型）', () => {
     // 分支探索：两个方向，选评分高的
     expect(done.branches.length).toBe(2)
     expect(done.branches.every((b) => b.status === 'done')).toBe(true)
+    // 质检返工只重写被点名的节：不会出现同一请求重复导致的「原地打转」失败
+    const writes = store.getRuns(p.id).filter((r) => r.label === '分节写作')
+    expect(writes.every((r) => r.failed === 0)).toBe(true)
+    expect(writes.slice(1).every((r) => r.tasks.length < 5 || r.tasks.filter((t) => t.status === 'done').length >= 1)).toBe(true)
     const report = store.getArtifact<VerificationReport>(p.id, 'verification')!.data
     const ghost = report.checks.find((c) => c.citeKey === 'ghost2021soil')!
     expect(ghost.status).toBe('hallucinated')

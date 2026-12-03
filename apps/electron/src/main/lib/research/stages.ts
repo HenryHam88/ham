@@ -228,7 +228,9 @@ export async function runWriting(ctx: StageCtx, opts: { type: ManuscriptType; st
     run: async (tctx) => {
       const sid = `s${i + 1}`
       const prev = prevById.get(sid)
-      if (prev && keep.has(sid) && !opts.rewriteSections?.has(sid)) return { content: prev.content, extra: [] }
+      // 手改过的节保留；质检返工（rewriteSections）时只重写被点名的节，其余沿用上一版——
+      // 否则未点名的节会以完全相同的请求再写一遍，既浪费 token，又会被看门狗判成原地打转
+      if (prev && !opts.rewriteSections?.has(sid) && (keep.has(sid) || (opts.rewriteSections && opts.rewriteSections.size > 0))) return { content: prev.content, extra: [] }
       const fix = opts.rewriteSections?.get(sid)
       const { value } = await completeJson(tctx.llm, {
         stage: 'writing', signal: tctx.signal,
