@@ -29,6 +29,7 @@ export class Transport {
   private lastPong = Date.now()
   private lastTick = Date.now()
   private probeTimer: number | undefined
+  private probeAnswered = true
   private everConnected = false
   readonly clientId = getClientId()
   welcome: WelcomeInfo | null = null
@@ -137,12 +138,12 @@ export class Transport {
 
   private probe(timeoutMs = 3000): void {
     if (this.probeTimer !== undefined) return
-    const sentAt = Date.now()
     const ws = this.ws
+    this.probeAnswered = false
     try { ws?.send(JSON.stringify({ t: 'ping' })) } catch { this.dropSocket('连接已失效，正在重连', true); return }
     this.probeTimer = window.setTimeout(() => {
       this.probeTimer = undefined
-      if (this.ws === ws && this.lastPong < sentAt) this.dropSocket('连接无响应，正在重连', true)
+      if (this.ws === ws && !this.probeAnswered) this.dropSocket('连接无响应，正在重连', true)
     }, timeoutMs)
   }
 
@@ -198,6 +199,7 @@ export class Transport {
       case 'notice': this.onNotice(m as unknown as ServerNotice); return
       case 'pong':
         this.lastPong = Date.now()
+        this.probeAnswered = true
         if (this.probeTimer !== undefined) { window.clearTimeout(this.probeTimer); this.probeTimer = undefined }
         return
     }
