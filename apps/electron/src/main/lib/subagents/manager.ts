@@ -53,7 +53,7 @@ export interface ManagerDeps {
   broadcast: (update: SubagentRunUpdate) => void
   now?: () => number
   /** 测试可缩短 */
-  timings?: { watchdogMs?: number; broadcastMs?: number; saveMs?: number; pumpMs?: number; confirmTimeoutMs?: number }
+  timings?: { watchdogMs?: number; broadcastMs?: number; saveMs?: number; pumpMs?: number; confirmTimeoutMs?: number; retryBaseMs?: number; retryMaxMs?: number }
 }
 
 export interface StartRunOptions {
@@ -598,6 +598,7 @@ export class SubagentManager {
         serverTools: native ? this.deps.nativeServerTools : undefined,
         fallbackWebTools: native ? a.webTools : undefined,
         maxTurns: this.deps.settings().maxTurns[kind],
+        ...(this.deps.timings?.retryBaseMs ? { retryBackoff: { baseMs: this.deps.timings.retryBaseMs, maxMs: this.deps.timings.retryMaxMs ?? this.deps.timings.retryBaseMs * 8 } } : {}),
         requireAnswer: !!t.voteGroup,
         requireSources: a.spec?.requireSources,
         signal: ctrl.signal,

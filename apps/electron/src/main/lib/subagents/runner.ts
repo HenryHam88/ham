@@ -42,6 +42,8 @@ export interface RunnerInput {
   requireAnswer?: boolean
   requireSources?: boolean
   maxAttempts?: number
+  /** 模型调用退避（测试可缩短） */
+  retryBackoff?: { baseMs: number; maxMs: number }
   signal: AbortSignal
   hooks: RunnerHooks
 }
@@ -68,7 +70,7 @@ async function callWithRetry(input: RunnerInput, req: Parameters<LlmCaller>[1]):
       if (input.signal.aborted) throw error
       const cls = classifyError(error)
       if (!isRetriable(cls) || attempt >= maxAttempts) throw error
-      const delay = backoffDelay(attempt, { baseMs: 1500, maxMs: 45_000 }, error instanceof RateLimitedError ? error.retryAfterMs : undefined)
+      const delay = backoffDelay(attempt, input.retryBackoff ?? { baseMs: 1500, maxMs: 45_000 }, error instanceof RateLimitedError ? error.retryAfterMs : undefined)
       const reason = cls === 'rate_limit' ? '限流（429）' : cls === 'server' ? '服务端错误' : '网络错误'
       input.hooks.onRetryWait({ attempt, delayMs: delay, reason })
       await sleep(delay, input.signal)
