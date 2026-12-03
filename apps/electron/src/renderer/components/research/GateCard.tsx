@@ -87,7 +87,7 @@ export function GateCard({ d, busy, act }: { d: ResearchDetail; busy: boolean; a
             </button>
           )
         })}
-        {p.branches.length > 1 && <button type="button" onClick={() => setTab('branches')} className="text-[12px] text-primary">并排比较方案 →</button>}
+        {p.branches.length > 1 && <button type="button" onClick={() => setTab('branches')} className="-my-1 inline-flex h-9 items-center text-[12px] text-primary">并排比较方案 →</button>}
       </div>
     )
   } else if (gate.kind === 'manuscript' && d.verification) {

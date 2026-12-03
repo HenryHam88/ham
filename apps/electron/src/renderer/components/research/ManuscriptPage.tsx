@@ -68,7 +68,7 @@ function Preview({ d, ms, reload }: { d: ResearchDetail; ms: Manuscript; reload:
             const isFlag = keys.some((k) => flagged.has(k)) || papers.length < keys.length
             parts.push(
               <button key={`c${m.index}`} type="button" data-testid="cite" onClick={() => setSheet({ papers, claim })}
-                className={cn('mx-px rounded px-0.5 align-baseline text-[0.86em] font-medium', isFlag ? 'bg-red-500/10 text-red-600 dark:text-red-400' : 'text-primary active:bg-primary/10')}>
+                className={cn("relative mx-px rounded px-0.5 align-baseline after:absolute after:-inset-x-1.5 after:-inset-y-2.5 after:content-['']", ' text-[0.86em] font-medium', isFlag ? 'bg-red-500/10 text-red-600 dark:text-red-400' : 'text-primary active:bg-primary/10')}>
                 {papers.length ? formatInText(papers, nums, ms.style) : '[?]'}
               </button>,
             )
@@ -92,7 +92,7 @@ function Preview({ d, ms, reload }: { d: ResearchDetail; ms: Manuscript; reload:
           <div className={cn('mb-3 flex items-center gap-2 rounded-xl px-3 py-2 text-[12px]', report.summary.suspicious + report.summary.flaggedClaims ? 'bg-amber-500/[0.08]' : 'bg-emerald-500/[0.07]')}>
             <ShieldCheck className="size-4 shrink-0 text-emerald-600" />
             <span className="min-w-0 flex-1 leading-snug text-foreground/70">引用 {report.summary.verified}/{report.summary.citations} 通过{report.summary.removed ? `，删除 ${report.summary.removed} 条编造` : ''}{report.summary.suspicious ? `，${report.summary.suspicious} 条存疑` : ''}{report.summary.flaggedClaims ? `，${report.summary.flaggedClaims} 句待核` : ''}{stale ? '（文稿已改，建议重新核查）' : ''}</span>
-            <button type="button" onClick={reverify} disabled={busy || d.running} className="shrink-0 rounded-md px-2 py-1 text-[12px] font-medium text-primary disabled:opacity-40" data-testid="reverify">{busy ? <Loader2 className="size-3.5 animate-spin" /> : '重新核查'}</button>
+            <button type="button" onClick={reverify} disabled={busy || d.running} className="-my-1.5 inline-flex h-9 shrink-0 items-center rounded-md px-2.5 text-[12px] font-medium text-primary active:bg-primary/10 disabled:opacity-40" data-testid="reverify">{busy ? <Loader2 className="size-3.5 animate-spin" /> : '重新核查'}</button>
           </div>
         )}
         <h1 className="text-center text-[19px] font-semibold leading-snug">{ms.title}</h1>
@@ -142,7 +142,7 @@ function CitationSheet({ d, sheet, onClose }: { d: ResearchDetail; sheet: Sheet;
     <div className="absolute inset-0 z-20 flex flex-col justify-end bg-black/30" onClick={onClose} data-testid="citation-sheet">
       <div className="max-h-[75%] overflow-y-auto rounded-t-2xl bg-background px-4 pb-6 pt-2 shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-foreground/15" />
-        <div className="mb-2 flex items-center"><span className="flex-1 text-[14px] font-semibold">引用出处</span><button type="button" aria-label="关闭" onClick={onClose} className="p-1 text-foreground/50"><X className="size-4" /></button></div>
+        <div className="mb-2 flex items-center"><span className="flex-1 text-[14px] font-semibold">引用出处</span><button type="button" aria-label="关闭" onClick={onClose} className="-m-1.5 inline-flex size-9 items-center justify-center rounded-md text-foreground/50 active:bg-foreground/[0.06]"><X className="size-4" /></button></div>
         {c && (
           <div className={cn('mb-3 rounded-xl px-3 py-2.5', c.support === 'supported' ? 'bg-emerald-500/[0.07]' : c.support === 'unverified' ? 'bg-foreground/[0.04]' : 'bg-red-500/[0.07]')}>
             <div className="mb-1 flex items-center gap-1.5 text-[12px] font-medium">
@@ -212,9 +212,9 @@ function ExportBar({ d, charts }: { d: ResearchDetail; charts: ChartSpec[] }): R
         <div className="mt-2.5 flex items-center gap-2 rounded-xl bg-foreground/[0.04] px-3 py-2" data-testid="export-result">
           <FileDown className="size-4 shrink-0 text-primary" />
           <span className="min-w-0 flex-1"><span className="block truncate text-[12.5px]">{result.name}</span><span className="text-[11px] text-foreground/45">{fmtSize(result.size)}</span></span>
-          <button type="button" className="rounded-md px-2 py-1 text-[12px] text-primary" onClick={() => void doc('open')}>打开</button>
-          <button type="button" aria-label="分享" className="rounded-md p-1 text-primary" onClick={() => void doc('share')}><Share2 className="size-4" /></button>
-          <button type="button" className="rounded-md px-2 py-1 text-[12px] text-primary" onClick={() => void doc('save')}>保存</button>
+          <button type="button" className="inline-flex h-9 items-center rounded-md px-2.5 text-[12px] text-primary active:bg-primary/10" onClick={() => void doc('open')}>打开</button>
+          <button type="button" aria-label="分享" className="inline-flex size-9 items-center justify-center rounded-md text-primary active:bg-primary/10" onClick={() => void doc('share')}><Share2 className="size-4" /></button>
+          <button type="button" className="inline-flex h-9 items-center rounded-md px-2.5 text-[12px] text-primary active:bg-primary/10" onClick={() => void doc('save')}>保存</button>
         </div>
       )}
     </div>

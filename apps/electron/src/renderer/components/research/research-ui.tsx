@@ -40,7 +40,7 @@ export function StageProgress({ stages, current, status, onPick }: { stages: Rec
 export function Chip({ children, active, onClick, className, ...rest }: { children: React.ReactNode; active?: boolean; onClick?: () => void; className?: string } & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'onClick'>): React.ReactElement {
   return (
     <button type="button" onClick={onClick} {...rest}
-      className={cn('inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-2.5 text-[12px] transition-colors', active ? 'border-primary/60 bg-primary/10 text-foreground' : 'border-border/80 text-foreground/65 hover:bg-foreground/[0.04]', className)}>
+      className={cn('inline-flex h-8 shrink-0 items-center gap-1 rounded-full border px-2.5 text-[12px] transition-colors', active ? 'border-primary/60 bg-primary/10 text-foreground' : 'border-border/80 text-foreground/65 hover:bg-foreground/[0.04]', className)}>
       {children}
     </button>
   )
