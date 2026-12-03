@@ -69,7 +69,12 @@ export function MobileAppShell({ layout }: { layout: Layout }): React.ReactEleme
   const prevMode = React.useRef(appMode)
   React.useEffect(() => {
     // 在列表页切换 Agent / Chat 只换列表内容，不自动跳进该模式上次打开的会话
-    if (appMode !== prevMode.current) { prevMode.current = appMode; prevSelected.current = selectedId; return }
+    if (appMode !== prevMode.current) {
+      prevMode.current = appMode
+      if (layout === 'phone' && selectedId !== prevSelected.current) setPanelOpen(false)
+      prevSelected.current = selectedId
+      return
+    }
     if (selectedId && selectedId !== prevSelected.current) {
       setScreen('detail'); setDrawerOpen(false)
       // 手机上切换会话时先显示对话本身，工作区面板需要时再从标题行 / 「⋯」打开
@@ -185,12 +190,12 @@ export function MobileAppShell({ layout }: { layout: Layout }): React.ReactEleme
 
         {/* 右侧工作区面板 → 全屏页（手机）/ 右侧覆盖层（平板） */}
         {canOpenPanel && panelOpen && !showList && (
-          <div className={cn('pm-sheet fixed top-0 right-0 z-[80] flex flex-col bg-background shadow-2xl', layout === 'phone' ? 'left-0' : 'w-[min(560px,75vw)] border-l border-border')} style={{ height: 'var(--pm-vh, 100dvh)' }}>
+          <div className={cn('pm-panel-sheet fixed top-0 bottom-0 right-0 z-[80] flex flex-col bg-background shadow-2xl', layout === 'phone' ? 'left-0' : 'w-[min(560px,75vw)] border-l border-border')}>
             <div className="flex h-12 flex-shrink-0 items-center gap-1 border-b border-border/70 px-1.5">
               <button type="button" aria-label="关闭工作区面板" className="pm-icon-btn" onClick={() => setPanelOpen(false)}><ArrowLeft className="size-5" /></button>
               <div className="flex-1 truncate text-[15px] font-medium">工作区</div>
             </div>
-            <div className="min-h-0 flex-1 overflow-hidden">
+            <div className="pm-panel-host min-h-0 flex-1 overflow-hidden">
               <RightSidePanel width={layout === 'phone' ? window.innerWidth : Math.min(560, window.innerWidth * 0.75)} />
             </div>
           </div>

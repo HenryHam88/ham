@@ -28,7 +28,7 @@ export function SettingsSection({
   return (
     <div className="space-y-3">
       {/* 区块头部 */}
-      <div className="flex items-start justify-between">
+      <div className="settings-section-head flex items-start justify-between">
         <div>
           <h4 className={SECTION_TITLE_CLASS}>{title}</h4>
           {description && <p className={SECTION_DESCRIPTION_CLASS}>{description}</p>}
