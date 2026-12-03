@@ -129,7 +129,7 @@ export function MobileAppShell({ layout }: { layout: Layout }): React.ReactEleme
   }
 
   const showList = layout === 'phone' && activeView === 'conversations' && screen === 'list'
-  const showBottomNav = layout === 'phone' && (showList || activeView !== 'conversations')
+  const showBottomNav = layout === 'tablet' || (layout === 'phone' && (showList || activeView !== 'conversations'))
   const canOpenPanel = appMode === 'agent' && !!currentSessionId && activeView === 'conversations'
   const navActive: NavItem['key'] = settingsOpen ? 'settings' : (activeView === 'vault' ? 'conversations' : activeView)
 
@@ -157,7 +157,7 @@ export function MobileAppShell({ layout }: { layout: Layout }): React.ReactEleme
               ) : layout === 'phone' ? (
                 <button type="button" aria-label="打开侧栏" className="pm-icon-btn" onClick={() => setDrawerOpen(true)}><Menu className="size-5" /></button>
               ) : null}
-              <div className="min-w-0 flex-1 truncate px-1 text-[15px] font-medium" data-testid="pm-title">{title}</div>
+              <div className="min-w-0 flex-1 truncate px-1 text-[15px] font-medium" data-testid="pm-title" data-title={title}>{activeView === 'conversations' ? '' : title}</div>
               {canOpenPanel && (
                 <button type="button" aria-label="打开工作区面板（文件、浏览器、终端）" className={cn('pm-icon-btn', panelOpen && 'text-primary')} onClick={() => { haptic(); setPanelOpen(!panelOpen) }}><PanelRight className="size-5" /></button>
               )}
@@ -170,7 +170,7 @@ export function MobileAppShell({ layout }: { layout: Layout }): React.ReactEleme
 
         {/* 右侧工作区面板 → 全屏页（手机）/ 右侧覆盖层（平板） */}
         {canOpenPanel && panelOpen && (
-          <div className={cn('pm-sheet absolute inset-y-0 right-0 z-[80] flex flex-col bg-background shadow-2xl', layout === 'phone' ? 'left-0' : 'w-[min(560px,75vw)] border-l border-border')}>
+          <div className={cn('pm-sheet fixed top-0 right-0 z-[80] flex flex-col bg-background shadow-2xl', layout === 'phone' ? 'left-0' : 'w-[min(560px,75vw)] border-l border-border')} style={{ height: 'var(--pm-vh, 100dvh)' }}>
             <div className="flex h-12 flex-shrink-0 items-center gap-1 border-b border-border/70 px-1.5">
               <button type="button" aria-label="关闭工作区面板" className="pm-icon-btn" onClick={() => setPanelOpen(false)}><ArrowLeft className="size-5" /></button>
               <div className="flex-1 truncate text-[15px] font-medium">工作区</div>
