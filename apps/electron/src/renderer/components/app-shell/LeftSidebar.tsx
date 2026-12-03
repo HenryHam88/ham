@@ -1015,8 +1015,8 @@ export function LeftSidebar({ width, noTransition }: LeftSidebarProps): React.Re
   /** 规划与能力不再替换主内容区，而是作为项目级右侧组件逐项打开。 */
   const handleOpenPlanningComponent = React.useCallback((component: 'todos' | 'calendar' | 'automations'): void => {
     setAutomationForm({ open: false, draft: null })
-    // 尚未创建会话时没有右侧宿主，保留原全屏规划视图作为无损兜底。
-    if (mode !== 'agent' || !currentAgentSessionId) {
+    // 尚未创建会话时没有右侧宿主；手机上右侧工作区是全屏页且不好从抽屉发现，一律走全屏规划视图。
+    if (mode !== 'agent' || !currentAgentSessionId || document.documentElement.classList.contains('pm-narrow')) {
       setPlanningTab(component)
       setActiveView('planning')
       return
@@ -1027,7 +1027,7 @@ export function LeftSidebar({ width, noTransition }: LeftSidebarProps): React.Re
 
   /** Obsidian 在 Chat 中占用主内容区，在有 Agent 会话时复用右侧项目级工作区。 */
   const handleOpenVault = React.useCallback((): void => {
-    if (mode !== 'agent' || !currentAgentSessionId) {
+    if (mode !== 'agent' || !currentAgentSessionId || document.documentElement.classList.contains('pm-narrow')) {
       setActiveView('vault')
       return
     }
@@ -1036,7 +1036,7 @@ export function LeftSidebar({ width, noTransition }: LeftSidebarProps): React.Re
   }, [currentAgentSessionId, mode, openWorkspaceComponent, setActiveView])
 
   const handleOpenCapabilityComponent = React.useCallback((component: 'skills' | 'mcp' | 'memory'): void => {
-    if (mode !== 'agent' || !currentAgentSessionId) {
+    if (mode !== 'agent' || !currentAgentSessionId || document.documentElement.classList.contains('pm-narrow')) {
       setAgentSkillsTab(component)
       setActiveView('agent-skills')
       return
@@ -1047,7 +1047,7 @@ export function LeftSidebar({ width, noTransition }: LeftSidebarProps): React.Re
 
   /** MCP/Skills 为同一低频管理入口；在右侧工作区中一次展开两个独立 Tab，保留 Skills 为当前焦点。 */
   const handleOpenMcpSkillsComponents = React.useCallback((): void => {
-    if (mode !== 'agent' || !currentAgentSessionId) {
+    if (mode !== 'agent' || !currentAgentSessionId || document.documentElement.classList.contains('pm-narrow')) {
       setAgentSkillsTab('skills')
       setActiveView('agent-skills')
       return
