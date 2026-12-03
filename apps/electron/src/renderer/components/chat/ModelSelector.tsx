@@ -143,6 +143,8 @@ export interface ModelSelectorThinking {
   defaultHint?: string
   /** 正在运行，选择本轮结束后生效 */
   deferred?: boolean
+  /** 清除本会话的显式选择（跟随默认）；未提供则不显示 */
+  onReset?: () => void
 }
 
 export function ModelSelector({
@@ -438,6 +440,7 @@ export function ModelSelector({
         onChange={thinking.onChange}
         defaultHint={thinking.defaultHint}
         deferred={thinking.deferred}
+        onReset={thinking.onReset}
         className="pb-1.5"
       />
     </div>

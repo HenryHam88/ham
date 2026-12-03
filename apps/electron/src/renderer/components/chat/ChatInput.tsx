@@ -19,7 +19,10 @@ import { ModelSelector } from './ModelSelector'
 import { ClearContextButton } from './ClearContextButton'
 import { ContextSettingsPopover } from './ContextSettingsPopover'
 import { ToolSelectorPopover } from './ToolSelectorPopover'
-import { ChatThinkingPopover } from './ChatThinkingPopover'
+import { ThinkingToolbarButton } from './ThinkingToolbarButton'
+import { useChatThinking } from '@/hooks/useThinkingControl'
+
+const CHAT_EXCLUDED_PROVIDERS = ['openai-codex', 'github-copilot', 'xai'] as const
 import { AttachmentPreviewItem } from './AttachmentPreviewItem'
 import { QuotedSelectionChip } from '@/components/diff/QuotedSelectionChip'
 import { RichTextInput } from '@/components/ai-elements/rich-text-input'
@@ -119,6 +122,9 @@ export function ChatInput({ conversationId, streaming, pendingAttachments, onSet
   }, [conversationId, setDraftsMap, setDraftSyncVersions])
 
   const [selectedModel] = useConversationModel()
+  const chatThinking = useChatThinking()
+  const [modelPickerOpen, setModelPickerOpen] = React.useState(false)
+  const [modelPickerFocus, setModelPickerFocus] = React.useState<'models' | 'thinking'>('models')
   const setPendingAttachments = onSetPendingAttachments
   const [isDragOver, setIsDragOver] = React.useState(false)
   const chatVoiceInputId = React.useId()
@@ -361,15 +367,47 @@ export function ChatInput({ conversationId, streaming, pendingAttachments, onSet
 
   const toolbarItems = React.useMemo<ToolbarItem[]>(() => [
     // Chat 可能与主 Agent 输入框并存；不能复用其全局 open atom，否则两个 Popover 会同时打开、互相关闭。
-    { key: 'model', node: <ModelSelector excludedProviders={['openai-codex', 'github-copilot', 'xai']} /> },
-    { key: 'thinking', node: <ChatThinkingPopover modelId={selectedModel?.modelId} /> },
+    {
+      key: 'model',
+      node: (
+        <ModelSelector
+          excludedProviders={CHAT_EXCLUDED_PROVIDERS}
+          open={modelPickerOpen}
+          onOpenChange={(nextOpen) => {
+            setModelPickerOpen(nextOpen)
+            if (!nextOpen) setModelPickerFocus('models')
+          }}
+          focusSection={modelPickerFocus}
+          thinking={chatThinking.control && chatThinking.control.kind !== 'none' ? {
+            control: chatThinking.control,
+            selection: chatThinking.selection,
+            onChange: chatThinking.setSelection,
+            defaultHint: chatThinking.defaultHint,
+            ...(chatThinking.hasExplicit && { onReset: () => chatThinking.setSelection(null) }),
+          } : undefined}
+        />
+      ),
+    },
+    ...(chatThinking.control && chatThinking.control.kind !== 'none' ? [{
+      key: 'thinking',
+      node: (
+        <ThinkingToolbarButton
+          control={chatThinking.control}
+          selection={chatThinking.selection}
+          onOpen={() => {
+            setModelPickerFocus('thinking')
+            setModelPickerOpen(true)
+          }}
+        />
+      ),
+    }] : []),
     { key: 'attach', pinned: IS_ANDROID_LOCAL, node: <AttachMenuButton onMediaResult={addDialogResult} onPickFile={handleOpenFileDialog} /> },
     ...(IS_ANDROID_LOCAL ? [{ key: 'web', node: <WebToggleButton id={conversationId} mode="chat" channelId={selectedModel?.channelId} modelId={selectedModel?.modelId} /> }] : []),
     ...(IS_ANDROID_LOCAL ? [] : [{ key: 'speech', node: <SpeechButton className={inputToolbarButtonClass} voiceInputId={chatVoiceInputId} /> }]),
     { key: 'tools', node: <ToolSelectorPopover /> },
     { key: 'context', pinned: true, node: <ContextSettingsPopover /> },
     { key: 'clear', node: <ClearContextButton onClick={onClearContext} /> },
-  ], [handleOpenFileDialog, addDialogResult, conversationId, selectedModel?.channelId, selectedModel?.modelId, onClearContext, chatVoiceInputId])
+  ], [handleOpenFileDialog, addDialogResult, conversationId, selectedModel?.channelId, selectedModel?.modelId, onClearContext, chatVoiceInputId, chatThinking.control, chatThinking.selection, chatThinking.setSelection, chatThinking.defaultHint, chatThinking.hasExplicit, modelPickerOpen, modelPickerFocus])
 
   const trailingNode = streaming ? (
     <Tooltip>

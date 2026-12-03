@@ -29,6 +29,8 @@ export interface ThinkingDepthPanelProps {
   defaultHint?: string
   /** 正在运行：选择在本轮结束后生效 */
   deferred?: boolean
+  /** 有显式选择时显示「恢复默认」 */
+  onReset?: () => void
   className?: string
 }
 
@@ -65,7 +67,7 @@ function OptionRow({ label, description, selected, onSelect, testId, children }:
   )
 }
 
-export function ThinkingDepthPanel({ control, selection, onChange, defaultHint, deferred, className }: ThinkingDepthPanelProps): React.ReactElement | null {
+export function ThinkingDepthPanel({ control, selection, onChange, defaultHint, deferred, onReset, className }: ThinkingDepthPanelProps): React.ReactElement | null {
   if (control.kind === 'none') return null
   const adjustable = isThinkingAdjustable(control)
   const level = adjustable ? normalizeThinkingLevel(control, selection?.level) : undefined
@@ -144,11 +146,23 @@ export function ThinkingDepthPanel({ control, selection, onChange, defaultHint, 
         </p>
       )}
       {adjustable && <div role="radiogroup" aria-label="思考深度" className="flex flex-col gap-0.5 px-1">{options}</div>}
-      {(defaultHint || deferred) && (
-        <p className="px-3 pb-1 pt-1 text-[11px] leading-relaxed text-muted-foreground">
-          {deferred ? '本轮结束后生效。' : ''}
-          {defaultHint ? `新对话默认：${defaultHint}（在 设置 › 渠道 › 模型 里修改）` : ''}
-        </p>
+      {(defaultHint || deferred || onReset) && (
+        <div className="flex items-start justify-between gap-2 px-3 pb-1 pt-1">
+          <p className="text-[11px] leading-relaxed text-muted-foreground">
+            {deferred ? '本轮结束后生效。' : ''}
+            {defaultHint ? `新对话默认：${defaultHint}（设置 › 渠道 › 编辑模型 可改）` : ''}
+          </p>
+          {onReset && (
+            <button
+              type="button"
+              onClick={onReset}
+              data-pm-thinking-reset=""
+              className="shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium text-primary hover:bg-accent"
+            >
+              恢复默认
+            </button>
+          )}
+        </div>
       )}
     </section>
   )
