@@ -12,7 +12,7 @@ import { connectProma } from '../test/proma-ws.mjs'
 const url = 'http://127.0.0.1:28901', token = 'onboarding-shots-token-0123456789ab'
 const ids = JSON.parse(readFileSync('/tmp/onboarding-ids.json', 'utf8'))
 const outDir = new URL('../../apps/mobile/src/onboarding/assets/', import.meta.url).pathname
-const rawDir = '/workspace/proma-android-shots/mobile-ui-v2/onboarding-raw'
+const rawDir = '/workspace/proma-android-shots/mobile-ui-v4/onboarding-raw'
 mkdirSync(outDir, { recursive: true }); mkdirSync(rawDir, { recursive: true })
 const W = 393, H = 852, DPR = 2, BAR = 30
 
@@ -26,22 +26,24 @@ const helpers = `
   window.__rect = (els, pad = 6) => { const rs = els.filter(Boolean).map((e) => e.getBoundingClientRect()); if (!rs.length) return null; const x = Math.min(...rs.map((r) => r.left)) - pad, y = Math.min(...rs.map((r) => r.top)) - pad, r = Math.max(...rs.map((r) => r.right)) + pad, b = Math.max(...rs.map((r) => r.bottom)) + pad; return { x: Math.max(0, x), y: Math.max(0, y), w: Math.min(innerWidth, r) - Math.max(0, x), h: Math.min(innerHeight, b) - Math.max(0, y) } };`
 
 /** [步骤, 进入界面的 JS, 计算高亮矩形的 JS] */
+const openDrawer = `window.__promaDrawer?.open?.() || document.querySelector('[data-testid="pm-menu"]')?.click()`
 const steps = [
-  ['guide', `(async () => { ${w} ${backAll}; ${nav('conversations')}; await w(300); __byText('Chat', 'button')?.click(); await w(600); return true })()`,
-    `__rect([__byText('Agent', 'button')?.parentElement])`],
-  ['project', `(async () => { ${w} __byText('Agent', 'button')?.click(); await w(800); return true })()`,
-    `__rect([__byText('项目'), __has('个人笔记', 'button') ?? __byText('个人笔记')])`],
-  ['files', `(async () => { ${w} window.__promaOpenRoute('session:${ids.rag}'); await w(2200); document.querySelector('[data-testid="pm-more"]')?.click(); await w(700); document.querySelector('[data-testid="pm-action-panel"]')?.click(); await w(1800); return true })()`,
+  ['guide', `(async () => { ${w} ${backAll}; window.__promaOpenRoute('session:${ids.conv}'); await w(1200); return true })()`,
+    `__rect([document.querySelector('[data-testid="pm-menu"]'), document.querySelector('.pm-topbar')])`],
+  ['project', `(async () => { ${w} ${backAll}; ${openDrawer}; await w(700); return true })()`,
+    `__rect([document.querySelector('[data-testid="pm-drawer"]'), document.querySelector('[data-testid="pm-menu"]')])`],
+  ['files', `(async () => { ${w} ${backAll}; window.__promaOpenRoute('session:${ids.rag}'); await w(2200); document.querySelector('[data-testid="pm-more"]')?.click(); await w(600); document.querySelector('[data-testid="pm-action-panel"]')?.click(); await w(1800); return true })()`,
     `__rect([__byText('文件'), __byText('改动'), __has('RAG 调研报告')])`],
   ['subagent', `(async () => { ${w} ${backAll}; window.__promaOpenRoute('session:${ids.sub}'); await w(2500); return true })()`,
     `__rect([__has('好的，我会启动 3 个子会话', 'p')?.parentElement ?? __has('好的，我会启动')])`],
-  ['automation', `(async () => { ${w} ${backAll}; ${nav('planning')}; await w(800); [...document.querySelectorAll('button,[role=tab]')].find((x) => x.textContent.trim() === '定时任务')?.click(); await w(1200); return true })()`,
+  ['automation', `(async () => { ${w} ${backAll}; ${openDrawer}; await w(600); [...document.querySelectorAll('[data-testid="pm-drawer"] button, [data-testid="pm-drawer"] [role=button]')].find((x) => x.textContent.trim() === '定时任务')?.click(); await w(1200); return true })()`,
     `__rect([__has('每日新闻简报', 'div'), __has('每周学习复盘', 'div')].map((e) => e?.closest('[class*=rounded]') ?? e))`],
-  ['memory', `(async () => { ${w} ${nav('agent-skills')}; await w(1200); [...document.querySelectorAll('[role=tab],button')].find((x) => x.textContent.trim().startsWith('记忆'))?.click(); await w(1200); return true })()`,
-    `__rect([[...document.querySelectorAll('[role=tab],button')].find((x) => x.textContent.trim().startsWith('记忆'))])`],
-  ['tools', `(async () => { ${w} ${backAll}; ${nav('conversations')}; await w(300); window.__promaOpenRoute('session:${ids.tools}'); await w(2200); document.querySelector('[data-testid="pm-more"]')?.click(); await w(900); return true })()`,
-    `__rect([document.querySelector('[data-testid="pm-action-panel"]'), document.querySelector('[data-testid="pm-action-browser"]')])`],
+  ['memory', `(async () => { ${w} ${backAll}; ${openDrawer}; await w(600); [...document.querySelectorAll('[data-testid="pm-drawer"] button, [data-testid="pm-drawer"] [role=button]')].find((x) => x.textContent.includes('MCP') || x.textContent.trim() === 'MCP/Skills')?.click(); await w(1200); return true })()`,
+    `__rect([__has('Skills'), __has('MCP'), __has('记忆')].filter(Boolean).slice(0, 3))`],
+  ['tools', `(async () => { ${w} ${backAll}; window.__promaOpenRoute('session:${ids.tools}'); await w(2200); document.querySelector('[data-testid="pm-more"]')?.click(); await w(900); return true })()`,
+    `__rect([document.querySelector('[data-testid="pm-action-new"]'), document.querySelector('[data-testid="pm-action-panel"]'), document.querySelector('[data-testid="pm-action-faq"]')])`],
 ]
+
 
 const c = await connectProma(url, token, 'onboarding-capture')
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] })
@@ -51,7 +53,7 @@ for (const scheme of ['dark', 'light']) {
   const ctx = await browser.newContext({ viewport: { width: W, height: H - BAR }, deviceScaleFactor: DPR, isMobile: true, hasTouch: true, colorScheme: scheme, locale: 'zh-CN' })
   await ctx.addInitScript(([u, t, s]) => {
     localStorage.setItem('proma-theme-mode', s)
-    window.PromaAndroid = { getConnection: () => JSON.stringify({ serverUrl: u, token: t }), getInsets: () => '{"top":0,"bottom":0,"imeVisible":false}', getInfo: () => '{"version":"0.19.58-android.2"}', setSystemBars: () => {}, haptic: () => {}, setVisible: () => {}, openExternal: () => {} }
+    window.PromaAndroid = { getConnection: () => JSON.stringify({ serverUrl: u, token: t }), getInsets: () => '{"top":0,"bottom":0,"imeVisible":false}', getInfo: () => '{"version":"0.19.58-android.4"}', setSystemBars: () => {}, haptic: () => {}, setVisible: () => {}, openExternal: () => {} }
   }, [url, token, scheme])
   const page = await ctx.newPage()
   await page.goto(url + '/', { waitUntil: 'networkidle' }).catch(() => {})
