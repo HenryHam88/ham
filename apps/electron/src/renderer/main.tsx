@@ -257,13 +257,16 @@ function AgentSettingsInitializer(): null {
       // 以及 Chat 旧的 localStorage 开关 + Gemini 深度）
       const thinkingSettings = settings
       store.set(agentDefaultThinkingLevelAtom, migrateAgentDefaultThinkingLevel(thinkingSettings))
-      const chatDefaultThinking = migrateChatDefaultThinkingLevel({
-        defaultChatThinkingLevel: thinkingSettings.defaultChatThinkingLevel,
-        legacyEnabled: readLegacyLocalStorageJson('proma-thinking-enabled'),
-        legacyGeminiLevel: readLegacyLocalStorageJson('proma-thinking-level'),
-      })
+      // null = 用户明确选择「跟随各模型默认」，不再迁移
+      const chatDefaultThinking = thinkingSettings.defaultChatThinkingLevel === null
+        ? undefined
+        : migrateChatDefaultThinkingLevel({
+          defaultChatThinkingLevel: thinkingSettings.defaultChatThinkingLevel,
+          legacyEnabled: readLegacyLocalStorageJson('proma-thinking-enabled'),
+          legacyGeminiLevel: readLegacyLocalStorageJson('proma-thinking-level'),
+        })
       store.set(chatDefaultThinkingLevelAtom, chatDefaultThinking)
-      if (thinkingSettings.defaultChatThinkingLevel === undefined) {
+      if (thinkingSettings.defaultChatThinkingLevel === undefined && chatDefaultThinking !== undefined) {
         window.electronAPI.updateSettings({ defaultChatThinkingLevel: chatDefaultThinking })
           .catch((error) => console.warn('[thinking] 迁移 Chat 默认思考深度失败:', error))
       }
