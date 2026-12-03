@@ -57,3 +57,13 @@ html.pm-keyboard .pm-bottom-nav { display: none; }
 .pm-mobile-shell button.size-6::after, .pm-mobile-shell button.size-7::after, .pm-mobile-shell button.h-7.w-7::after, .pm-mobile-shell button.h-6.w-6::after,
 [role="dialog"] button.absolute::after { content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
 [role="dialog"] > button.absolute.right-4.top-4 { right: 0.5rem; top: 0.5rem; padding: 6px; }
+/* ===== 会话页（手机）===== */
+/* 回到底部按钮：移到右下角，避开输入框上方的技能 / 附件标签 */
+html.pm-narrow .pm-scroll-bottom-btn { left: auto !important; right: 12px; transform: none !important; bottom: 12px !important; z-index: 15; }
+/* 执行过程摘要：允许换行，隐藏挤在一起的工具图标（展开后仍可看到每个工具） */
+html.pm-narrow .pm-process-summary > span.truncate { white-space: normal; overflow: visible; text-overflow: clip; }
+html.pm-narrow .pm-process-tools { display: none !important; }
+/* 输入框占位符只显示一行 */
+html.pm-narrow .ProseMirror p.is-editor-empty:first-child::before { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 100%; }
+/* 模型选择按钮：窄屏下可收缩并省略号截断 */
+html.pm-narrow .model-selector-trigger { min-width: 0; max-width: 46vw; flex-shrink: 1; }

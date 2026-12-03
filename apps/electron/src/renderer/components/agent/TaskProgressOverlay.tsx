@@ -200,7 +200,8 @@ export function TaskProgressOverlay({ activities, streaming, contextCompaction }
   if (!showTaskProgress) {
     return (
       <Button
-        className="absolute bottom-[26px] left-1/2 size-10 -translate-x-1/2 rounded-md border border-border/60 bg-background/85 shadow-sm backdrop-blur-sm transition-[background-color,transform] duration-200 hover:bg-accent/80 active:scale-[0.96]"
+        aria-label="回到最下方"
+        className="pm-scroll-bottom-btn absolute bottom-[26px] left-1/2 size-10 -translate-x-1/2 rounded-md border border-border/60 bg-background/85 shadow-sm backdrop-blur-sm transition-[background-color,transform] duration-200 hover:bg-accent/80 active:scale-[0.96]"
         onClick={() => scrollToBottom()}
         type="button"
         variant="ghost"

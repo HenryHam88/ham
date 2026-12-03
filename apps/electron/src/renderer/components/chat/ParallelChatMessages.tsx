@@ -9,7 +9,7 @@
  * 移植自 proma-frontend 的 parallel-chat-messages.tsx。
  */
 
-import { Fragment, useMemo, useRef, useEffect } from 'react'
+import { Fragment, useMemo, useRef, useEffect, useState } from 'react'
 import { useAtomValue } from 'jotai'
 import { Loader2 } from 'lucide-react'
 import { ChatMessageItem, formatMessageTime } from './ChatMessageItem'
@@ -270,6 +270,53 @@ export function ParallelChatMessages({
     () => messages.filter((m) => m.role === 'assistant'),
     [messages]
   )
+  // 竖屏手机（窄屏）两列会挤到无法阅读：改为顶部分段切换「用户消息 / 助手回复」，单列铺满
+  const [isNarrow, setIsNarrow] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 767px)').matches)
+  const [narrowSide, setNarrowSide] = useState<'user' | 'assistant'>('assistant')
+  useEffect(() => {
+    const mq = window.matchMedia?.('(max-width: 767px)')
+    if (!mq) return
+    const on = (): void => setIsNarrow(mq.matches)
+    mq.addEventListener?.('change', on)
+    return () => mq.removeEventListener?.('change', on)
+  }, [])
+  if (isNarrow) {
+    const isUser = narrowSide === 'user'
+    return (
+      <div className="relative flex-1 min-h-0">
+        {loadingMore && (
+          <div className="absolute top-12 left-0 right-0 z-10"><LoadMoreSpinner /></div>
+        )}
+        <div className="absolute inset-0 flex flex-col">
+          <div className="flex-shrink-0 border-b border-border px-3 py-1.5" role="tablist" aria-label="并排模式视图">
+            <div className="grid grid-cols-2 gap-1 rounded-lg bg-muted/60 p-1">
+              {(['user', 'assistant'] as const).map((side) => (
+                <button key={side} type="button" role="tab" aria-selected={narrowSide === side} onClick={() => setNarrowSide(side)}
+                  className={`h-9 rounded-md text-sm transition-colors ${narrowSide === side ? 'bg-background font-medium text-foreground shadow-sm' : 'text-muted-foreground'}`}>
+                  {side === 'user' ? `用户消息 · ${userMessages.length}` : `助手回复 · ${assistantMessages.length}`}
+                </button>
+              ))}
+            </div>
+          </div>
+          <MessageColumn
+            key={narrowSide}
+            messages={isUser ? userMessages : assistantMessages}
+            allMessages={messages}
+            conversationId={conversationId}
+            onDeleteMessage={onDeleteMessage}
+            onResendMessage={onResendMessage}
+            onStartInlineEdit={onStartInlineEdit}
+            onSubmitInlineEdit={onSubmitInlineEdit}
+            onCancelInlineEdit={onCancelInlineEdit}
+            inlineEditingMessageId={inlineEditingMessageId}
+            side={narrowSide}
+            {...(isUser ? {} : { streaming, streamingContent, streamingReasoning, startedAt })}
+          />
+        </div>
+      </div>
+    )
+  }
+
   // 如果没有分隔线，使用简单的两列布局
   if (segments.length <= 1) {
     return (

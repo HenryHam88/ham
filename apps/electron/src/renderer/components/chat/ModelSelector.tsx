@@ -58,6 +58,12 @@ function ModelSelectorListIcon({ src }: ModelSelectorListIconProps): React.React
 }
 
 /** 从渠道列表构建扁平化的模型选项 */
+
+/** 手机窄屏：模型按钮只显示模型名（渠道名在下拉列表里可见），避免挤占输入工具栏 */
+function isNarrowViewport(): boolean {
+  return typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 599px)').matches
+}
+
 export function buildModelOptions(
   channels: Channel[],
   filterChannelId?: string,
@@ -300,17 +306,17 @@ export function ModelSelector({
                 <img
                   src={getModelLogo(displayModelInfo.modelId, displayModelInfo.provider)}
                   alt={displayModelInfo.modelName}
-                  className="size-4 rounded object-cover"
+                  className="size-4 shrink-0 rounded object-cover"
                 />
               ) : (
-                <Cpu className="size-3.5" />
+                <Cpu className="size-3.5 shrink-0" />
               )}
-              <span className="max-w-[200px] truncate">
+              <span className="min-w-0 max-w-[200px] truncate">
                 {displayModelInfo
-                  ? (showChannelInTrigger ? `${displayModelInfo.channelName} · ${displayModelInfo.modelName}` : displayModelInfo.modelName)
+                  ? (showChannelInTrigger && !isNarrowViewport() ? `${displayModelInfo.channelName} · ${displayModelInfo.modelName}` : displayModelInfo.modelName)
                   : '选择模型'}
               </span>
-              <ChevronDown className="size-3" />
+              <ChevronDown className="size-3 shrink-0" />
             </button>
           </PopoverTrigger>
         </TooltipTrigger>

@@ -431,7 +431,7 @@ export function ProcessBlockGroup({ blocks, isStreaming, renderChildren, isMessa
       <button
         type="button"
         className={cn(
-          'flex max-w-full items-center gap-2 py-0.5 text-left transition-opacity group',
+          'pm-process-summary flex max-w-full items-center gap-2 py-0.5 text-left transition-opacity group',
           'hover:opacity-70',
         )}
         onClick={() => {
@@ -455,7 +455,7 @@ export function ProcessBlockGroup({ blocks, isStreaming, renderChildren, isMessa
           </span>
         )}
         {visibleToolNames.length > 0 && (
-          <span className="flex shrink-0 items-center gap-1 text-muted-foreground/60">
+          <span className="pm-process-tools flex shrink-0 items-center gap-1 text-muted-foreground/60">
             {visibleToolNames.map((toolName) => {
               const ToolIcon = getToolIcon(toolName)
               return (

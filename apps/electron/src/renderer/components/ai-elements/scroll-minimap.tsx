@@ -7,6 +7,7 @@
  * 必须放在 StickToBottom（Conversation）内部使用。
  */
 
+import { detectIsTouchPrimary } from '@/lib/platform'
 import * as React from 'react'
 import { useAtomValue } from 'jotai'
 import Markdown from 'react-markdown'
@@ -87,7 +88,15 @@ function escapeRegExp(str: string): string {
 
 // ── 主组件 ──
 
-export function ScrollMinimap({ items, searchMessages, onRevealSearchResult }: ScrollMinimapProps): React.ReactElement | null {
+/** 触屏设备：迷你地图依赖鼠标悬停，且悬浮在消息右缘会遮挡内容，手机 / 平板不显示 */
+const HIDE_MINIMAP = detectIsTouchPrimary()
+
+export function ScrollMinimap(props: ScrollMinimapProps): React.ReactElement | null {
+  if (HIDE_MINIMAP) return null
+  return <ScrollMinimapInner {...props} />
+}
+
+function ScrollMinimapInner({ items, searchMessages, onRevealSearchResult }: ScrollMinimapProps): React.ReactElement | null {
   const { scrollRef, stopScroll, state: stickyState } = useStickToBottomContext()
   const [hovered, setHovered] = React.useState(false)
   const [isLeaving, setIsLeaving] = React.useState(false)

@@ -105,13 +105,14 @@ export function ConversationScrollButton({
   return (
     <Button
       className={cn(
-        'absolute bottom-[26px] left-1/2 -translate-x-1/2 rounded-[17px] size-9',
+        'pm-scroll-bottom-btn absolute bottom-[26px] left-1/2 -translate-x-1/2 rounded-[17px] size-9',
         'bg-card shadow-sm hover:bg-accent/80',
         className
       )}
       onClick={handleScrollToBottom}
       type="button"
       variant="ghost"
+      aria-label="回到最下方"
       {...props}
     >
       <ArrowDownIcon className="size-4" />

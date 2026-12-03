@@ -20,7 +20,7 @@ import { useProjectActions } from '@/hooks/useProjectActions'
 import { useOpenSession } from '@/hooks/useOpenSession'
 import { useCreateSession } from '@/hooks/useCreateSession'
 import { cn } from '@/lib/utils'
-import { ArrowLeft, CalendarDays, MessageSquare, PanelRight, Settings, Sparkles, Menu, MoreHorizontal } from 'lucide-react'
+import { ArrowLeft, CalendarDays, MessageSquare, Settings, Sparkles, Menu, MoreHorizontal } from 'lucide-react'
 import { MobileActionSheet } from './MobileActionSheet'
 import { runMobileBackHandlers } from '../mobile-back'
 
@@ -165,9 +165,7 @@ export function MobileAppShell({ layout }: { layout: Layout }): React.ReactEleme
                 <button type="button" aria-label="打开侧栏" className="pm-icon-btn" onClick={() => setDrawerOpen(true)}><Menu className="size-5" /></button>
               ) : null}
               <div className="min-w-0 flex-1 truncate px-1 text-[15px] font-medium" data-testid="pm-title" data-title={title}>{activeView === 'conversations' ? '' : title}</div>
-              {canOpenPanel && (
-                <button type="button" aria-label="打开工作区面板（文件、浏览器、终端）" className={cn('pm-icon-btn', panelOpen && 'text-primary')} onClick={() => { haptic(); setPanelOpen(!panelOpen) }}><PanelRight className="size-5" /></button>
-              )}
+              {/* 工作区面板按钮由 Agent 会话标题行提供（与此处重复），也可从「⋯」菜单打开 */}
               {activeView === 'conversations' && (
                 <button type="button" aria-label="更多操作" data-testid="pm-more" className="pm-icon-btn" onClick={() => { haptic(); setSheetOpen(true) }}><MoreHorizontal className="size-5" /></button>
               )}
