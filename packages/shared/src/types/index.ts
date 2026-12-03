@@ -25,6 +25,8 @@ export * from './chat'
 export * from './agent'
 export * from './browser'
 export * from './reasoning-profile'
+export * from './reasoning-controls'
+export * from './reasoning-serializers'
 
 // Agent Provider 适配器接口
 export * from './agent-provider'

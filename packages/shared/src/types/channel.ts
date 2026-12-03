@@ -1,3 +1,5 @@
+import type { ModelReasoningDeclaration } from './reasoning-controls'
+
 /**
  * 渠道（Channel）相关类型定义
  *
@@ -326,6 +328,8 @@ export interface ChannelModel {
   enabled: boolean
   /** 来源标记：手动添加的模型在拉取供应商列表时保留，不会被覆盖清除 */
   source?: 'manual' | 'fetched'
+  /** 手动声明的思考控件（模型编辑页）；未设置或 mode=auto 时按模型 ID 自动识别。 */
+  reasoning?: ModelReasoningDeclaration
 }
 
 /**
