@@ -919,6 +919,17 @@ export class MessageChannelMain {
   }
 }
 
+const liveUtilityChildren = new Set<ChildProcess>()
+
+/** 给所有运行中的子进程（Agent 运行时等）发控制消息，例如网络切换 */
+export function broadcastToUtilityChildren(message: Record<string, unknown>): number {
+  let n = 0
+  for (const c of liveUtilityChildren) {
+    try { if (c.connected) { c.send(message); n++ } } catch { /* 子进程正在退出 */ }
+  }
+  return n
+}
+
 class ShimUtilityProcess extends EventEmitter {
   private child: ChildProcess
   private transferredPort: MessagePortMain | null = null
@@ -933,8 +944,10 @@ class ShimUtilityProcess extends EventEmitter {
       stdio: ['ignore', 'inherit', 'inherit', 'ipc'],
       execArgv: [...(options.execArgv ?? []), ...(memLimit ? [`--max-old-space-size=${memLimit}`] : [])],
     })
+    liveUtilityChildren.add(this.child)
     this.child.on('spawn', () => this.emit('spawn'))
     this.child.on('exit', (code, signal) => {
+      liveUtilityChildren.delete(this.child)
       this.transferredPort?.peer?.close()
       // 被信号结束（系统清理后台 / OOM / 幻影进程限制）时按 shell 约定报告 128+信号值，便于上层给出准确提示
       const sigNum = signal ? (osConstants.signals as Record<string, number>)[signal] ?? 0 : 0

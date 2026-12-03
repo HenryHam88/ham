@@ -25,6 +25,7 @@ import { startAndroidIntegration } from './android/integration'
 import { startWakeScheduler } from './android/wake-scheduler'
 import { registerAndroidSettingsIpc } from './android/android-settings'
 import { startRunWatchdog, transformInvokeArgs } from './run-watchdog'
+import { notifyNetworkChanged, registerNetworkChangeIpc } from './network-change'
 
 const command = process.argv[2]
 
@@ -91,6 +92,8 @@ async function main(): Promise<void> {
   }
   await bootstrapProma()
   startRunWatchdog()
+  registerNetworkChangeIpc()
+  if (isAndroid) host.on('event:network.changed', (d: { reason?: string }) => { notifyNetworkChanged(d?.reason ?? 'changed') })
 
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject)

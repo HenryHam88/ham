@@ -5,6 +5,7 @@
  *   stall     模型流静默挂起（mock /__control?stall=1）→ 内核看门狗在限定时间内结束本轮并标记中断；新消息能得到回复
  *   steer     挂起期间用户发送“继续”（submit-or-enqueue，interrupt）→ 不会石沉大海：要么中断挂起并回复，要么报错
  *   force     同 stall，但用户以 interrupt=false 发“继续”（界面以为没在运行）→ 看门狗强制打断并回复
+ *   netchange 模型流挂起后触发“网络已切换”→ 进行中的请求快速失败并由 Pi 重试完成
  *   runtime   运行中杀掉 Agent 运行时子进程 → 本轮以错误结束，会话不再“运行中”，新消息能得到回复
  *   restart   运行中杀掉内核（由外部脚本完成），重启后 → 会话不在运行中、历史可读、末尾有中断提示，新消息能得到回复
  * 用法：node bg-resilience.mjs <base> <token> <mockBase> <case...>
@@ -151,6 +152,25 @@ async function caseForce(env) {
   c.close()
 }
 
+async function caseNetchange(env) {
+  // 模型流挂起（死连接）→ 宿主报告网络切换 → 进行中的请求立即以网络错误失败 → Pi 自动重试并完成本轮
+  const c = new Client('bgtest-net-' + Date.now()); await c.connect()
+  const s = await newSession(c, env, '网络切换')
+  await control('stall=1')
+  const from = c.events.length
+  void c.inv('agent:send-message', sendInput(env, s, '你好，网络切换测试'))
+  await sleep(4000)
+  await control('stall=0')
+  const t0 = Date.now()
+  const n = await c.inv('proma-server:network-changed', 'switched')
+  const done = await c.waitEv((e) => e.c === 'agent:stream:complete' && sid(e) === s, 30000, from)
+  const msgs = await messages(c, s)
+  check('netchange: 通知到运行时子进程', n.ok && n.v >= 1, JSON.stringify(n.v ?? n.e))
+  check('netchange: 30 秒内自动重试并完成本轮（不等 5 分钟空闲超时）', !!done && textOfMsgs(msgs).includes('Mock 回复'), `用时 ${Math.round((Date.now() - t0) / 1000)}s`)
+  await control('reset=1')
+  c.close()
+}
+
 function runtimePids() {
   const home = process.env.TEST_HOME || '/tmp/bgfix/home'
   let pids = []
@@ -216,6 +236,7 @@ for (const k of cases) {
     else if (k === 'stall') await caseStall(env)
     else if (k === 'steer') await caseSteer(env)
     else if (k === 'force') await caseForce(env)
+    else if (k === 'netchange') await caseNetchange(env)
     else if (k === 'runtime') await caseRuntime(env)
     else if (k === 'restart-before') await caseRestartBefore(env)
     else if (k === 'restart-after') await caseRestartAfter(env)
