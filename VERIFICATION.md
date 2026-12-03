@@ -33,6 +33,22 @@
 ## 宿主 KVM 尝试
 - `emulator -accel-check`：KVM 可用；`kvm_intel nested=Y`。启动 `-accel on` 时 dmesg 出现 `kvm_spurious_fault`（vCPU 创建），emulator 无输出。按指示只尝试，未深入；改用 TCG。
 
+
+## 本轮发现与修复（2026-12-03 08:00–08:20 UTC+8）
+| # | 问题 | 发现方式 | 处理 | 状态 |
+|---|---|---|---|---|
+| 1 | 界面白屏：系统 WebView 83 缺 `Intl.Segmenter` | 设备 WebView CDP 控制台 | 补丁 + 构建目标 chrome83 | 已修，待设备复验 |
+| 2 | 服务器包误含桌面 index.ts（ipc.ts `import('./index')`）→ 首次调用重复注册 IPC → 降级模式 | 宿主内核日志 | build.ts 重定向 | 已修；宿主内核复测无「second handler」 |
+| 3 | 设置页 360 宽内容被挤成一列 | 宿主渲染 | 窄屏两级导航（列表→详情） | 宿主渲染复查通过 |
+| 4 | 平板无底部导航，无法进入计划/技能/设置 | 宿主渲染 | 平板显示底部导航 | 宿主渲染复查通过 |
+| 5 | 平板工作区面板高度不足（845/960） | 宿主渲染测量 | 面板 fixed 全高 | 宿主渲染复查通过 |
+| 6 | 手机会话页标题重复两行 | 宿主渲染 | 顶栏在会话视图不再显示标题 | 宿主渲染复查通过 |
+| 7 | 模拟器 qemu 被宿主 OOM 杀死（宿主 Chrome + 内核 + gradle 并行） | dmesg | 冷启动重来；布局检查与构建错开 | 运维问题，非应用缺陷 |
+
+宿主渲染（**host-rendered，非设备**）截图：`proma-android-shots/M3-host-rendered/`（360×800、600×960，亮/暗，会话列表、Chat、Agent 工具卡片、工作区面板、计划、技能、设置）。
+降级修复后 Agent 工具卡片正常渲染（「执行过程：1 次工具调用」、工具结果、hello.md 文件卡片）。
+已知：手机端计划页截图步骤曾因点击过快未切换（脚本问题，已改为分步等待）。
+
 ## 阶段验证状态（2026-12-03 07:45 UTC+8 更新）
 
 > 设备：proma30（android-30 google_apis x86_64，单线程 TCG，`emulator-5554`）。mock = `android/test/mock-llm.mjs`（宿主 :18080，模拟器经 10.0.2.2）。
@@ -46,7 +62,7 @@
 | M0 | Node 24 内核启动、网关 health、令牌鉴权（无令牌 401、错误令牌拒绝） | ✅ | `results-m0-m1-m2.json`；内核就绪 67 s（TCG） |
 | M0 | 原生插件 node-pty 加载（.so 扩展修复后） | ✅ | 终端运行时就绪并创建 pty（probe-term.json pid 12217） |
 | M0 | 前缀程序在应用域内执行（bash/git/rg/npm） | ✅ run3（07:46）终端内 bash/node/git/rg/npm/npx 全部通过、中文输出通过 | 先前 ❌ 记录： run2：`execvp(3) failed.: Permission denied`、Agent Bash `spawn sh EACCES`。根因：termux-exec 2.5 用 `TERMUX_APP__LEGACY_DATA_DIR`（默认 /data/data/com.termux）判断是否改走 linker64。已设置该变量；run-as 下日志确认 `is_exe_under_termux_app_data_dir: '1'` → `/system/bin/linker64`。run3 待应用域复验 |
-| M0 | 界面渲染（WebView） | 未确认 | 截图 `M0-run2/12-ui-loaded.png`：System UI ANR 对话框遮挡，背景可见移动端悬浮按钮（说明页面已加载），内容未确认 |
+| M0 | 界面渲染（WebView） | ❌→修复待复验 | 08:00 经 WebView CDP 抓取：模拟器系统 WebView = Chromium 83，`Intl.Segmenter is not a constructor`，React 未挂载（body 只有悬浮按钮）。已修：vite target chrome83 + core-js + Intl.Segmenter 兼容实现；WebView<83 时宿主给更新指引。旧记录： 截图 `M0-run2/12-ui-loaded.png`：System UI ANR 对话框遮挡，背景可见移动端悬浮按钮（说明页面已加载），内容未确认 |
 | M1 | 渠道创建（API Key 经 Keystore 主密钥加密）、解密 | ✅ | device-verify |
 | M1 | Chat 端到端：建对话 → 发送 → 流式分块（经 10.0.2.2 mock）→ 完成 → 消息持久化 | ✅（mock） | `Mock 回`、`复：你好 A…`；chat:get-messages 含用户+助手 |
 | M1 | 边界：无效渠道 → `chat:stream:error`「渠道不存在」 | ✅ | device-verify |
