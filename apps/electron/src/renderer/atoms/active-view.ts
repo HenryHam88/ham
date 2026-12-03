@@ -6,11 +6,12 @@
  * - planning: 任务、日程与定时任务统一视图
  * - agent-skills: Agent 技能（Skills/MCP）全屏管理视图
  * - vault: Chat 模式下独立显示的 Obsidian Vault 视图
+ * - research: 科研模式（与 Chat / Agent 并列的第三种入口）
  */
 
 import { atom } from 'jotai'
 
-export type ActiveView = 'conversations' | 'planning' | 'agent-skills' | 'vault'
+export type ActiveView = 'conversations' | 'planning' | 'agent-skills' | 'vault' | 'research'
 export type AgentSkillsCapabilityTab = 'skills' | 'mcp' | 'memory'
 
 /** 当前活跃视图（不持久化，每次启动默认显示对话） */

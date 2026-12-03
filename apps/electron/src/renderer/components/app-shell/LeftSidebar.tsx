@@ -15,6 +15,7 @@ import { Pin, PinOff, Star, Settings, Plus, CirclePlus, Trash2, Pencil, PanelLef
 import { cn } from '@/lib/utils'
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip'
 import { ModeSwitcher } from './ModeSwitcher'
+import { ResearchSidebar } from '@/components/research/ResearchSidebar'
 import { SearchDialog } from './SearchDialog'
 import { UserAvatar } from '@/components/chat/UserAvatar'
 import { activeViewAtom, agentSkillsTabAtom } from '@/atoms/active-view'
@@ -3470,6 +3471,7 @@ export function LeftSidebar({ width, noTransition }: LeftSidebarProps): React.Re
         </Tooltip>
       </div>
 
+      {activeView === 'research' ? <ResearchSidebar /> : (<>
       {/* 新建任务/对话与搜索：默认无底色，降低左侧栏高频操作的视觉权重。 */}
       <div className="flex items-center gap-1 px-3 pt-2">
         <Tooltip>
@@ -3671,6 +3673,7 @@ export function LeftSidebar({ width, noTransition }: LeftSidebarProps): React.Re
           </button>
         )}
       </div>
+      </>)}
 
       {/* 底部：用户资料 + 设置入口 */}
       <div className="px-3 pb-3">

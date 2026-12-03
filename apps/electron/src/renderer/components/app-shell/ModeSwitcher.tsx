@@ -1,5 +1,7 @@
 /**
- * ModeSwitcher - Chat/Agent 模式切换（带滑动指示器）
+ * ModeSwitcher - Agent / Chat / 科研 切换（带滑动指示器）
+ *
+ * 科研不是独立的 AppMode，而是主区视图（activeView = 'research'）；从科研切回 Agent / Chat 时恢复原视图。
  *
  * 切换模式时自动恢复上一次在该模式下查看的对话/会话：
  * 1. 优先恢复上次选中的对话 ID
@@ -10,21 +12,26 @@
 
 import * as React from 'react'
 import { useAtom, useAtomValue } from 'jotai'
+import { activeViewAtom } from '@/atoms/active-view'
 import { appModeAtom, type AppMode } from '@/atoms/app-mode'
 import { conversationsAtom, currentConversationIdAtom } from '@/atoms/chat-atoms'
 import { agentSessionsAtom, currentAgentSessionIdAtom } from '@/atoms/agent-atoms'
 import { tabsAtom } from '@/atoms/tab-atoms'
 import { useOpenSession } from '@/hooks/useOpenSession'
-import { Bot, MessageSquare } from 'lucide-react'
+import { Bot, FlaskConical, MessageSquare } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-const modes: { value: AppMode; label: string; icon: React.ReactNode }[] = [
+type SwitchValue = AppMode | 'research'
+const modes: { value: SwitchValue; label: string; icon: React.ReactNode }[] = [
   { value: 'agent', label: 'Agent', icon: <Bot size={15} /> },
   { value: 'chat', label: 'Chat', icon: <MessageSquare size={15} /> },
+  { value: 'research', label: '科研', icon: <FlaskConical size={15} /> },
 ]
 
 export function ModeSwitcher(): React.ReactElement {
   const [mode, setMode] = useAtom(appModeAtom)
+  const [activeView, setActiveView] = useAtom(activeViewAtom)
+  const current: SwitchValue = activeView === 'research' ? 'research' : mode
   const openSession = useOpenSession()
   const conversations = useAtomValue(conversationsAtom)
   const agentSessions = useAtomValue(agentSessionsAtom)
@@ -62,10 +69,13 @@ export function ModeSwitcher(): React.ReactElement {
     setMode(targetMode)
   }, [openSession, conversations, agentSessions, currentConversationId, currentAgentSessionId, tabs, setMode])
 
-  const handleModeSwitch = React.useCallback((targetMode: AppMode) => {
-    if (targetMode === mode) return
-    restoreSession(targetMode)
-  }, [mode, restoreSession])
+  const handleModeSwitch = React.useCallback((target: SwitchValue) => {
+    if (target === current) return
+    if (target === 'research') { setActiveView('research'); return }
+    if (activeView === 'research') setActiveView('conversations')
+    if (target === mode) return
+    restoreSession(target)
+  }, [current, mode, activeView, setActiveView, restoreSession])
 
   return (
     <div className="pt-2 titlebar-drag-region select-none">
@@ -75,18 +85,19 @@ export function ModeSwitcher(): React.ReactElement {
         {/* 滑动背景指示器 */}
         <div
           className={cn(
-            'mode-slider pointer-events-none absolute top-1 bottom-1 w-[calc(50%-4px)] rounded-lg bg-background shadow-sm transition-transform duration-300 ease-in-out',
-            mode === 'agent' ? 'translate-x-0' : 'translate-x-full'
+            'mode-slider pointer-events-none absolute top-1 bottom-1 w-[calc((100%-8px)/3)] rounded-lg bg-background shadow-sm transition-transform duration-300 ease-in-out',
+            current === 'agent' ? 'translate-x-0' : current === 'chat' ? 'translate-x-full' : 'translate-x-[200%]'
           )}
         />
         {modes.map(({ value, label, icon }) => (
           <button
             key={value}
             type="button"
+            data-testid={`mode-${value}`}
             onClick={() => handleModeSwitch(value)}
             className={cn(
-              'mode-btn titlebar-no-drag relative z-[1] h-8 flex-1 flex items-center justify-center gap-1.5 rounded-lg px-3 py-0 text-sm font-medium transition-colors duration-200 select-none',
-              mode === value
+              'mode-btn titlebar-no-drag relative z-[1] h-8 min-w-0 flex-1 flex items-center justify-center gap-1 rounded-lg px-1.5 py-0 text-sm font-medium transition-colors duration-200 select-none',
+              current === value
                 ? 'mode-btn-selected text-foreground'
                 : 'text-muted-foreground hover:text-foreground'
             )}

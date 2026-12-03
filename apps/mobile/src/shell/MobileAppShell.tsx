@@ -17,6 +17,7 @@ import { sidebarCollapsedAtom } from '@/atoms/tab-atoms'
 import { agentSessionsAtom, currentAgentSessionIdAtom, currentSessionSidePanelOpenAtom } from '@/atoms/agent-atoms'
 import { currentConversationIdAtom, conversationsAtom } from '@/atoms/chat-atoms'
 import { automationFormAtom } from '@/atoms/automation-atoms'
+import { researchTitleAtom } from '@/atoms/research-atoms'
 import { useProjectActions } from '@/hooks/useProjectActions'
 import { useOpenSession } from '@/hooks/useOpenSession'
 import { useCreateSession } from '@/hooks/useCreateSession'
@@ -59,6 +60,7 @@ export function MobileAppShell({ layout }: { layout: Layout }): React.ReactEleme
   const { createAgent, createChat } = useCreateSession()
   const setAppModeAtom = useSetAtom(appModeAtom)
   const [screen, setScreen] = React.useState<Screen>('list')
+  const researchTitle = useAtomValue(researchTitleAtom)
   const [drawerOpen, setDrawerOpen] = React.useState(false)
   const selectedId = appMode === 'agent' ? currentSessionId : currentConversationId
 
@@ -153,9 +155,10 @@ export function MobileAppShell({ layout }: { layout: Layout }): React.ReactEleme
     if (activeView === 'planning') return '计划'
     if (activeView === 'agent-skills') return '技能与记忆'
     if (activeView === 'vault') return 'Obsidian'
+    if (activeView === 'research') return researchTitle
     if (appMode === 'agent') return sessions.find((s) => s.id === currentSessionId)?.title || '新会话'
     return conversations.find((c) => c.id === currentConversationId)?.title || '新对话'
-  }, [activeView, appMode, sessions, currentSessionId, conversations, currentConversationId])
+  }, [activeView, appMode, sessions, currentSessionId, conversations, currentConversationId, researchTitle])
 
   const onNav = (key: NavItem['key']): void => {
     haptic()
@@ -168,7 +171,7 @@ export function MobileAppShell({ layout }: { layout: Layout }): React.ReactEleme
   // 手机：会话页即主视图（不再有列表页），侧栏收进左侧抽屉；底部导航只在平板保留
   const showBottomNav = layout === 'tablet'
   const canOpenPanel = appMode === 'agent' && !!currentSessionId && activeView === 'conversations'
-  const navActive: NavItem['key'] = settingsOpen ? 'settings' : (activeView === 'vault' ? 'conversations' : activeView)
+  const navActive: NavItem['key'] = settingsOpen ? 'settings' : (activeView === 'vault' || activeView === 'research' ? 'conversations' : activeView)
   const isPhoneChat = layout === 'phone' && activeView === 'conversations'
   void screen
 
