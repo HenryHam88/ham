@@ -26,6 +26,9 @@ class PromaApplication : Application() {
         BrowserHandlers.register(this)
         ai.proma.android.system.AndroidSettingsHandlers.register(this)
         HostRpcServer.register("core.setActiveTasks") { p -> CoreService.setActiveTasks(this, p.optInt("count")); true }
+        HostRpcServer.register("core.setSubagentProgress") { p ->
+            CoreService.setSubagentProgress(this, ai.proma.android.system.SubagentProgress(p.optInt("running"), p.optInt("done"), p.optInt("total"))); true
+        }
         HostRpcServer.start(NodeCore.HOST_SOCKET_NAME)
     }
 }

@@ -7,6 +7,7 @@
 import { host, isAndroid } from './host-client'
 import { listActiveAgentSessionSnapshots, stopAgent } from '../../../electron/src/main/lib/agent-service'
 import { getShimHub, setShimHub } from '../shim/hub'
+import { getSubagentManager } from '../../../electron/src/main/lib/subagents/service'
 
 let foreground = true
 let lastActive = new Map<string, string>()
@@ -27,6 +28,7 @@ export function startAndroidIntegration(): void {
     // 常驻通知上的「停止任务」：停止全部运行中的 Agent
     if (d?.actionId === 'stop-all') {
       try { for (const s of listActiveAgentSessionSnapshots()) stopAgent(s.sessionId) } catch { /* 忽略 */ }
+      try { getSubagentManager().stopAll() } catch { /* 忽略 */ }
     }
   })
 
@@ -42,6 +44,15 @@ export function startAndroidIntegration(): void {
       }
     },
   })
+
+  // 子代理进度 → 常驻通知（运行中 / 完成数与进度条）；有子代理在跑时宿主保持唤醒锁
+  try {
+    getSubagentManager().onProgress((p) => {
+      void host.call('core.setSubagentProgress', { runs: p.runs, running: p.running, done: p.done, total: p.total, queued: p.queued }).catch(() => {})
+    })
+  } catch (error) {
+    console.warn('[安卓] 子代理进度通知不可用:', error)
+  }
 
   const timer = setInterval(() => {
     let snapshots: unknown[] = []

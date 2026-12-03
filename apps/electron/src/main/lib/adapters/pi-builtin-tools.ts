@@ -76,6 +76,7 @@ import {
 import { broadcastPlanningAgentOperation, broadcastPlanningChanged } from '../planning-events'
 import { browserController } from '../browser-controller'
 import { isWebEnabled } from '../web-tools/config'
+import { buildSubagentTools } from '../subagents/dispatch-tool'
 import { runWebFetch, runWebSearch, WEB_FETCH_DESCRIPTION, WEB_SEARCH_DESCRIPTION } from '../web-tools/service'
 import { buildImageToolSpec, isImageGenAvailable, runGenerateImageForAgent } from '../image-gen/service'
 import { resolveBrowserProfileKey } from '../browser-profile-policy'
@@ -1704,6 +1705,13 @@ export async function buildPiBuiltinTools(
     tools.push(...buildBrowserTools(sdk, ctx))
   } catch (error) {
     console.error('[Pi 桥接] 注入受管浏览器工具失败:', error)
+  }
+
+  // 子代理：dispatch_subagents / subagent_results（设置 → 子代理 可关闭）。
+  try {
+    tools.push(...(buildSubagentTools(sdk, ctx) as ToolDefinition[]))
+  } catch (error) {
+    console.error('[Pi 桥接] 注入子代理工具失败:', error)
   }
 
   // 联网工具：用户在输入栏为本会话打开「联网」后注入（与 bash / MCP 组合使用）。

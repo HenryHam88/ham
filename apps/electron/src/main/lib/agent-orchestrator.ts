@@ -1383,6 +1383,10 @@ export class AgentOrchestrator {
 
         // 联网（WebSearch / WebFetch）由用户在输入栏为本会话显式开启，只读取公网内容，任何模式都放行。
         // 生图（generate_image）由用户在设置中配置生图模型后才会出现，不触碰本地文件；计划模式下也允许出图讨论方案。
+        // 子代理：工具内部校验计划模式（计划模式只允许轻量子代理）；结果查询只读。
+        if (toolName === 'dispatch_subagents' || toolName === 'subagent_results') {
+          return { behavior: 'allow' as const, updatedInput: input }
+        }
         if (toolName === 'WebSearch' || toolName === 'WebFetch' || toolName === 'generate_image') {
           return { behavior: 'allow' as const, updatedInput: input }
         }

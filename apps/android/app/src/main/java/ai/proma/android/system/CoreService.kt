@@ -76,6 +76,7 @@ class CoreService : Service() {
             ACTION_STOP_TASKS -> HostRpcServer.emit("notification.action", mapOf("actionId" to "stop-all", "tag" to "core"))
             ACTION_RESTART -> core(this).restart()
             ACTION_TASKS -> applyTasks(intent.getIntExtra("count", 0))
+            ACTION_SUBAGENTS -> applySubagents(SubagentProgress(intent.getIntExtra("running", 0), intent.getIntExtra("done", 0), intent.getIntExtra("total", 0)))
             else -> core(this).start()
         }
         return START_STICKY
@@ -88,13 +89,22 @@ class CoreService : Service() {
         if (count > 0) BackgroundGuard.maybePrompt(this, count)
     }
 
+    fun applySubagents(p: SubagentProgress) {
+        subagents = p
+        updateLocks()
+        refresh()
+        if (p.active) BackgroundGuard.maybePrompt(this, maxOf(1, activeTasks))
+    }
+
+    private fun busy(): Boolean = activeTasks > 0 || subagents.active
+
     private fun refresh() {
         try { getSystemService(android.app.NotificationManager::class.java).notify(NOTIF_ID, buildNotification()) } catch (_: Exception) {}
     }
 
     /** 有任务时持有部分唤醒锁与 Wi-Fi 锁，避免熄屏后 CPU 休眠 / Wi-Fi 省电导致任务中断（最长 2 小时自动释放） */
     private fun updateLocks() {
-        if (activeTasks > 0) {
+        if (busy()) {
             if (wakeLock?.isHeld != true) {
                 wakeLock = (getSystemService(Context.POWER_SERVICE) as PowerManager)
                     .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Proma:agent").apply { setReferenceCounted(false); acquire(LOCK_TIMEOUT_MS) }
@@ -120,7 +130,13 @@ class CoreService : Service() {
 
     private fun buildNotification(): android.app.Notification {
         val tasks = activeTasks
-        val text = if (tasks > 0 && core(this).state.value is NodeCore.State.Ready) "Proma 正在运行任务（$tasks 个）…" else coreText
+        val sub = subagents
+        val ready = core(this).state.value is NodeCore.State.Ready
+        val text = when {
+            sub.active && ready -> SubagentProgress.describe(sub)
+            tasks > 0 && ready -> "Proma 正在运行任务（$tasks 个）…"
+            else -> coreText
+        }
         val b = NotificationCompat.Builder(this, Notifications.CH_CORE)
             .setSmallIcon(R.drawable.ic_stat_proma)
             .setContentTitle("Proma")
@@ -129,7 +145,10 @@ class CoreService : Service() {
             .setShowWhen(false)
             .setColor(0xFF1B3F2D.toInt())
             .setContentIntent(Notifications.openAppIntent(this))
-        if (tasks > 0) {
+        if (sub.active && ready) {
+            b.setProgress(sub.total, sub.done, false)
+            b.addAction(0, "停止任务", android.app.PendingIntent.getService(this, 2, Intent(this, CoreService::class.java).setAction(ACTION_STOP_TASKS), android.app.PendingIntent.FLAG_IMMUTABLE))
+        } else if (tasks > 0) {
             b.setProgress(0, 0, true)
             b.addAction(0, "停止任务", android.app.PendingIntent.getService(this, 2, Intent(this, CoreService::class.java).setAction(ACTION_STOP_TASKS), android.app.PendingIntent.FLAG_IMMUTABLE))
         }
@@ -152,7 +171,9 @@ class CoreService : Service() {
         const val ACTION_STOP_TASKS = "ai.proma.android.STOP_TASKS"
         const val ACTION_RESTART = "ai.proma.android.RESTART"
         const val ACTION_TASKS = "ai.proma.android.TASKS"
+        const val ACTION_SUBAGENTS = "ai.proma.android.SUBAGENTS"
         @Volatile var activeTasks = 0
+        @Volatile var subagents = SubagentProgress(0, 0, 0)
         @Volatile private var instance: CoreService? = null
         @Volatile private var coreRef: NodeCore? = null
         private val coreScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -176,6 +197,18 @@ class CoreService : Service() {
         fun restart(ctx: Context) {
             val svc = instance
             if (svc != null) core(ctx).restart() else safeStart(ctx, Intent(ctx, CoreService::class.java).setAction(ACTION_RESTART))
+        }
+
+        /** 子代理进度变化（内核每次计数变化时调用）：直接更新运行中的服务实例 */
+        fun setSubagentProgress(ctx: Context, p: SubagentProgress) {
+            if (p == subagents) return
+            val svc = instance
+            if (svc != null) main.post { svc.applySubagents(p) }
+            else {
+                subagents = p
+                if (p.active) safeStart(ctx, Intent(ctx, CoreService::class.java).setAction(ACTION_SUBAGENTS)
+                    .putExtra("running", p.running).putExtra("done", p.done).putExtra("total", p.total))
+            }
         }
 
         /** 运行任务数变化：优先直接更新运行中的服务实例，不从后台发起前台服务启动 */
