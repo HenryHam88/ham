@@ -11,7 +11,7 @@ val promaVersion: String = run {
 }
 
 val signingProps = Properties().apply {
-    val f = file(System.getenv("PROMA_SIGNING_PROPERTIES") ?: "/workspace/proma-android-keys/signing.properties")
+    val f = file(System.getenv("PROMA_SIGNING_PROPERTIES") ?: "/workspace/proma-android-signing/signing.properties")
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
