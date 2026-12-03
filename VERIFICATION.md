@@ -98,3 +98,13 @@ APK：`/workspace/proma-android-apks/proma-arm64-release-20261203-0913.apk`（11
 - 签名：`apksigner verify` 通过（v2）；证书 SHA-256 `c984ec9a030b9e553d1cd6a017e09ea79ec8f6fc3e13cb3211c59ce6f27e4de3`（与 android.1–4 相同）。APK versionCode=5、versionName=0.19.58-android.5、abi arm64-v8a、minSdk 29。
 - **未在真机或模拟器上安装本版。**
 
+
+## 2026-12-03 13:23 (UTC+8) v0.19.58-android.6（宿主渲染 + 单元测试 + mock 端到端）
+- `apps/mobile` tsc：通过（忽略既有 model-logo 报错）。
+- JVM 单测 `testArm64DebugUnitTest`：通过。
+- 单元测试（bun）：core 适配器与 DeepSeek 服务端工具 17/17；web-tools（搜索映射、离线、私网拦截、DeepSeek 抓取回退、原生结果映射、400 判定）14/14；生图服务商（DashScope 轮询/回退、审核拒绝、超时、鉴权）9/9；Agent 生图路径解析 2/2。
+- 宿主端到端（`android/test/v6-verify.mjs`，内核 :28900 + mock LLM :18080 + 本脚本 mock 生图 :18081）：联网开关按对话持久化；无搜索 Key 时 `web-services:status` 的 native/searchProvider 为空；`deepseek-r1` 报告 toolsUnsupported；生图渠道保存为默认且测试成功；Chat WebSearch 无 Key 时返回去设置说明；Chat generate_image 把 PNG 附到回复（请求体只有 prompt）；Agent generate_image 在工作目录写出图片文件。全部通过。
+- 宿主截图（`android/test/mobile-shots.mjs` + `v6-scenes.mjs`，视口 360×800 与 412×915，深色/浅色）：Chat 回复附件图与 360 px 工具栏；⋯ 溢出菜单中的联网开关；大图预览「保存到相册」；附件弹层「相册 / 拍照 / 文件」；Agent 工具卡片内联缩略图；设置「联网搜索」「生图模型」及添加表单。联系表：`/workspace/proma-android-shots/mobile-ui-v6/contact-sheet.png`。
+- 签名：`apksigner verify` 通过（v2）；证书 SHA-256 `c984ec9a030b9e553d1cd6a017e09ea79ec8f6fc3e13cb3211c59ce6f27e4de3`（与 android.1–5 相同）。APK versionCode=6、versionName=0.19.58-android.6、abi arm64-v8a、minSdk 29。大小 117,510,460 字节；SHA-256 `9c9e55b18b5adea5004fecad1920ef2bdef7c1326de2f724e14cad9cbf2d6c72`。
+- **未在真机或模拟器上安装本版。** 未对真实 DeepSeek / 博查 / Tavily / 生图服务商发过请求（无 Key；仅 mock）。拍照、相册选择、启动封面、保存到相册未在设备上跑过。
+

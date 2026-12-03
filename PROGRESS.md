@@ -179,3 +179,17 @@ device-ui 截图确认 → curl https → m2p → M4（终端 UI、Agent 浏览�
   证书与 android.1–4 相同（SHA-256 c984ec9a…4de3），可覆盖安装。
 - 预发布：v0.19.58-android.5。
 
+
+## 2026-12-03 13:23 (UTC+8) 启动封面 / 附件弹层 / 联网与生图 / 发布 v0.19.58-android.6
+- 启动封面：系统启动画面与窗口背景同一图标几何；封面至少 800 ms，随后状态与进度在图标下方淡入，界面就绪后交叉淡出。失败 / 不支持用户 / WebView 过旧立即显示说明；WebView 崩溃会回到封面。
+- 附件：Chat 与 Agent 输入栏 📎 打开底部弹层「相册 / 拍照 / 文件」。相册用系统 Photo Picker（最多 20 张图或视频）；拍照走 FileProvider + CAMERA 权限（拒绝有中文提示，无相机设备会说明）；进程被杀可恢复刚拍的照片。图片 EXIF 校正、长边 2048、JPEG 85；视频按附件上限以文件附加。桌面仍是原来的单按钮。
+- 联网：每个对话/会话单独记住开关。Chat 官方 DeepSeek 渠道走服务端联网工具（400 时先去掉历史回传块重试，再改用客户端 WebSearch/WebFetch）；阿里百炼走 enable_search + WebFetch；其它模型与 Agent 用客户端搜索（DeepSeek / 博查 / Tavily，自动按此顺序）。WebFetch 本机抓取优先，失败或近空再走 DeepSeek 抓取；拒绝本机/局域网地址。无 Key 时明确提示去「设置 → 联网搜索」，不会静默失效。不支持工具调用的模型（名称粗判）开关变淡并说明原因。360 px 下地球图标可能在「⋯」里，开启时有圆点。
+- 生图：设置 → 生图模型（预设：方舟 Seedream、百炼异步轮询约 2 分钟超时、硅基流动立即下载 URL、智谱、OpenAI 兼容；可复用聊天渠道 Key）。配置默认渠道后 Chat/Agent 提供 generate_image 工具，只发提示词。Chat 图片作为回复附件；Agent 写入工作目录 generated-images/，工具卡片内联缩略图，点击看大图。安卓大图预览提供「保存到相册」（MediaStore Pictures/Proma），失败可重试。
+- 宿主验证：`android/test/v6-verify.mjs` 全过（开关持久化、无 Key 搜索提示、工具不支持状态、生图渠道测试、Chat 附件、Agent 文件）。截图 `android/test/mobile-shots.mjs` + `v6-scenes.mjs`，360/412 深/浅，见 /workspace/proma-android-shots/mobile-ui-v6/contact-sheet.png。
+- 单元测试：core 17、web-tools 14、image-gen 9、路径解析 2；`testArm64DebugUnitTest` 通过。electron 套件 414 通过、2 失败为上游 planning-manager 并行干扰（单独跑通过）。
+- 版本号 versionCode=6 / versionName=0.19.58-android.6；package-core 哈希已更新。
+- 签名 arm64 release APK：/workspace/proma-android-apks/proma-android-arm64-v0.19.58-android.6-20261203-1323.apk
+  大小 117510460 字节；SHA-256 `9c9e55b18b5adea5004fecad1920ef2bdef7c1326de2f724e14cad9cbf2d6c72`
+  证书与 android.1–5 相同（SHA-256 c984ec9a…4de3），可覆盖安装。
+- 预发布：v0.19.58-android.6。
+
