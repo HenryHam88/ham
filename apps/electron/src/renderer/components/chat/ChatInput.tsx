@@ -378,13 +378,13 @@ export function ChatInput({ conversationId, streaming, pendingAttachments, onSet
             if (!nextOpen) setModelPickerFocus('models')
           }}
           focusSection={modelPickerFocus}
-          thinking={chatThinking.control && chatThinking.control.kind !== 'none' ? {
+          thinking={{
             control: chatThinking.control,
             selection: chatThinking.selection,
             onChange: chatThinking.setSelection,
             defaultHint: chatThinking.defaultHint,
             ...(chatThinking.hasExplicit && { onReset: () => chatThinking.setSelection(null) }),
-          } : undefined}
+          }}
         />
       ),
     },

@@ -85,9 +85,11 @@ export function useThinkingStepDownOnModelSwitch(input: {
     lastKeyRef.current = keyed.key
     if (previous === null || previous === keyed.key || !explicitLevel) return
     const result = stepDownOnModelSwitch(keyed.control, explicitLevel, modelName ?? '当前模型')
-    if (!result) return
+    // notice 为空 = 开关 / 预算类模型上的等价表示（如「中」≈「开」），不改写显式档位，
+    // 这样经过一个开关类模型再切回档位模型时，原来的「中」还在；请求时由后端按新模型归一化。
+    if (!result || !result.notice) return
     onStepDownRef.current(result.level)
-    if (result.notice) toast.info(result.notice, { id: 'thinking-step-down' })
+    toast.info(result.notice, { id: 'thinking-step-down' })
   }, [keyed.key, keyed.control, explicitLevel, modelName])
 }
 

@@ -2793,14 +2793,14 @@ export function AgentView({ sessionId, embedded = false }: AgentViewProps): Reac
             if (!nextOpen) setModelPickerFocus('models')
           }}
           focusSection={modelPickerFocus}
-          thinking={agentThinkingControl && agentThinkingControl.kind !== 'none' ? {
+          thinking={{
             control: agentThinkingControl,
             selection: thinkingSelection,
             onChange: (selection) => { void updateThinkingSelection(selection) },
             defaultHint: thinkingDefaultHint,
             deferred: streaming || backgroundWaiting,
             ...(explicitReasoningLevel !== undefined && { onReset: () => { void updateThinkingSelection(null) } }),
-          } : undefined}
+          }}
         />
       </div>
       {sendControl}

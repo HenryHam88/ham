@@ -445,6 +445,10 @@ export function ModelSelector({
         className="pb-1.5"
       />
     </div>
+  ) : thinking && thinkingControl?.kind === 'none' ? (
+    <p className="border-t border-border/60 px-4 py-3 text-xs text-muted-foreground" data-pm-thinking-unsupported="">
+      此模型不支持调节思考深度。自定义 / 中转渠道的模型可在 设置 › 模型配置 › 编辑 里声明或检测。
+    </p>
   ) : null
 
   const triggerButton = (
@@ -508,7 +512,7 @@ export function ModelSelector({
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2">
             {searchBar}
-            <div className={cn('overflow-y-auto scrollbar-thin', thinkingPanel ? 'max-h-[34dvh]' : 'max-h-[60dvh]')} data-pm-model-list="">
+            <div className={cn('overflow-y-auto scrollbar-thin', thinkingControl && thinkingControl.kind !== 'none' ? 'max-h-[34dvh]' : 'max-h-[60dvh]')} data-pm-model-list="">
               {modelList}
             </div>
             {thinkingPanel}
