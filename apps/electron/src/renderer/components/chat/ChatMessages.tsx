@@ -12,6 +12,7 @@
  * - 并排模式切换到 ParallelChatMessages
  */
 
+import { stripLeakedToolText } from '@/lib/leaked-tool-text'
 import * as React from 'react'
 import { useAtomValue, useSetAtom } from 'jotai'
 import { Loader2 } from 'lucide-react'
@@ -467,7 +468,7 @@ export function ChatMessages({
                   {/* 流式内容（经过平滑处理） */}
                   {smoothContent ? (
                     <>
-                      <MessageResponse>{smoothContent}</MessageResponse>
+                      <MessageResponse>{stripLeakedToolText(smoothContent).text}</MessageResponse>
                       {streaming && <StreamingIndicator />}
                     </>
                   ) : (

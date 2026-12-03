@@ -10,7 +10,7 @@
  */
 
 import * as React from 'react'
-import { useAtomValue } from 'jotai'
+import { useAtomValue, useSetAtom } from 'jotai'
 import { AlertCircle, Pencil, Quote, RotateCcw, Trash2 } from 'lucide-react'
 import {
   Message,
@@ -36,7 +36,8 @@ import { InlineEditForm } from './InlineEditForm'
 import { UserAvatar } from './UserAvatar'
 import { getModelLogo, resolveModelDisplayName, resolveModelProvider } from '@/lib/model-logo'
 import { userProfileAtom } from '@/atoms/user-profile'
-import { channelsAtom } from '@/atoms/chat-atoms'
+import { channelsAtom, currentConversationIdAtom, pendingAgentRecommendationAtom } from '@/atoms/chat-atoms'
+import { stripLeakedToolText } from '@/lib/leaked-tool-text'
 import type { ChatMessage } from '@proma/shared'
 import type { InlineEditSubmitPayload } from './InlineEditForm'
 import { ChatToolActivityIndicator } from './ChatToolActivityIndicator'
@@ -158,6 +159,21 @@ export const ChatMessageItem = React.memo(function ChatMessageItem({
     void onSubmitInlineEdit(message, payload)
   }, [message, onSubmitInlineEdit])
 
+  // 模型把内部工具调用（如 suggest_agent_mode）写成普通文本时：剥离并交给「切换到 Agent 模式」横幅
+  const leaked = React.useMemo(
+    () => message.role === 'assistant' ? stripLeakedToolText(message.content || '') : { text: message.content, recommendation: null },
+    [message.role, message.content],
+  )
+  const displayContent = leaked.text
+  const setRecommendation = useSetAtom(pendingAgentRecommendationAtom)
+  const currentConvId = useAtomValue(currentConversationIdAtom)
+  const recommendationShown = React.useRef(false)
+  React.useEffect(() => {
+    if (!leaked.recommendation || !isLastAssistant || isStreaming || recommendationShown.current) return
+    recommendationShown.current = true
+    setRecommendation({ ...leaked.recommendation, conversationId: currentConvId ?? '' })
+  }, [leaked.recommendation, isLastAssistant, isStreaming, currentConvId, setRecommendation])
+
   // 并排模式下，user 消息不使用 from="user" 以避免右对齐
   const messageFrom = isParallelMode ? 'assistant' : message.role
 
@@ -210,9 +226,9 @@ export const ChatMessageItem = React.memo(function ChatMessageItem({
               )}
 
               {/* 内容区域 */}
-              {message.content ? (
+              {displayContent ? (
                 <>
-                  <MessageResponse>{message.content}</MessageResponse>
+                  <MessageResponse>{displayContent}</MessageResponse>
                   {/* 流式传输中的呼吸指示器 */}
                   {isStreaming && isLastAssistant && !message.stopped && (
                     <StreamingIndicator />

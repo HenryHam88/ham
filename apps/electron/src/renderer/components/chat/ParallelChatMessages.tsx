@@ -9,6 +9,7 @@
  * 移植自 proma-frontend 的 parallel-chat-messages.tsx。
  */
 
+import { stripLeakedToolText } from '@/lib/leaked-tool-text'
 import { Fragment, useMemo, useRef, useEffect, useState } from 'react'
 import { useAtomValue } from 'jotai'
 import { Loader2 } from 'lucide-react'
@@ -224,7 +225,7 @@ function MessageColumn({
               )}
               {streamingContent ? (
                 <>
-                  <MessageResponse>{streamingContent}</MessageResponse>
+                  <MessageResponse>{stripLeakedToolText(streamingContent).text}</MessageResponse>
                   {streaming && <StreamingIndicator />}
                 </>
               ) : (
