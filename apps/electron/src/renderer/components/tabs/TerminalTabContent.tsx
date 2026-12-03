@@ -3,7 +3,7 @@ import { FitAddon } from '@xterm/addon-fit'
 import { Terminal } from '@xterm/xterm'
 import type { TerminalOutputEvent } from '@proma/shared'
 import '@xterm/xterm/css/xterm.css'
-import { detectIsWindows } from '@/lib/platform'
+import { detectIsTouchPrimary, detectIsWindows } from '@/lib/platform'
 import { getWindowsPtyOptions } from '@/lib/terminal-windows-pty'
 
 // 保持系统等宽字体的字形度量；仅在 Powerline 私有区字符缺字时回退到 Nerd Font。
@@ -36,6 +36,20 @@ export interface TerminalTabContentProps {
 export function TerminalTabContent({ terminalId, sessionId, cwd, terminateOnUnmount = true }: TerminalTabContentProps): React.ReactElement {
   const hostRef = React.useRef<HTMLDivElement>(null)
   const terminalRef = React.useRef<Terminal>()
+  // 触屏快捷键栏：Ctrl / Alt 为一次性修饰键（按一下作用于下一个输入）
+  const showKeyBar = React.useMemo(() => detectIsTouchPrimary(), [])
+  const modsRef = React.useRef<TouchMods>({ ctrl: false, alt: false })
+  const [mods, setMods] = React.useState<TouchMods>(modsRef.current)
+  const sendKey = React.useCallback((seq: string) => {
+    const data = applyTouchModifiers(seq, modsRef.current)
+    modsRef.current = { ctrl: false, alt: false }; setMods(modsRef.current)
+    void window.electronAPI.writeTerminal({ terminalId, data }).catch(console.error)
+    terminalRef.current?.focus()
+  }, [terminalId])
+  const toggleMod = React.useCallback((k: keyof TouchMods) => {
+    modsRef.current = { ...modsRef.current, [k]: !modsRef.current[k] }; setMods(modsRef.current)
+    terminalRef.current?.focus()
+  }, [])
   const fitAddonRef = React.useRef<FitAddon>()
   const lastPtyDimensionsRef = React.useRef<{ cols: number; rows: number }>()
   // StrictMode 会模拟一次卸载再挂载；用单调 generation 区分真实关闭与这次重挂载。
@@ -116,6 +130,8 @@ export function TerminalTabContent({ terminalId, sessionId, cwd, terminateOnUnmo
     }
 
     const disposeInput = terminal.onData((data) => {
+      data = applyTouchModifiers(data, modsRef.current)
+      if (modsRef.current.ctrl || modsRef.current.alt) { modsRef.current = { ctrl: false, alt: false }; setMods(modsRef.current) }
       void window.electronAPI.writeTerminal({ terminalId, data }).catch(console.error)
     })
     const disposeOutput = window.electronAPI.onTerminalOutput((event) => {
@@ -185,8 +201,65 @@ export function TerminalTabContent({ terminalId, sessionId, cwd, terminateOnUnmo
   }, [cwd, sessionId, terminalId, terminateOnUnmount])
 
   return (
-    <div className="h-full w-full overflow-hidden bg-[#111113] p-2">
-      <div ref={hostRef} className="h-full min-h-0 w-full min-w-0" />
+    <div className="flex h-full w-full flex-col overflow-hidden bg-[#111113] p-2">
+      <div ref={hostRef} className="min-h-0 w-full min-w-0 flex-1" />
+      {showKeyBar && <TerminalKeyBar mods={mods} onKey={sendKey} onToggle={toggleMod} />}
+    </div>
+  )
+}
+
+
+interface TouchMods { ctrl: boolean; alt: boolean }
+
+/** 把一次性 Ctrl / Alt 修饰应用到输入：Ctrl+字母 → 控制字符；Alt → ESC 前缀 */
+export function applyTouchModifiers(data: string, mods: TouchMods): string {
+  let out = data
+  if (mods.ctrl && out.length === 1) {
+    const c = out.toUpperCase().charCodeAt(0)
+    if (c >= 64 && c <= 95) out = String.fromCharCode(c - 64) // @A-Z[\]^_
+    else if (out === ' ') out = '\x00'
+    else if (out === '?') out = '\x7f'
+  }
+  if (mods.alt) out = `\x1b${out}`
+  return out
+}
+
+const KEY_ROWS: Array<Array<{ label: string; seq?: string; mod?: keyof TouchMods; aria?: string }>> = [
+  [
+    { label: 'Esc', seq: '\x1b' }, { label: 'Tab', seq: '\t' }, { label: 'Ctrl', mod: 'ctrl' }, { label: 'Alt', mod: 'alt' },
+    { label: '↑', seq: '\x1b[A', aria: '上' }, { label: '↓', seq: '\x1b[B', aria: '下' }, { label: '←', seq: '\x1b[D', aria: '左' }, { label: '→', seq: '\x1b[C', aria: '右' },
+  ],
+  [
+    { label: '|', seq: '|' }, { label: '~', seq: '~' }, { label: '/', seq: '/' }, { label: '-', seq: '-' }, { label: '_', seq: '_' },
+    { label: '$', seq: '$' }, { label: '*', seq: '*' }, { label: '&', seq: '&' }, { label: 'Home', seq: '\x1b[H' }, { label: 'End', seq: '\x1b[F' },
+    { label: 'PgUp', seq: '\x1b[5~' }, { label: 'PgDn', seq: '\x1b[6~' }, { label: '^C', seq: '\x03', aria: '中断 Ctrl+C' },
+  ],
+]
+
+function TerminalKeyBar({ mods, onKey, onToggle }: { mods: TouchMods; onKey: (seq: string) => void; onToggle: (k: keyof TouchMods) => void }): React.ReactElement {
+  return (
+    <div className="mt-1 flex shrink-0 select-none flex-col gap-1" role="toolbar" aria-label="终端快捷键">
+      {KEY_ROWS.map((row, i) => (
+        <div key={i} className="flex gap-1 overflow-x-auto">
+          {row.map((k) => {
+            const active = k.mod ? mods[k.mod] : false
+            return (
+              <button
+                key={k.label}
+                type="button"
+                aria-label={k.aria ?? k.label}
+                aria-pressed={k.mod ? active : undefined}
+                // 阻止按钮抢焦点，避免软键盘收起
+                onPointerDown={(e) => e.preventDefault()}
+                onClick={() => (k.mod ? onToggle(k.mod) : onKey(k.seq ?? ''))}
+                className={`h-9 min-w-[2.5rem] flex-1 rounded-md px-2 font-mono text-[13px] ${active ? 'bg-emerald-600 text-white' : 'bg-white/10 text-zinc-200 active:bg-white/25'}`}
+              >
+                {k.label}
+              </button>
+            )
+          })}
+        </div>
+      ))}
     </div>
   )
 }

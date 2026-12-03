@@ -7,7 +7,7 @@
 import './polyfills'
 import { Transport, setRewriteBase } from './transport'
 import { bindTransport } from './electron-renderer-shim'
-import { loadConnection, clearConnection } from './settings'
+import { loadConnection, clearConnection, isAndroidLocal } from './settings'
 import { closeTopSheet, handleNotice, handleRequestDone, handleServerRequest, hideBanner, installMenuButton, showConnState, showSetup, toast } from './overlay'
 import { installNative } from './native'
 import { installMobileLayout } from './mobile-layout'
@@ -44,7 +44,8 @@ async function boot(): Promise<void> {
   }
   hideBanner()
   bindTransport(transport)
-  installMenuButton(transport)
+  // 安卓本地版：内核就在本机，没有“服务器/登录”的概念 → 不显示 ☁ 连接按钮（关于信息在 设置 → 本机（安卓））
+  if (!isAndroidLocal()) installMenuButton(transport)
   installMobileLayout()
   await import('../../electron/src/preload/index')
   await import('@/main')
