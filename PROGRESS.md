@@ -156,3 +156,12 @@ device-ui 截图确认 → curl https → m2p → M4（终端 UI、Agent 浏览�
 - suggest_agent_mode 等内部工具调用被模型写成文本时剥离（renderer/lib/leaked-tool-text.ts），改用上游「切换到 Agent 模式」横幅。
 - 截图：/workspace/proma-android-shots/mobile-ui-v3/；场景 android/test/v3-scenes.mjs（onboard core :28901 + seed-v3.mjs）。
 - 未做：新手引导步骤/截图尚未按抽屉导航更新。
+
+## 2026-12-03 11:25 (UTC+8) 手机界面 v4 / 发布 v0.19.58-android.4
+- 新手引导文案与配图按抽屉导航重拍（去掉底部导航/列表页）；步骤覆盖 ☰ 抽屉手势、侧栏内计划/技能、⋯ 菜单、全宽会话、Agent/Chat、工作区/文件、子会话、定时任务、技能与记忆。
+- 表格单元格 nowrap + keep-all，在表格内部横向滚动，360px 不再一字一行。
+- 窄屏下 Todo/日程/Obsidian/定时任务/MCP/Skills 打开全屏页（MCP/Skills 仅 Agent 模式可见），抽屉随视图切换收起。
+- 欢迎页/空会话使用与会话页相同的顶栏（☰ 标题 ⋯），不再把按钮浮在问候语上。
+- 截图假状态栏改用主题背景，浅色不再发粉。setSystemBars 仍同步真实背景色。
+- 修复 `**Node.js**、**npm**` 被 markdown-emphasis 误处理成字面星号（相邻加粗中间只有 CJK 标点时不再改写）。
+- 截图：/workspace/proma-android-shots/mobile-ui-v4/；contact-sheet.png。

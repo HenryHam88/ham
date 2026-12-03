@@ -25,8 +25,8 @@ android {
         minSdk = 29
         // 符合 W^X：Node 从 nativeLibraryDir 执行；前缀中的工具经 termux-exec 改写为 linker64 启动。
         targetSdk = 34
-        versionCode = 3
-        versionName = "$promaVersion-android.3"
+        versionCode = 4
+        versionName = "$promaVersion-android.4"
         buildConfigField("String", "PROMA_VERSION", "\"$promaVersion\"")
     }
 
