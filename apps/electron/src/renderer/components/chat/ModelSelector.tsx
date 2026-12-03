@@ -398,6 +398,7 @@ export function ModelSelector({
                           }}
                           type="button"
                           aria-pressed={isSelected}
+                          data-pm-model-option={`${option.channelId}:${option.modelId}`}
                           onClick={() => handleSelect(option)}
                           onMouseEnter={() => setHighlightIndex(currentFlatIndex)}
                           className={cn(
