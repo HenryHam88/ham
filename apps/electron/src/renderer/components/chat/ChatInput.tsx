@@ -59,6 +59,7 @@ import { fileToBase64, formatFileNames } from '@/lib/file-utils'
 import { MAX_ATTACHMENT_SIZE } from '@proma/shared'
 import type { FileDialogResult } from '@proma/shared'
 import { AttachMenuButton } from '@/components/ai-elements/AttachMenuButton'
+import { WebToggleButton } from '@/components/ai-elements/WebToggleButton'
 import { sendWithCmdEnterAtom } from '@/atoms/shortcut-atoms'
 import { toast } from 'sonner'
 
@@ -363,11 +364,12 @@ export function ChatInput({ conversationId, streaming, pendingAttachments, onSet
     { key: 'model', node: <ModelSelector excludedProviders={['openai-codex', 'github-copilot', 'xai']} /> },
     { key: 'thinking', node: <ChatThinkingPopover modelId={selectedModel?.modelId} /> },
     { key: 'attach', node: <AttachMenuButton onMediaResult={addDialogResult} onPickFile={handleOpenFileDialog} /> },
+    ...(IS_ANDROID_LOCAL ? [{ key: 'web', pinned: true, node: <WebToggleButton id={conversationId} mode="chat" channelId={selectedModel?.channelId} /> }] : []),
     ...(IS_ANDROID_LOCAL ? [] : [{ key: 'speech', node: <SpeechButton className={inputToolbarButtonClass} voiceInputId={chatVoiceInputId} /> }]),
     { key: 'tools', node: <ToolSelectorPopover /> },
     { key: 'context', pinned: true, node: <ContextSettingsPopover /> },
     { key: 'clear', node: <ClearContextButton onClick={onClearContext} /> },
-  ], [handleOpenFileDialog, addDialogResult, selectedModel?.modelId, onClearContext, chatVoiceInputId])
+  ], [handleOpenFileDialog, addDialogResult, conversationId, selectedModel?.channelId, selectedModel?.modelId, onClearContext, chatVoiceInputId])
 
   const trailingNode = streaming ? (
     <Tooltip>

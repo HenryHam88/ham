@@ -75,6 +75,8 @@ import {
 } from '../planning-manager'
 import { broadcastPlanningAgentOperation, broadcastPlanningChanged } from '../planning-events'
 import { browserController } from '../browser-controller'
+import { isWebEnabled } from '../web-tools/config'
+import { runWebFetch, runWebSearch, WEB_FETCH_DESCRIPTION, WEB_SEARCH_DESCRIPTION } from '../web-tools/service'
 import { resolveBrowserProfileKey } from '../browser-profile-policy'
 import {
   closeAgentTerminal,
@@ -906,6 +908,43 @@ function buildWindowsShellInstallerTools(sdk: PiSdk, ctx: PiBuiltinToolsContext)
   ] as unknown as ToolDefinition[]
 }
 
+// ===== 联网（输入栏「联网」开关按会话开启） =====
+
+function textToolResult(text: string): AgentToolResult<unknown> {
+  return { content: [{ type: 'text', text }], details: undefined } as AgentToolResult<unknown>
+}
+
+function buildWebTools(sdk: PiSdk, ctx: PiBuiltinToolsContext): ToolDefinition[] {
+  if (!isWebEnabled(ctx.sessionId)) return []
+  return [
+    sdk.defineTool({
+      name: 'WebSearch',
+      label: '搜索网页',
+      description: WEB_SEARCH_DESCRIPTION,
+      parameters: Type.Object({
+        query: Type.String({ description: 'Search keywords (max 128 characters).' }),
+        count: Type.Optional(Type.Number({ minimum: 1, maximum: 20, description: 'Number of results, default 8.' })),
+      }),
+      async execute(_id: string, params: unknown, signal?: AbortSignal) {
+        const input = params as { query?: string; count?: number }
+        return textToolResult(await runWebSearch(input.query ?? '', input.count, signal))
+      },
+    }),
+    sdk.defineTool({
+      name: 'WebFetch',
+      label: '抓取网页',
+      description: WEB_FETCH_DESCRIPTION,
+      parameters: Type.Object({
+        url: Type.String({ description: 'Full http(s) URL of the page to read.' }),
+      }),
+      async execute(_id: string, params: unknown, signal?: AbortSignal) {
+        const input = params as { url?: string }
+        return textToolResult(await runWebFetch(input.url ?? '', signal))
+      },
+    }),
+  ] as unknown as ToolDefinition[]
+}
+
 // ===== 视觉助手 =====
 
 function buildVisionRelayTools(sdk: PiSdk, ctx: PiBuiltinToolsContext): ToolDefinition[] {
@@ -1642,6 +1681,13 @@ export async function buildPiBuiltinTools(
     tools.push(...buildBrowserTools(sdk, ctx))
   } catch (error) {
     console.error('[Pi 桥接] 注入受管浏览器工具失败:', error)
+  }
+
+  // 联网工具：用户在输入栏为本会话打开「联网」后注入（与 bash / MCP 组合使用）。
+  try {
+    tools.push(...buildWebTools(sdk, ctx))
+  } catch (error) {
+    console.error('[Pi 桥接] 注入联网工具失败:', error)
   }
 
   // 视觉助手仅在仍不支持原生视觉的 DeepSeek V4 Pro 用户会话中按需出现。

@@ -212,6 +212,13 @@ export class OpenAIAdapter implements ProviderAdapter {
       appendContinuationMessages(messages, input.continuationMessages)
     }
 
+    // 供应商扩展字段（如阿里百炼 enable_search）；不覆盖已有字段
+    if (input.extraBody) {
+      for (const [k, v] of Object.entries(input.extraBody)) {
+        if (!(k in bodyObj)) bodyObj[k] = v
+      }
+    }
+
     return {
       url,
       headers: {

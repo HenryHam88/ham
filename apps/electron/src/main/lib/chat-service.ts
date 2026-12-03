@@ -30,6 +30,8 @@ import { getFetchFn } from './proxy-fetch'
 import { getEffectiveProxyUrl } from './proxy-settings-service'
 import { getEnabledTools } from './chat-tool-registry'
 import { executeToolCalls } from './chat-tool-executor'
+import { isWebEnabled } from './web-tools/config'
+import { CHAT_WEB_TOOLS, detectNativeWebSupport, resolveSearchProvider, webSystemPrompt } from './web-tools/service'
 import { createFallbackTitle, sanitizeGeneratedTitle, SHORT_MESSAGE_THRESHOLD, TITLE_PROMPT } from './title-generation'
 
 /** 活跃的 AbortController 映射（conversationId → controller） */
@@ -82,6 +84,12 @@ async function enrichMessageWithDocuments(
   const parts: string[] = [messageText]
 
   for (const att of docAttachments) {
+    // 视频 / 音频不能当文本读（否则会把二进制塞进上下文），只告诉模型附件存在
+    if (att.mediaType.startsWith('video/') || att.mediaType.startsWith('audio/')) {
+      const sizeMb = (att.size / 1024 / 1024).toFixed(1)
+      parts.push(`\n<file name="${att.filename}" type="${att.mediaType}" size="${sizeMb}MB">\n[用户附加了一个${att.mediaType.startsWith('video/') ? '视频' : '音频'}文件。Chat 模式无法读取其内容；如需分析画面或声音，请建议用户切换到 Agent 模式处理。]\n</file>`)
+      continue
+    }
     try {
       const text = await extractTextFromAttachment(att.localPath)
       if (text.trim()) {
@@ -272,7 +280,22 @@ export async function sendMessage(
     const adapter = getAdapter(channel.provider)
 
     // 8. 从工具注册表获取启用的工具
-    const { tools, systemPromptAppend } = getEnabledTools(enabledToolIds)
+    const registry = getEnabledTools(enabledToolIds)
+    let tools = registry.tools
+    let systemPromptAppend = registry.systemPromptAppend
+    // 8.1 联网（按对话持久化的开关）：百炼走原生 enable_search，其余走 WebSearch / WebFetch 客户端工具
+    const webEnabled = isWebEnabled(conversationId)
+    const nativeWeb = webEnabled ? detectNativeWebSupport(channel) : null
+    let extraBody: Record<string, unknown> | undefined
+    if (webEnabled) {
+      if (nativeWeb === 'bailian') {
+        extraBody = { enable_search: true }
+        tools = [...(tools ?? []), ...CHAT_WEB_TOOLS.filter((t) => t.name === 'WebFetch')]
+      } else {
+        tools = [...(tools ?? []), ...CHAT_WEB_TOOLS]
+      }
+      systemPromptAppend = (systemPromptAppend ?? '') + webSystemPrompt(nativeWeb === 'bailian' || !!resolveSearchProvider())
+    }
 
     // 注入工具系统提示词
     const effectiveSystemMessage = systemPromptAppend && systemMessage
@@ -338,6 +361,7 @@ export async function sendMessage(
         thinkingEnabled,
         thinkingLevel,
         tools,
+        extraBody,
         continuationMessages: continuationMessages.length > 0 ? continuationMessages : undefined,
       })
 
@@ -358,6 +382,7 @@ export async function sendMessage(
       const toolResults = await executeToolCalls(toolCalls, {
         webContents,
         conversationId,
+        signal: controller.signal,
       })
 
       // 累积工具结果到持久化数据

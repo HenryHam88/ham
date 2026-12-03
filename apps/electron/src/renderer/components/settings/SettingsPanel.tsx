@@ -69,6 +69,7 @@ import { MigrationSettings } from "./MigrationSettings";
 import { StorageSettings } from "./StorageSettings";
 import { OnboardingSettings } from "./OnboardingSettings";
 import { AndroidLocalSettings } from "./AndroidLocalSettings";
+import { WebSearchSettings } from "./WebSearchSettings";
 import { useOpenSession } from '@/hooks/useOpenSession'
 
 /** 设置 Tab 定义 */
@@ -113,6 +114,8 @@ const ANDROID_LOCAL_TAB: TabItem = {
   label: "本机（安卓）",
   icon: <Smartphone size={16} />,
 };
+/** 安卓本地版：联网搜索、生图模型 */
+const WEB_SEARCH_TAB: TabItem = { id: "web-search", label: "联网搜索", icon: <Globe size={16} /> };
 /** 尾部 Tabs */
 const TAIL_TABS: TabItem[] = [
   { id: "migration", label: "数据迁移", icon: <HardDriveDownload size={16} /> },
@@ -153,6 +156,8 @@ function renderTabContent(tab: SettingsTab): React.ReactElement {
       return <OnboardingSettings />;
     case "android-local":
       return <AndroidLocalSettings />;
+    case "web-search":
+      return <WebSearchSettings />;
     default:
       return <GeneralSettings />;
   }
@@ -277,14 +282,14 @@ export function SettingsPanel({
     const pick = (ids: SettingsTab[]): TabItem[] => ids.map((id) => byId.get(id)).filter((t): t is TabItem => !!t);
     return [
       { title: "常用", items: pick(["general", "channels", "appearance"]) },
-      ...(detectIsAndroidLocal() ? [{ title: "本机", items: [ANDROID_LOCAL_TAB] }] : []),
+      ...(detectIsAndroidLocal() ? [{ title: "本机", items: [ANDROID_LOCAL_TAB, WEB_SEARCH_TAB] }] : []),
       { title: "Agent 与模型", items: pick(["prompts", "vision-relay", "proxy", "voice-input", "bots"]) },
       { title: "数据", items: pick(["migration", "storage"]) },
       { title: "帮助", items: pick(["shortcuts", "onboarding", "about"]) },
     ].filter((g) => g.items.length > 0);
   }, [tabs]);
   // 宽屏导航保留安卓专属页（放最前）
-  const wideTabs = React.useMemo(() => (detectIsAndroidLocal() ? [ANDROID_LOCAL_TAB, ...tabs] : tabs), [tabs]);
+  const wideTabs = React.useMemo(() => (detectIsAndroidLocal() ? [ANDROID_LOCAL_TAB, WEB_SEARCH_TAB, ...tabs] : tabs), [tabs]);
 
   // 窄屏（手机）：列表 → 详情 两级导航；md 以上保持桌面左右分栏
   const [isNarrow, setIsNarrow] = React.useState(() => typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 767px)').matches)

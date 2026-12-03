@@ -40,6 +40,7 @@ const IS_TOUCH = detectIsTouchPrimary()
 const IS_ANDROID_LOCAL = detectIsAndroidLocal()
 import { InputToolbarOverflow, type ToolbarItem } from '@/components/ai-elements/InputToolbarOverflow'
 import { AttachMenuButton } from '@/components/ai-elements/AttachMenuButton'
+import { WebToggleButton } from '@/components/ai-elements/WebToggleButton'
 import {
   inputToolbarActiveButtonClass,
   inputToolbarButtonClass,
@@ -2862,6 +2863,7 @@ export function AgentView({ sessionId, embedded = false }: AgentViewProps): Reac
         />
       ),
     },
+    ...(IS_ANDROID_LOCAL ? [{ key: 'web', pinned: true, node: <WebToggleButton id={sessionId} mode="agent" channelId={agentChannelId} /> }] : []),
     {
       key: 'context-usage',
       node: (
@@ -2891,6 +2893,7 @@ export function AgentView({ sessionId, embedded = false }: AgentViewProps): Reac
     streaming,
     handleAttachContent,
     addDialogFilesAsAttachments,
+    agentChannelId,
     handleCompact,
     agentVoiceInputId,
   ])

@@ -1381,6 +1381,12 @@ export class AgentOrchestrator {
           return { behavior: 'allow' as const }
         }
 
+        // 联网（WebSearch / WebFetch）由用户在输入栏为本会话显式开启，只读取公网内容，任何模式都放行。
+        // 生图（generate_image）由用户在设置中配置生图模型后才会出现，不触碰本地文件；计划模式下也允许出图讨论方案。
+        if (toolName === 'WebSearch' || toolName === 'WebFetch' || toolName === 'generate_image') {
+          return { behavior: 'allow' as const, updatedInput: input }
+        }
+
         // 选择 file input 后，站点可能自动把本地文件上传到第三方；即使路径已在会话授权目录内，
         // 仍需逐次确认该外发边界，不能被通用 Browser 放行规则覆盖。
         if (toolName === 'BrowserUpload') {

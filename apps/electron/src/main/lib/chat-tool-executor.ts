@@ -11,6 +11,8 @@ import { CHAT_IPC_CHANNELS } from '@proma/shared'
 import { isCustomHttpToolCall, executeHttpTool } from './chat-tools/http-tool-executor'
 import { isAgentRecommendToolCall, executeAgentRecommendTool } from './chat-tools/agent-recommend-tool'
 import { getChatToolsConfig } from './chat-tool-config'
+import { runWebFetch, runWebSearch } from './web-tools/service'
+import { WebToolError } from './web-tools/search-core'
 
 /** 工具执行上下文 */
 export interface ToolExecutionContext {
@@ -18,6 +20,17 @@ export interface ToolExecutionContext {
   webContents: WebContents
   /** 对话 ID */
   conversationId: string
+  /** 用户点停止时中断进行中的网络请求 */
+  signal?: AbortSignal
+}
+
+async function runSafely(tc: ToolCall, fn: () => Promise<string>): Promise<ToolResult> {
+  try {
+    return { toolCallId: tc.id, content: await fn() }
+  } catch (error) {
+    const message = error instanceof WebToolError ? error.message : error instanceof Error ? error.message : String(error)
+    return { toolCallId: tc.id, content: message, isError: true }
+  }
 }
 
 /**
@@ -38,7 +51,11 @@ export async function executeToolCalls(
   for (const tc of toolCalls) {
     let result: ToolResult
 
-    if (isAgentRecommendToolCall(tc.name)) {
+    if (tc.name === 'WebSearch') {
+      result = await runSafely(tc, () => runWebSearch(String(tc.arguments.query ?? ''), typeof tc.arguments.count === 'number' ? tc.arguments.count : undefined, context.signal))
+    } else if (tc.name === 'WebFetch') {
+      result = await runSafely(tc, () => runWebFetch(String(tc.arguments.url ?? ''), context.signal))
+    } else if (isAgentRecommendToolCall(tc.name)) {
       result = await executeAgentRecommendTool(tc)
     } else if (isCustomHttpToolCall(tc.name)) {
       const config = getChatToolsConfig()

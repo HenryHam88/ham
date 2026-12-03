@@ -226,6 +226,13 @@ export interface StreamRequestInput {
   tools?: ToolDefinition[]
   /** 工具续接消息（tool use 循环中，前一轮的 tool_use + tool_result） */
   continuationMessages?: ContinuationMessage[]
+  /** 供应商扩展请求字段（OpenAI 兼容：如阿里百炼 `enable_search: true`），只补充不覆盖 */
+  extraBody?: Record<string, unknown>
+  /**
+   * 服务端工具声明（原样放进 `tools`，如 DeepSeek `{type:'deepseek_web_search'}`）。
+   * 仅 Anthropic 协议适配器使用。
+   */
+  serverTools?: Array<Record<string, unknown>>
 }
 
 /** 标题生成请求的输入参数 */
