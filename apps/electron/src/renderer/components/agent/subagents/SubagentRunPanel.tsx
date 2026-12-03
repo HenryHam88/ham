@@ -37,6 +37,11 @@ const FILTERS: Array<{ id: Filter; label: string }> = [
 
 const ACTIVE = new Set<SubagentStatus>(['running', 'retrying', 'reviewing', 'redo'])
 
+/** 汇总是给主 Agent 的 Markdown：面板里去掉标题 / 加粗标记，按纯文本显示 */
+export function plainSummary(text: string): string {
+  return text.replace(/^#{1,6}\s+/gm, '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/\n{3,}/g, '\n\n').trim()
+}
+
 export function formatTokens(n: number): string {
   if (n >= 100_000_000) return `${(n / 100_000_000).toFixed(1)}亿`
   if (n >= 10_000) return `${(n / 10_000).toFixed(1)}万`
@@ -244,7 +249,7 @@ export function SubagentRunView({ state, defaultOpen = false }: { state: RunStat
 
         <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
           <span data-testid="pm-subagent-tokens">token {formatTokens(tokens)}{s.tokens.cached > 0 ? ` · 缓存 ${formatTokens(s.tokens.cached)}` : ''}</span>
-          <span>并发 {s.concurrency.effective}{s.concurrency.fullPower ? ' · 全力' : s.concurrency.adaptive ? ' · 自适应' : ''}</span>
+          {live && <span>并发 {s.concurrency.effective}{s.concurrency.fullPower ? ' · 全力' : s.concurrency.adaptive ? ' · 自适应' : ''}</span>}
           <span className="max-w-full truncate">{s.model}</span>
         </div>
 
@@ -290,7 +295,7 @@ export function SubagentRunView({ state, defaultOpen = false }: { state: RunStat
             <button type="button" onClick={() => setSummaryOpen(!summaryOpen)} className="flex w-full items-center gap-1 text-[11px] font-medium text-muted-foreground">
               {summaryOpen ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}汇总结果
             </button>
-            <p className={cn('mt-1 whitespace-pre-wrap break-words text-[12px] leading-relaxed', !summaryOpen && 'line-clamp-3')}>{s.finalSummary}</p>
+            <p className={cn('mt-1 whitespace-pre-wrap break-words text-[12px] leading-relaxed', !summaryOpen && 'line-clamp-3')}>{plainSummary(s.finalSummary)}</p>
           </div>
         )}
 

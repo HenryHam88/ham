@@ -134,6 +134,7 @@ export function SubagentSettings(): React.ReactElement {
         title="开启全力模式？"
         description="全力模式下并发可以设到 500，不再自适应降速，派出 50 个以上子代理也不再确认。大量并发会快速消耗 token，也更容易触发模型服务商的限流。这个提示只显示一次。"
         confirmLabel="开启"
+        variant="default"
         onConfirm={async () => { await save({ fullPower: true, fullPowerWarned: true }); setWarnOpen(false) }}
       />
     </div>

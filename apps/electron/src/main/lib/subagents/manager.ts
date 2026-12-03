@@ -118,7 +118,11 @@ function emptyTask(t: TaskSpec & { voteGroup?: string }): TaskRecord {
 }
 
 function errText(error: unknown): string {
-  const m = (error as Error)?.message ?? String(error)
+  let m = (error as Error)?.message ?? String(error)
+  // 「openai API 错误 (400): {"error":{"message":"..."}}」→ 只留状态码和服务端说明
+  const inner = m.match(/"message"\s*:\s*"((?:[^"\\]|\\.)*)"/)?.[1]
+  const status = m.match(/\((\d{3})\)/)?.[1]
+  if (inner) m = `${status ? `HTTP ${status}：` : ''}${inner.replace(/\\"/g, '"')}`
   return m.length > 300 ? `${m.slice(0, 300)}…` : m
 }
 

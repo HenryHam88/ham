@@ -1237,13 +1237,6 @@ export const AgentMessages = React.memo(function AgentMessages({
                 </div>
               )}
 
-              {/* 进行中的子代理运行（当前消息里还没有对应 tool_use 时兜底显示进度面板） */}
-              {streaming && (
-                <div className="pl-[56px] pr-2">
-                  <ActiveSubagentRuns sessionId={sessionId} shownToolUseIds={shownSubagentToolUseIds} />
-                </div>
-              )}
-
               {/* 首个 live assistant block 到达前，先乐观渲染 assistant 外壳和 Logo；文本仍完全由 SDKMessage 渲染。 */}
               {!hasLiveAssistantContent && !suppressAgentRunning && (streaming || retrying) && (
                 <Message from="assistant">
@@ -1257,6 +1250,13 @@ export const AgentMessages = React.memo(function AgentMessages({
                     {streaming && <AgentRunningIndicator startedAt={startedAt} />}
                   </MessageContent>
                 </Message>
+              )}
+
+              {/* 进行中的子代理运行（当前消息里还没有对应 tool_use 时兜底显示进度面板，例如运行中途重开应用） */}
+              {streaming && (
+                <div className="sm:pl-[56px]">
+                  <ActiveSubagentRuns sessionId={sessionId} shownToolUseIds={shownSubagentToolUseIds} />
+                </div>
               )}
 
             </>
