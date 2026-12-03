@@ -28,6 +28,7 @@ import type { ResearchHive, Watchdog } from './hive'
 import type { ResearchLlm } from './llm'
 import { runWriting, type StageCtx } from './stages'
 import { LocalHive } from './hive'
+import { subagentHiveFactory } from './hive-wiring'
 
 const ARTIFACT_KINDS: ArtifactKind[] = ['scope', 'synthesis', 'plan', 'manuscript', 'verification']
 const KB_CATS: KbCategory[] = ['literature', 'findings', 'questions', 'decisions', 'notes', 'drafts']
@@ -38,8 +39,8 @@ export function getResearchService(): ResearchService {
   return service
 }
 
-/** 二期：android.8 子代理蜂群通过它接管派发（见 hive-android8.ts） */
-let hiveFactory: ((llm: ResearchLlm, wd: Watchdog, s: ResearchSettings) => ResearchHive) | undefined
+/** 二期：android.8 子代理运行内核通过它接管派发（见 hive-wiring.ts / hive-android8.ts）；返回 undefined 时用内置并发池 */
+let hiveFactory: ((llm: ResearchLlm, wd: Watchdog, s: ResearchSettings) => ResearchHive | undefined) | undefined
 export function setResearchHiveFactory(f: typeof hiveFactory): void { hiveFactory = f }
 
 export class ResearchService {
@@ -194,6 +195,7 @@ function h<T extends unknown[]>(channel: string, fn: (...args: T) => unknown): v
 }
 
 export function registerResearchIpc(): void {
+  if (!hiveFactory) setResearchHiveFactory(subagentHiveFactory)
   const svc = (): ResearchService => getResearchService()
   void installDefaultPdfRenderer()
   initPythonService(join(getConfigDir(), 'research', 'cache'), (s) => getMainWindow()?.webContents.send('research:python', s))

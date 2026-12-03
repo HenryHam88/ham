@@ -2,7 +2,7 @@
  * 子 Agent 适配层：科研流水线通过这个接口派发并行任务、请质检代理审核、接受调度监督。
  *
  * 一期：LocalHive —— 本模块内置的并发池（直接调用模型），QA 用评审提示词实现，监督用预算 / 打转 / 跑偏规则实现。
- * 二期：换成 android.8 的子代理蜂群（同一接口），见 hive-android8.ts。
+ * 二期：android.8 的子代理运行内核（渠道 AIMD 闸门、退避重试、看门狗、质检代理、常驻进度通知），见 hive-android8.ts。
  */
 import { createHash } from 'node:crypto'
 import type { ResearchStageId, SentinelFinding, SubagentRunView, ResearchSubagentTaskView } from '@proma/shared'
@@ -20,6 +20,8 @@ export interface HiveTask<T> {
   run: (ctx: HiveTaskContext) => Promise<T>
   /** 结果预览（面板上显示） */
   preview?: (r: T) => string
+  /** 交给质检代理抽查（子代理蜂群引擎）：任务说明与结果摘要 */
+  qa?: { brief: string; summarize: (r: T) => { conclusion: string; evidence?: string[]; sources?: string[] } | null }  // null = 沿用旧结果，不用再审
 }
 
 export interface HiveTaskContext {
@@ -28,6 +30,8 @@ export interface HiveTaskContext {
   /** 共享笔记板：子 Agent 写入已查到的东西，其它子 Agent 先读再做 */
   blackboard: Blackboard
   attempt: number
+  /** 质检打回时的修改意见（任务可以把它拼进提示词） */
+  feedback?: string
 }
 
 export interface HiveResult<T> { id: string; ok: boolean; value?: T; error?: string }

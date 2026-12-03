@@ -16,14 +16,14 @@ export const TEST_SETTINGS: ResearchSettings = {
   budget: { maxTokens: 0, maxPapers: 12, maxSubagents: 8 }, maxRefineRounds: 1,
 }
 
-export function setup(over: Partial<ResearchSettings> = {}, scholarState = createMockState()) {
+export function setup(over: Partial<ResearchSettings> = {}, scholarState = createMockState(), extra: { hiveFactory?: ConstructorParameters<typeof ResearchEngine>[0]['hiveFactory'] } = {}) {
   const store = new ResearchStore(mkdtempSync(join(tmpdir(), 'research-e2e-')))
   const http = new ResearchHttp({ fetchFn: async (u) => mockScholarResponse(u, scholarState), sleep: async () => {}, maxRetries: 0, intervals: { openalex: 0, semanticscholar: 0, arxiv: 0, crossref: 0, datacite: 0 } })
   const clients = createLiteratureClients(http, { base: MOCK_BASE('http://mock') })
   const events: ResearchEvent[] = []
   const llm = { complete: async (r: { system?: string; prompt: string }) => { const text = mockResearchReply(r.system ?? '', r.prompt); return { text, tokens: estimateTokens(r.prompt) + estimateTokens(text) } } }
   const settings = { ...TEST_SETTINGS, ...over }
-  const engine = new ResearchEngine({ store, llm, clients, settings: () => settings, emit: (e) => events.push(e), extractText: async () => 'Uncertainty quantification for agricultural yield models. Maria Garcia. 2021.' })
+  const engine = new ResearchEngine({ store, llm, clients, settings: () => settings, emit: (e) => events.push(e), hiveFactory: extra.hiveFactory, extractText: async () => 'Uncertainty quantification for agricultural yield models. Maria Garcia. 2021.' })
   return { store, engine, events, scholarState }
 }
 

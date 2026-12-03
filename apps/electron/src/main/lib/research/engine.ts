@@ -30,7 +30,7 @@ export interface EngineDeps {
   /** 提取附件文本（PDF / Word 等），由内核注入 */
   extractText?: (absPath: string, name: string) => Promise<string>
   /** 创建子 Agent 系统（二期替换为 android.8 蜂群） */
-  hiveFactory?: (llm: ResearchLlm, watchdog: Watchdog, settings: ResearchSettings) => ResearchHive
+  hiveFactory?: (llm: ResearchLlm, watchdog: Watchdog, settings: ResearchSettings) => ResearchHive | undefined
 }
 
 export interface GateResponse {

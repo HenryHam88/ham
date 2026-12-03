@@ -106,9 +106,13 @@ export async function runLiterature(ctx: StageCtx, deps: { clients: LiteratureCl
     id: `card-${p.id}`, title: `读：${p.title.slice(0, 60)}`, kind: 'light',
     run: async (tctx) => (await completeJson(tctx.llm, {
       stage: 'literature', signal: tctx.signal, system: '你是严谨的论文阅读助手。只依据给出的文本，不要编造文中没有的数字或结论；信息不足就写「摘要未说明」。',
-      prompt: `课题：${scope.title}\n论文：${p.title}（${p.authors.slice(0, 3).join(', ')}${p.year ? `，${p.year}` : ''}）\n文本：${(p.abstract ?? '（无摘要，只有标题）').slice(0, 3000)}\n\n${LANG}输出 JSON：{"keyPoints":["2-4 条要点"],"method":"方法","findings":"主要发现（保留原文数字）","limitations":"局限","relevanceNote":"与本课题的关系"}`,
+      prompt: `${tctx.feedback ? `上一版卡片被质检打回：${tctx.feedback}\n请据此修正。\n\n` : ''}课题：${scope.title}\n论文：${p.title}（${p.authors.slice(0, 3).join(', ')}${p.year ? `，${p.year}` : ''}）\n文本：${(p.abstract ?? '（无摘要，只有标题）').slice(0, 3000)}\n\n${LANG}输出 JSON：{"keyPoints":["2-4 条要点"],"method":"方法","findings":"主要发现（保留原文数字）","limitations":"局限","relevanceNote":"与本课题的关系"}`,
     }, (v) => { const o = obj(v); return { keyPoints: strs(o.keyPoints).slice(0, 5), method: str(o.method), findings: str(o.findings), limitations: str(o.limitations), relevanceNote: str(o.relevanceNote), basis: p.abstract ? 'abstract' : 'title' } satisfies PaperCard })).value,
     preview: (c) => c.findings,
+    qa: {
+      brief: `为论文「${p.title}」写阅读卡片，只依据这段文本：\n${(p.abstract ?? '（无摘要，只有标题）').slice(0, 1500)}`,
+      summarize: (c) => ({ conclusion: c.findings, evidence: [...c.keyPoints, `方法：${c.method}`, `局限：${c.limitations}`], sources: [p.doi ? `doi:${p.doi}` : p.title] }),
+    },
   }))
   if (cardTasks.length) ctx.progress(`派出 ${cardTasks.length} 个读论文子 Agent`)
   const cr = await ctx.hive.map(cardTasks, { stage: 'literature', label: '论文卡片', concurrency: ctx.concurrency, signal: ctx.signal })
@@ -223,15 +227,15 @@ export async function runWriting(ctx: StageCtx, opts: { type: ManuscriptType; st
   const context = `课题：${opts.scope.title}\n研究问题：${opts.scope.questions.map((q) => q.text).join('；')}\n领域现状：${opts.syn.stateOfField}\n主题：${opts.syn.themes.map((t) => `${t.name}：${t.summary}`).join('\n')}\n分歧：${opts.syn.disagreements.map((d) => `${d.topic}：${d.positions.map((p) => p.claim).join(' / ')}`).join('\n')}\n空白：${opts.syn.gaps.map((g) => g.text).join('；')}${opts.plan ? `\n研究方案：${JSON.stringify({ title: opts.plan.title, hypotheses: opts.plan.hypotheses, methods: opts.plan.methods, data: opts.plan.data, risks: opts.plan.risks, expectedOutcomes: opts.plan.expectedOutcomes })}${opts.plan.analysis ? `\n数据分析结果（只能使用这里的数字）：${JSON.stringify(opts.plan.analysis.tests)}\n解读：${opts.plan.analysis.narrative}` : ''}` : ''}${guidanceBlock(ctx.guidance)}`
   const keep = new Set(opts.previous?.editedSections ?? [])
   const prevById = new Map((opts.previous?.sections ?? []).map((s) => [s.id, s]))
-  const tasks: HiveTask<{ content: string; extra: ExtraReference[] }>[] = headings.map((h, i) => ({
+  const tasks: HiveTask<{ content: string; extra: ExtraReference[]; kept?: boolean }>[] = headings.map((h, i) => ({
     id: `sec-${i}`, title: `写：${h}`, kind: 'light',
     run: async (tctx) => {
       const sid = `s${i + 1}`
       const prev = prevById.get(sid)
       // 手改过的节保留；质检返工（rewriteSections）时只重写被点名的节，其余沿用上一版——
       // 否则未点名的节会以完全相同的请求再写一遍，既浪费 token，又会被看门狗判成原地打转
-      if (prev && !opts.rewriteSections?.has(sid) && (keep.has(sid) || (opts.rewriteSections && opts.rewriteSections.size > 0))) return { content: prev.content, extra: [] }
-      const fix = opts.rewriteSections?.get(sid)
+      if (prev && !opts.rewriteSections?.has(sid) && (keep.has(sid) || (opts.rewriteSections && opts.rewriteSections.size > 0))) return { content: prev.content, extra: [], kept: true }
+      const fix = [opts.rewriteSections?.get(sid), tctx.feedback && `质检意见：${tctx.feedback}`].filter(Boolean).join('\n') || undefined
       const { value } = await completeJson(tctx.llm, {
         stage: 'writing', signal: tctx.signal,
         system: `你在写一篇${MANUSCRIPT_TYPE_LABEL[opts.type]}的一个章节。每一个事实性陈述都必须在句末用 [@citeKey] 标注出处（可多个：[@a; @b]），citeKey 只能来自文献库。没有出处的数字一律不要写。不要写章节标题本身。`,
@@ -240,6 +244,10 @@ export async function runWriting(ctx: StageCtx, opts: { type: ManuscriptType; st
       return value
     },
     preview: (r) => r.content.slice(0, 100),
+    qa: {
+      brief: `写${MANUSCRIPT_TYPE_LABEL[opts.type]}的「${h}」一节；每个事实性陈述都要有文献库里的 [@citeKey]，不能有没有出处的数字或绝对化结论。文献库：\n${lib.slice(0, 4000)}`,
+      summarize: (r) => r.kept ? null : ({ conclusion: r.content, evidence: [], sources: [...new Set([...r.content.matchAll(/@([\w:-]+)/g)].map((m) => m[1]!))] }),
+    },
   }))
   ctx.progress(`派出 ${tasks.length} 个写作子 Agent（每节一个）`)
   const res = await ctx.hive.map(tasks, { stage: 'writing', label: '分节写作', concurrency: ctx.concurrency, signal: ctx.signal })

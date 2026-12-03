@@ -9,6 +9,13 @@ const rewriteRounds = new Map<string, number>()
 
 export function mockResearchReply(system: string, prompt: string): string {
   const all = `${system}\n${prompt}`
+  // android.8 子代理内核的质检代理（RESEARCH_QA_RUBRIC）：绝对化、无出处的结论打回
+  if (all.includes('strict quality reviewer')) {
+    const bad = /总能胜出/.test(prompt)
+    return JSON.stringify(bad
+      ? { verdict: 'fail', checks: { on_task: true, no_fabrication: false, format: true }, reasons: ['「集成方法总能胜出」是绝对化结论，文献库里没有支持它的文献，删掉或改成有出处的表述'] }
+      : { verdict: 'pass', checks: { on_task: true, no_fabrication: true, format: true }, reasons: [] })
+  }
   if (all.includes('界定成可检索')) return JSON.stringify({ title: '深度学习作物估产研究', questions: ['深度学习模型在作物估产中比传统方法好多少？', '遥感与气象数据融合有什么作用？', '模型的不确定性与可解释性如何？'], scope: '2015 年以后、田块到县级尺度的作物产量预测', keywords: ['crop yield', 'deep learning', 'remote sensing', 'yield prediction', 'uncertainty'], queries: ['crop yield prediction deep learning', 'remote sensing crop yield', 'yield prediction uncertainty', 'explainable yield forecasting'], exclusions: ['畜牧业'] })
   if (all.includes('更宽泛或换角度')) return JSON.stringify({ queries: ['agricultural yield machine learning', 'crop yield forecasting'] })
   if (all.includes('文献筛选员')) {

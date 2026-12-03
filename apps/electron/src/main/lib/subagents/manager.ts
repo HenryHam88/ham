@@ -67,6 +67,12 @@ export interface RunOutcome { record: RunRecord; report: string }
 
 export interface SubagentProgress { runs: number; running: number; done: number; total: number; queued: number }
 
+/** 运行内核之外、但共用渠道闸门 / 常驻进度通知 / 「全部停止」的工作（科研模式的子代理批次） */
+export interface ExternalWork {
+  progress(): { running: number; done: number; total: number; queued: number }
+  stop(why: string): void
+}
+
 interface TaskRuntime {
   abort?: AbortController
   reason?: 'user' | 'watchdog' | 'reassign' | 'run'
@@ -133,6 +139,9 @@ export class SubagentManager {
   private pumpTimer?: ReturnType<typeof setInterval>
   private progressListeners = new Set<(p: SubagentProgress) => void>()
   private lastProgressKey = ''
+  private externals = new Map<string, ExternalWork>()
+  /** 渠道级 AIMD 闸门（限流冷却 / 降并发）；科研模式的模型调用也走它，和 dispatch_subagents 共享同一渠道的限流状态 */
+  readonly gate: LlmGate
   private toolIndex: Map<string, string> | null = null
   private caller: LlmCaller
   private readonly now: () => number
@@ -147,7 +156,7 @@ export class SubagentManager {
       (channelId) => this.aimdFor(channelId).limit,
       (channelId) => this.aimdFor(channelId).cooldownRemaining() > 0,
     )
-    const gate: LlmGate = {
+    const gate: LlmGate = this.gate = {
       waitCooldown: async (channelId, signal) => {
         const ms = this.aimdFor(channelId).cooldownRemaining()
         if (ms > 0) await sleep(ms, signal)
@@ -271,7 +280,20 @@ export class SubagentManager {
     return true
   }
 
-  stopAll(): void { for (const id of [...this.runs.keys()]) this.stopRun(id, '已从通知栏停止') }
+  stopAll(): void {
+    for (const id of [...this.runs.keys()]) this.stopRun(id, '已从通知栏停止')
+    for (const w of [...this.externals.values()]) { try { w.stop('已从通知栏停止') } catch { /* 忽略 */ } }
+  }
+
+  /** 登记外部工作：计入常驻进度通知，「全部停止」时一并停止。返回注销函数 */
+  registerExternal(key: string, work: ExternalWork): () => void {
+    this.externals.set(key, work)
+    this.emitProgress()
+    return () => { if (this.externals.get(key) === work) { this.externals.delete(key); this.emitProgress() } }
+  }
+
+  /** 外部工作进度有变化时调用 */
+  notifyExternalProgress(): void { this.emitProgress() }
 
   stopTask(runId: string, taskId: string): boolean {
     const a = this.runs.get(runId)
@@ -915,6 +937,12 @@ export class SubagentManager {
         else if (t.status === 'queued' || t.status === 'redo') p.queued++
         else p.running++
       }
+    }
+    for (const w of this.externals.values()) {
+      let x: ReturnType<ExternalWork['progress']>
+      try { x = w.progress() } catch { continue }
+      if (x.total <= 0 || x.done >= x.total) continue
+      p.runs++; p.running += x.running; p.done += x.done; p.total += x.total; p.queued += x.queued
     }
     const key = `${p.runs}|${p.running}|${p.done}|${p.total}`
     if (key === this.lastProgressKey) return
