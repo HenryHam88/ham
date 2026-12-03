@@ -219,3 +219,8 @@ device-ui 截图确认 → curl https → m2p → M4（终端 UI、Agent 浏览�
 ## v0.19.58-android.9（2026-12-04）
 - 科研模式（Agent / Chat / 科研）：六阶段文献研究流水线、四个确认关口、文献库、文稿（引用核查/编辑/版本）、知识库、分支对比；导出 Markdown / LaTeX / Word / PDF；Python 数据分析可选下载；子代理跑在 android.8 子代理内核上。
 - 思考深度统一控制（Codex 风格档位）：Agent / Chat 共用「模型 · 深度」；按模型默认档；自定义渠道按模型名自动识别或手动声明，可覆盖请求方言；「检测」按钮发一条极小请求探测。
+
+## v0.19.58-android.10（2026-12-04）
+- 联网搜索可自定义服务链：保留 DeepSeek / 博查 / Tavily，新增 Brave、Exa、Serper、Jina、Google 自定义搜索、SearXNG（自建）；支持自定义 HTTP 接口（请求方式、Key 位置、请求头、JSON 路径映射 + 解析预览）和联网模型（OpenAI 兼容，如 Perplexity sonar、通义 enable_search）。
+- 多个服务可排序、单独开关，失败 / 限流 / 无结果时自动换下一个；Agent、子代理、科研模式共用这条链。已保存的旧配置升级后会迁移 Key 与当前选择。
+- 每个服务可「检测」（条数 / 耗时 / 首条标题 / 失败原因）；联网模型可「拉取」/models，SearXNG 可「拉取」引擎与分类后勾选。Chat 模式下官方 DeepSeek / 百炼自带联网说明不变。

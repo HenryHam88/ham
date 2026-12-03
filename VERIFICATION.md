@@ -144,3 +144,9 @@ APK：`/workspace/proma-android-apks/proma-arm64-release-20261203-0913.apk`（11
 - 合并 research + thinking 后：research/subagents/packages 单测 246 pass / 0 fail；research-e2e 23/23；v9-thinking-verify 103/103（mock 模型）；思考截图 360 深色 22/22 场景无溢出。
 - 签名证书 SHA-256 c984ec9a030b9e553d1cd6a017e09ea79ec8f6fc3e13cb3211c59ce6f27e4de3；versionCode=9、versionName=0.19.58-android.9、arm64-v8a。大小 122,264,048 字节；APK SHA-256 a40d96f6d088da10e3efa3df91c9edac21e1dcb88d99bc699760fb159f48991c。
 - Kotlin（含 PdfExportHandlers）首次编译通过；未在真机 / 模拟器上测试（PDF 导出、Python 安装在设备上均未验证）。
+
+## 2026-12-04 (UTC+8) v0.19.58-android.10（自定义联网搜索服务链；宿主 mock 验证）
+- 新增搜索服务链：预置 8+3 种、自定义 HTTP、联网模型、检测 / 拉取、失败自动换下一个；旧配置迁移。research/subagents/packages 单测 246 pass / 0 fail；web-tools 49 pass / 0 fail（含新 search-services 单测）；research-e2e 23/23；v9-thinking-verify 103/103（mock 模型）。
+- 宿主截图（`android/test/mobile-shots.mjs` + `ws-scenes.mjs`，视口 360×800 与 412×915，深色/浅色）：设置「联网搜索」服务列表（多服务、开关、顺序、当前搜索链）、添加类型、自定义接口编辑与「检测」解析预览、SearXNG「拉取」引擎/分类、联网模型检测预览。各场景无横向溢出。联系表：`/workspace/proma-android-shots/mobile-ui-websearch/sheet0.jpg`。
+- 签名证书 SHA-256 c984ec9a030b9e553d1cd6a017e09ea79ec8f6fc3e13cb3211c59ce6f27e4de3；versionCode=10、versionName=0.19.58-android.10、arm64-v8a。大小 122,274,944 字节；APK SHA-256 b6b2bb2cfad499202fad94cd9e996eef0ba47a608c199e3251ac2029e30ce3fc。
+- 未在真机 / 模拟器上测试。根目录 `bun test` 中 document-parser / planning-manager / markdown-rich-text 曾出现失败，在基线 97947921 与本分支单独重跑均 35 pass / 0 fail，判断为全集并发时的偶发失败，非本分支回归。
