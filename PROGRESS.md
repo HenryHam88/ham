@@ -138,4 +138,13 @@ device-ui 截图确认 → curl https → m2p → M4（终端 UI、Agent 浏览�
   宿主上报安全区/输入法（MainActivity getInsets + __promaSetInsets）；系统栏跟随主题；软键盘回车换行；并排模式竖屏分段切换；
   会话页：占位符一行、去重复面板按钮、隐藏迷你地图、回到底部右下、执行过程换行、模型按钮截断。
 - 截图工具：android/test/mobile-shots.mjs（+ mobile-scenes.mjs / settings-scenes.mjs），宿主内核 :28900，web 构建输出到 core-stage/web。
-- 待做：手机版新手引导（apps/mobile/src/onboarding，构建别名替换）→ 自查截图 after/ → 等 fix/background-keepalive 合并后再打包发布 0.19.58-android.2。
+- 已完成：手机版新手引导（8 步真机截图+高亮，深浅主题，构建别名替换桌面版）；自查截图见 /workspace/proma-android-shots/mobile-ui-v2/after/；
+  工作区面板全屏页修复（与原生弹层 pm-sheet 类名冲突）；设置分组标题窄屏换行。
+- 已合并 fix/background-keepalive（8c7651ef）：看门狗+强制打断、内核重启中断标记、前台服务通知「停止任务」、白名单/自启动引导、恢复时自动重连、网络切换快速失败。
+- 发布 0.19.58-android.2（versionCode 2）：签名密钥与 android.1 相同（证书 SHA-256 c984ec9a…4de3），可覆盖安装。
+
+## 2026-12-03 10:35 (UTC+8) 发布 v0.19.58-android.2
+- 版本号 versionCode=2 / versionName=0.19.58-android.2；package-core 哈希已更新；mock-llm.mjs 去掉合并后重复的 lastUserText。
+- 签名 arm64 release APK：/workspace/proma-android-apks/proma-android-arm64-v0.19.58-android.2-20261203-1024.apk
+  SHA-256 b8f2cdd553773d5e3d0a8022d66ff8626326b3db0922a84b26200e6d62b70884
+- 预发布：v0.19.58-android.2（推送 github main 后创建）。

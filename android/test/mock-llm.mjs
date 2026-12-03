@@ -53,16 +53,6 @@ function textOf(content) {
  */
 import { readFileSync } from 'node:fs'
 const CANNED = process.env.MOCK_CANNED ? JSON.parse(readFileSync(process.env.MOCK_CANNED, 'utf8')) : []
-function lastUserText(messages) {
-  for (let i = messages.length - 1; i >= 0; i--) {
-    const m = messages[i]
-    if (m.role !== 'user') continue
-    if (Array.isArray(m.content) && m.content.some((c) => c.type === 'tool_result')) continue
-    return textOf(m.content)
-  }
-  return ''
-}
-
 function decide(messages, tools) {
   const last = messages[messages.length - 1]
   const canned = CANNED.find((c) => lastUserText(messages).includes(c.match))
