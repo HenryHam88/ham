@@ -55,6 +55,8 @@ import { readFileSync } from 'node:fs'
 const CANNED = process.env.MOCK_CANNED ? JSON.parse(readFileSync(process.env.MOCK_CANNED, 'utf8')) : []
 function decide(messages, tools) {
   const last = messages[messages.length - 1]
+  const sub = decideSubagent(messages, tools, last)
+  if (sub) return sub
   const canned = CANNED.find((c) => lastUserText(messages).includes(c.match))
   if (canned) {
     const isToolResult = last && (last.role === 'tool' || (Array.isArray(last.content) && last.content.some((c) => c.type === 'tool_result')))
@@ -87,6 +89,24 @@ function decide(messages, tools) {
   if ((m = userText.match(/\[\[read:([^\]]+)\]\]/)) && pickTool('read')) return { tool: pickTool('read'), args: { path: m[1] } }
   if (/标题|title/i.test(userText) && userText.length > 200) return { text: 'Mock 会话标题' }
   return { text: `Mock 回复：${userText.slice(-300)}` }
+}
+
+/**
+ * 子代理（v8）：请求带 submit_result 工具时直接提交结构化结果；质检请求回 pass；汇总请求回一段报告。
+ * 任务说明里写 [[sa-low]] 时提交低置信度且无来源的结果（触发质检）。
+ */
+function decideSubagent(messages, tools, last) {
+  const system = textOf(messages.find((m) => m.role === 'system')?.content ?? '')
+  if (/strict quality reviewer/.test(system)) return { text: '{"verdict":"pass","checks":{"on_task":true,"no_fabrication":true,"sources_cited":true,"format":true},"reasons":[]}' }
+  if (/final consolidated report|merge several subagent results/.test(system)) return { text: 'Mock 汇总：各子代理结论已合并。' }
+  const names = (tools || []).map((t) => t.name || t.function?.name).filter(Boolean)
+  if (!names.includes('submit_result')) return null
+  const isToolResult = last && (last.role === 'tool' || (Array.isArray(last.content) && last.content.some((c) => c.type === 'tool_result')))
+  const brief = lastUserText(messages)
+  const title = (brief.match(/<title>([\s\S]*?)<\/title>/) || brief.match(/title[:：]\s*(.+)/i) || [])[1] || brief.slice(0, 40)
+  const low = brief.includes('[[sa-low]]')
+  if (isToolResult && names.includes('submit_result')) return { tool: 'submit_result', args: { conclusion: `Mock 子代理结论：${String(title).trim().slice(0, 60)}`, evidence: ['mock evidence'], sources: ['https://example.com/mock'], confidence: 0.82 } }
+  return { tool: 'submit_result', args: { conclusion: `Mock 子代理结论：${String(title).trim().slice(0, 60)}`, evidence: ['mock evidence A', 'mock evidence B'], sources: low ? [] : ['https://example.com/mock'], confidence: low ? 0.3 : 0.82 } }
 }
 
 function sse(res) { res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' }) }
