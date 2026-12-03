@@ -1,6 +1,8 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
-import { resolve } from 'path'
+import { resolve, join } from 'path'
+import { cpSync, existsSync } from 'fs'
+import { createRequire } from 'module'
 import tailwindcss from 'tailwindcss'
 import autoprefixer from 'autoprefixer'
 import electronPkg from '../electron/package.json' with { type: 'json' }
@@ -9,8 +11,24 @@ import branding from './branding/branding.json' with { type: 'json' }
 
 const electronDir = resolve(__dirname, '../electron')
 
+/** 界面内 PdfViewer（pdf.js）需要的字符映射表与标准字体：构建时复制到 <out>/pdfjs/，开发服务器直接从 node_modules 提供 */
+function pdfjsAssets() {
+  const pkgDir = resolve(createRequire(join(electronDir, 'package.json')).resolve('pdfjs-dist/package.json'), '..')
+  let outDir = ''
+  return {
+    name: 'proma-pdfjs-assets',
+    configResolved(c: { build: { outDir: string } }) { outDir = c.build.outDir },
+    closeBundle() {
+      for (const d of ['cmaps', 'standard_fonts']) {
+        const from = join(pkgDir, d)
+        if (existsSync(from)) cpSync(from, join(outDir, 'pdfjs', d), { recursive: true })
+      }
+    },
+  }
+}
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), pdfjsAssets()],
   define: {
     __APP_VERSION__: JSON.stringify(electronPkg.version),
     __MOBILE_VERSION__: JSON.stringify(mobilePkg.version),

@@ -13,6 +13,10 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useDefaultAppForFile } from '@/hooks/useDefaultAppForFile'
 import { getDefaultAppOpenLabel } from '@/lib/default-app-open-label'
 import { cn } from '@/lib/utils'
+import { detectIsAndroidLocal } from '@/lib/platform'
+import { DocumentActions } from './DocumentActions'
+
+const IS_ANDROID_LOCAL = detectIsAndroidLocal()
 
 interface DefaultAppOpenButtonProps {
   filePath: string
@@ -24,6 +28,17 @@ interface DefaultAppOpenButtonProps {
 }
 
 export function DefaultAppOpenButton({
+  filePath,
+  access,
+  variant = 'labeled',
+  className,
+}: DefaultAppOpenButtonProps): React.ReactElement | null {
+  // 安卓：没有「默认应用」探测，换成 打开方式 / 分享 / 保存到手机 三个按钮（所有文档预览页都用到这里）
+  if (IS_ANDROID_LOCAL) return <DocumentActions filePath={filePath} access={access} className={className} />
+  return <DesktopDefaultAppOpenButton filePath={filePath} access={access} variant={variant} className={className} />
+}
+
+function DesktopDefaultAppOpenButton({
   filePath,
   access,
   variant = 'labeled',

@@ -61,6 +61,15 @@ function copyPkg(name, fromDir) {
 }
 for (const r of roots) copyPkg(r, join(repo, 'apps/electron'))
 console.log(`依赖包 ${seen.size} 个`)
+// pdfjs-dist：主进程 PDF 预览按 require.resolve('pdfjs-dist/...') 在运行时加载（esbuild 不会打包）。只带运行需要的文件
+{
+  const src = findPkg('pdfjs-dist', join(repo, 'apps/electron'))
+  const dest = join(stage, 'node_modules/pdfjs-dist')
+  mkdirSync(join(dest, 'build'), { recursive: true })
+  for (const f of ['package.json', 'build/pdf.min.mjs', 'build/pdf.worker.min.mjs']) cpSync(join(src, f), join(dest, f))
+  for (const d of ['cmaps', 'standard_fonts']) cpSync(join(src, d), join(dest, d), { recursive: true })
+  console.log('pdfjs-dist 运行时已加入内核')
+}
 // node-pty 原生模块：安装器把 build/Release/pty.node 链接到 nativeLibraryDir/libnodepty.so
 mkdirSync(join(stage, 'node_modules/node-pty/build/Release'), { recursive: true })
 writeFileSync(join(stage, 'node_modules/node-pty/build/Release/.android-native'), 'libnodepty.so\n')
