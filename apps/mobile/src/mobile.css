@@ -76,3 +76,26 @@ html.pm-narrow .model-selector-trigger { min-width: 0; max-width: 46vw; flex-shr
 
 /* 工作区面板全屏页：面板宽度跟随容器（容器已扣除安全区内边距），避免右侧被裁 */
 .pm-panel-host > div { width: 100% !important; max-width: 100%; }
+
+/* ===== 手机会话页全宽（v3）：去掉桌面居中容器 / 头像缩进，左右留白 12px ===== */
+.pm-layout-phone .pm-prompt-rail { display: none !important; }
+.pm-layout-phone [class*="max-w-[min(72rem"] { max-width: none !important; margin-left: 0 !important; margin-right: 0 !important; }
+.pm-layout-phone .pm-conv-content { padding-left: 12px !important; padding-right: 12px !important; }
+.pm-layout-phone .message-item { padding-left: 0 !important; padding-right: 0 !important; }
+.pm-layout-phone .message-item [class*="pl-[46px]"] { padding-left: 0 !important; }
+.pm-layout-phone .message-item .size-\[35px\] { width: 28px; height: 28px; }
+.pm-layout-phone .message-item .h-\[35px\] { height: 28px; }
+.pm-layout-phone .message-item > .mb-2\.5:first-child { margin-bottom: 6px; }
+/* 用户消息：右对齐气泡，最大 85% 宽，不显示头像行 */
+.pm-layout-phone .message-item.is-user > .pm-user-header { display: none; }
+.pm-layout-phone .message-item.is-user { align-items: flex-end; }
+.pm-layout-phone .message-item.is-user > * { max-width: 85%; }
+.pm-layout-phone .message-item.is-user > div { align-items: flex-end; }
+/* 代码块、表格、工具卡片只在自身内部横向滚动，页面不出现横向滚动 */
+.pm-layout-phone .message-item, .pm-layout-phone .message-item * { min-width: 0; }
+.pm-layout-phone .message-item pre { max-width: 100%; overflow-x: auto; }
+.pm-layout-phone .message-item table { display: block; max-width: 100%; overflow-x: auto; }
+.pm-layout-phone .message-item .prose { max-width: 100%; overflow-wrap: anywhere; }
+.pm-layout-phone .message-item .prose pre code { overflow-wrap: normal; white-space: pre; }
+/* 输入区同样全宽 */
+.pm-layout-phone [class*="md:px-[18px]"] { padding-left: 12px !important; padding-right: 12px !important; }
