@@ -11,8 +11,7 @@ import { browserPanelMinimizedMapAtom, browserPanelOpenMapAtom, browserStateMapA
 import { agentDiffPanelTabAtom, currentSessionSidePanelOpenAtom, getBrowserSidePanelTab } from '@/atoms/agent-atoms'
 import { cn } from '@/lib/utils'
 import { FolderOpen, Globe, GraduationCap, HelpCircle, MessageSquarePlus, Bot, Pin, Columns2 } from 'lucide-react'
-import { conversationsAtom, currentConversationIdAtom } from '@/atoms/chat-atoms'
-import { useConversationParallelMode } from '@/hooks/useConversationSettings'
+import { conversationsAtom, currentConversationIdAtom, conversationParallelModeAtom } from '@/atoms/chat-atoms'
 
 interface Action { key: string; label: string; hint?: string; icon: React.ComponentType<{ className?: string }>; run: () => void | Promise<void> }
 
@@ -37,7 +36,10 @@ export function MobileActionSheet({ open, onOpenChange, agentSessionId, appMode,
   const [conversations, setConversations] = useAtom(conversationsAtom)
   const conversationId = useAtomValue(currentConversationIdAtom)
   const conversation = appMode === 'chat' ? conversations.find((c) => c.id === conversationId) : undefined
-  const [parallelMode, setParallelMode] = useConversationParallelMode()
+  // 本菜单在 ConversationProvider 之外，直接读写按对话保存的并排模式 Map
+  const [parallelMap, setParallelMap] = useAtom(conversationParallelModeAtom)
+  const parallelMode = !!(conversationId && parallelMap.get(conversationId))
+  const setParallelMode = (v: boolean): void => { if (conversationId) setParallelMap((m) => { const n = new Map(m); n.set(conversationId, v); return n }) }
 
   const openBrowser = async (): Promise<void> => {
     if (!agentSessionId) return
