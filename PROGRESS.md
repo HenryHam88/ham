@@ -207,7 +207,10 @@ device-ui 截图确认 → curl https → m2p → M4（终端 UI、Agent 浏览�
   - 核查：引用逐条到 DOI/标题核验，编造引用删除，无出处数字/不被支持的句子标红。
   - 导出：Markdown、LaTeX（zip：main.tex + references.bib，ctexart）、Word（docx）、PDF（安卓 Kotlin `pdf.fromHtml` 离屏 WebView 打印；桌面 printToPDF）。
   - 统计：内置 TS 引擎（相关、t 检验、方差分析、卡方、回归）；装了 Python 时改用 pandas/SciPy/matplotlib。
-  - 子代理执行器经 `setResearchHiveFactory` 可替换（阶段 1 用自带实现；阶段 2 接入真实子代理/QA/看门狗）。
+  - 子代理执行：`research/hive-wiring.ts` 在注册 IPC 时经 `setResearchHiveFactory` 接到 **android.8 子代理运行内核**（`hive-android8.ts` 的 `SubagentHive`）：
+    渠道级 AIMD 闸门（`SubagentManager.gate`，与 dispatch_subagents 共享限流状态）、「设置 → 子代理」的并发/全力模式/自适应、内核退避重试（尊重 Retry-After）、
+    内核看门狗（卡住 → 重新分配，多次卡住/超时/单任务超预算 → 停止，消耗过快 → 降并发）、内核质检代理（科研评分标准 `RESEARCH_QA_RUBRIC`，抽查 + 打回重做，意见回灌给任务）、
+    常驻进度通知与「全部停止」（`SubagentManager.registerExternal`）。设置里关掉子代理时退回内置并发池 `LocalHive`。逐句引用核查仍用科研自己的核查（带改写建议），模型可用子代理设置的质检模型。
 - 界面 `renderer/components/research/`：首页 + 新建、侧栏项目列表、项目页（对话/关口卡片/子代理面板/阶段条）、文献库（排序、详情、PDF 预览复用 android.7 的 PdfViewer）、文稿（预览/引用出处/编辑/版本/导出）、知识库、分支对比；设置页「科研」。
 - Python（可选下载，不打包）：设置 → 科研 → Python 数据分析 一键安装；Termux 包 42 个，固定版本 + SHA256（`research/python/termux-plan-*.json`），
   进度/取消/续传/重试、空间检查、卸载、清缓存。**实测（aarch64）：下载 52.5 MB（50.1 MiB），安装后 171.3 MiB（裁剪前 305 MB）**，宿主解包 14 s。
