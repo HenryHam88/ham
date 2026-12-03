@@ -11,6 +11,8 @@ import * as React from 'react'
 import { Brain, CheckCircle2, Loader2, Radar, XCircle, AlertTriangle } from 'lucide-react'
 import {
   formatTokens,
+  manualThinkingEncoding,
+  MANUAL_THINKING_ENCODINGS,
   resolveThinkingControl,
   THINKING_LEVEL_LABELS,
   THINKING_LEVEL_ORDER,
@@ -27,8 +29,8 @@ import { probeThinking } from '@/lib/thinking-api'
 import { cn } from '@/lib/utils'
 
 type Mode = ModelThinkingConfig['mode']
-/** 方言字段（后端支持后生效；不认识时忽略）。 */
-type EditableConfig = ModelThinkingConfig & { encoding?: Exclude<ThinkingEncoding, 'pi' | 'none'> }
+/** 编辑中的声明（encoding 只接受 MANUAL_THINKING_ENCODINGS 里的值） */
+type EditableConfig = ModelThinkingConfig
 
 const MODE_OPTIONS: Array<{ value: Mode; label: string }> = [
   { value: 'auto', label: '自动识别' },
@@ -39,19 +41,24 @@ const MODE_OPTIONS: Array<{ value: Mode; label: string }> = [
   { value: 'budget', label: 'Token 预算' },
 ]
 
-const ENCODING_OPTIONS: Array<{ value: EditableConfig['encoding'] | ''; label: string }> = [
-  { value: '', label: '按渠道协议自动' },
-  { value: 'openai-reasoning-effort', label: 'OpenAI · reasoning_effort' },
-  { value: 'openai-responses-effort', label: 'OpenAI Responses · reasoning.effort' },
-  { value: 'anthropic-budget', label: 'Anthropic · budget_tokens' },
-  { value: 'anthropic-adaptive', label: 'Anthropic · adaptive + effort' },
-  { value: 'deepseek-effort', label: 'DeepSeek · thinking + effort' },
-  { value: 'qwen-thinking', label: 'Qwen · enable_thinking / thinking_budget' },
-  { value: 'zai-thinking', label: '智谱 / Kimi · thinking.type' },
-  { value: 'doubao-thinking', label: '豆包 · thinking.type' },
-  { value: 'gemini-level', label: 'Gemini · thinkingLevel' },
-  { value: 'gemini-budget', label: 'Gemini · thinkingBudget' },
-  { value: 'generic-thinking', label: '通用 · enable_thinking' },
+/** 请求方言的显示名；可选值以 shared 的 MANUAL_THINKING_ENCODINGS 为准（新增值没有名字时直接显示原值） */
+const ENCODING_LABELS: Partial<Record<ThinkingEncoding, string>> = {
+  'openai-reasoning-effort': 'OpenAI · reasoning_effort',
+  'openai-responses-effort': 'OpenAI Responses · reasoning.effort',
+  'anthropic-adaptive': 'Anthropic · adaptive + effort',
+  'anthropic-budget': 'Anthropic · budget_tokens',
+  'deepseek-effort': 'DeepSeek · thinking + effort',
+  'gemini-level': 'Gemini · thinkingLevel',
+  'gemini-budget': 'Gemini · thinkingBudget',
+  'qwen-thinking': 'Qwen · enable_thinking / thinking_budget',
+  'doubao-thinking': '豆包 · thinking.type',
+  'zai-thinking': '智谱 / Kimi · thinking.type',
+  'generic-thinking': '通用 · enable_thinking',
+}
+
+const ENCODING_OPTIONS: Array<{ value: ThinkingEncoding | ''; label: string }> = [
+  { value: '', label: '按渠道协议 / 模型自动' },
+  ...MANUAL_THINKING_ENCODINGS.map((value) => ({ value, label: ENCODING_LABELS[value] ?? value })),
 ]
 
 const KIND_LABELS: Record<ThinkingControl['kind'], string> = {
@@ -111,6 +118,9 @@ export function ModelThinkingEditor({ provider, modelId, config, onChange, probe
   const draft: EditableConfig = (config as EditableConfig | undefined) ?? { mode: 'auto' }
   const autoControl = React.useMemo(() => resolveThinkingControl({ provider, modelId }), [provider, modelId])
   const effective = React.useMemo(() => resolveThinkingControl({ provider, modelId, config: draft }), [provider, modelId, draft])
+  // auto 模式下只有自动识别出可调控件时，单换方言才有意义（不支持 / 总是思考时需先声明模式）
+  const showEncoding = draft.mode === 'toggle' || draft.mode === 'levels' || draft.mode === 'budget'
+    || (draft.mode === 'auto' && (autoControl.kind === 'levels' || autoControl.kind === 'toggle' || autoControl.kind === 'budget'))
   const [probing, setProbing] = React.useState(false)
   const [probe, setProbe] = React.useState<ThinkingProbeResult | null>(null)
 
@@ -132,7 +142,9 @@ export function ModelThinkingEditor({ provider, modelId, config, onChange, probe
     } else if (mode === 'budget') {
       update({ mode, budgetMax: draft.budgetMax ?? autoControl.budget?.max ?? 32768 })
     } else {
-      update({ mode })
+      // 不支持 / 总是思考时没有思考字段可写；auto 下只有识别出可调控件时才保留方言
+      const keepEncoding = mode === 'toggle' || (mode === 'auto' && (autoControl.kind === 'levels' || autoControl.kind === 'toggle' || autoControl.kind === 'budget'))
+      update({ mode, ...(keepEncoding ? {} : { encoding: undefined }) })
     }
   }
 
@@ -253,18 +265,25 @@ export function ModelThinkingEditor({ provider, modelId, config, onChange, probe
         </div>
       )}
 
-      {(draft.mode === 'toggle' || draft.mode === 'levels' || draft.mode === 'budget') && (
+      {showEncoding && (
         <label className="block space-y-1 text-xs">
           <span className="font-medium text-foreground/80">请求方言</span>
           <select
-            value={draft.encoding ?? ''}
-            onChange={(e) => update({ encoding: (e.target.value || undefined) as EditableConfig['encoding'] })}
+            value={manualThinkingEncoding(draft) ?? ''}
+            onChange={(e) => {
+              const value = e.target.value as ThinkingEncoding | ''
+              update({ encoding: value && MANUAL_THINKING_ENCODINGS.includes(value) ? value : undefined })
+            }}
             className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs"
             data-pm-thinking-encoding=""
           >
-            {ENCODING_OPTIONS.map((option) => <option key={option.value ?? ''} value={option.value ?? ''}>{option.label}</option>)}
+            {ENCODING_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
-          <span className="block text-[11px] text-muted-foreground">中转 / 自建网关后面接的模型和渠道协议不同时，在这里指定思考参数的写法。</span>
+          <span className="block text-[11px] text-muted-foreground">
+            {draft.mode === 'auto'
+              ? `自动识别为「${describeThinkingControl(autoControl)}」，写法：${ENCODING_LABELS[autoControl.encoding] ?? '按渠道协议'}。网关实际用别的写法时在这里改。`
+              : '中转 / 自建网关后面接的模型和渠道协议不同时，在这里指定思考参数的写法。'}
+          </span>
         </label>
       )}
 

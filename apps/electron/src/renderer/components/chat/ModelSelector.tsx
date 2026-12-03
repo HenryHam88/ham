@@ -472,7 +472,7 @@ export function ModelSelector({
       ) : (
         <Cpu className="size-3.5 shrink-0" />
       )}
-      <span className="min-w-0 max-w-[200px] truncate">{modelLabel}</span>
+      <span className="min-w-0 max-w-[200px] truncate max-[599px]:max-w-[26vw]">{modelLabel}</span>
       {thinkingShortLabel ? (
         <span
           data-pm-thinking-label=""

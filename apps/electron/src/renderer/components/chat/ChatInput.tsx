@@ -369,6 +369,8 @@ export function ChatInput({ conversationId, streaming, pendingAttachments, onSet
     // Chat 可能与主 Agent 输入框并存；不能复用其全局 open atom，否则两个 Popover 会同时打开、互相关闭。
     {
       key: 'model',
+      // 「模型 · 深度」是主入口：窄屏也留在主行（与 Agent 一致），其余按钮先进「更多」
+      pinned: true,
       node: (
         <ModelSelector
           excludedProviders={CHAT_EXCLUDED_PROVIDERS}

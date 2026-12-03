@@ -150,7 +150,7 @@ export function ThinkingDepthPanel({ control, selection, onChange, defaultHint, 
         <div className="flex items-start justify-between gap-2 px-3 pb-1 pt-1">
           <p className="text-[11px] leading-relaxed text-muted-foreground">
             {deferred ? '本轮结束后生效。' : ''}
-            {defaultHint ? `新对话默认：${defaultHint}（设置 › 渠道 › 编辑模型 可改）` : ''}
+            {defaultHint ? `新对话默认：${defaultHint}（设置 › 模型配置 可改）` : ''}
           </p>
           {onReset && (
             <button

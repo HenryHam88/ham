@@ -56,7 +56,7 @@ import {
   resolveOpenAIResponsesUrl,
 } from '@proma/core'
 import { getProviderLogo } from '@/lib/model-logo'
-import { resolveThinkingControl, THINKING_LEVEL_LABELS, type ModelThinkingConfig } from '@proma/shared'
+import { manualThinkingEncoding, resolveThinkingControl, THINKING_LEVEL_LABELS, type ModelThinkingConfig } from '@proma/shared'
 import { ModelThinkingEditor } from './ModelThinkingEditor'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import {
@@ -106,8 +106,8 @@ const PROVIDER_SELECT_OPTIONS = PROVIDER_OPTIONS.map((p) => ({
 /** 模型行上的思考摘要：「自动 · 档位」「手动 · 开关」等 */
 function summarizeModelThinking(provider: ProviderType, model: ChannelModel): string {
   const control = resolveThinkingControl({ provider, modelId: model.id, config: model.thinking })
-  const manual = Boolean(model.thinking && model.thinking.mode !== 'auto')
-  const kind = control.kind === 'levels' ? '档位' : control.kind === 'budget' ? '预算' : control.kind === 'toggle' ? '开关' : control.kind === 'always' ? '总是思考' : '不思考'
+  const manual = Boolean(model.thinking && (model.thinking.mode !== 'auto' || manualThinkingEncoding(model.thinking)))
+  const kind = control.kind === 'levels' ? '档位' : control.kind === 'budget' ? '预算' : control.kind === 'toggle' ? '开关' : control.kind === 'always' ? '总是思考' : '不支持'
   const defaultLevel = model.thinking?.defaultLevel
   const suffix = defaultLevel ? ` · 默认${defaultLevel === 'off' ? '不思考' : THINKING_LEVEL_LABELS[defaultLevel]}` : ''
   return `${manual ? '手动' : '自动'} · ${kind}${suffix}`

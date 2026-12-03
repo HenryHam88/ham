@@ -102,6 +102,8 @@ export {
   THINKING_BUDGET_STEP,
   THINKING_BUDGET_DEFAULT_MAX,
   NO_THINKING_CONTROL,
+  MANUAL_THINKING_ENCODINGS,
+  manualThinkingEncoding,
   isThinkingLevel,
   isThinkingAdjustable,
   isThinkingActive,
