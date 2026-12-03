@@ -27,6 +27,8 @@ export class Transport {
   private reconnectTimer: number | undefined
   private pingTimer: number | undefined
   private lastPong = Date.now()
+  private lastTick = Date.now()
+  private probeTimer: number | undefined
   private everConnected = false
   readonly clientId = getClientId()
   welcome: WelcomeInfo | null = null
@@ -39,10 +41,12 @@ export class Transport {
   onResync: () => void = () => location.reload()
 
   constructor(public conn: ConnectionSettings) {
-    window.addEventListener('online', () => this.reconnectNow())
+    window.addEventListener('online', () => this.resume('online'))
+    window.addEventListener('pageshow', () => this.resume('pageshow'))
+    window.addEventListener('focus', () => this.resume('focus'))
     document.addEventListener('visibilitychange', () => {
       this.sendRaw({ t: 'state', visible: document.visibilityState === 'visible' })
-      if (document.visibilityState === 'visible') this.reconnectNow()
+      if (document.visibilityState === 'visible') this.resume('visible')
     })
   }
 
@@ -85,17 +89,61 @@ export class Transport {
     ws.onmessage = (e) => this.onMessage(String(e.data))
     ws.onclose = (e) => {
       if (this.ws !== ws) return
-      this.ws = null
-      window.clearInterval(this.pingTimer)
-      // 已发出但未返回的调用无法确认结果：拒绝，让界面提示重试
-      for (const [id, p] of this.pending) {
-        if (p.sent) { this.pending.delete(id); p.reject(new Error('与服务器的连接中断，请求结果未知，请重试')) }
-      }
-      if (e.code === 4003) { this.setState('auth-failed', '访问令牌无效或已被重置'); return }
-      if (e.code === 4004) { this.setState('offline', '本页面已在另一个窗口重新连接'); return }
-      this.scheduleReconnect(e.reason || `连接已断开（${e.code}）`)
+      this.handleClosed(e.code, e.reason || `连接已断开（${e.code}）`)
     }
     ws.onerror = () => { /* 由 onclose 处理 */ }
+  }
+
+  /** 连接已断（onclose，或判定为死连接后主动丢弃）：清理并按需重连 */
+  private handleClosed(code: number, reason: string, reconnectImmediately = false): void {
+    this.ws = null
+    window.clearInterval(this.pingTimer)
+    window.clearTimeout(this.probeTimer)
+    // 已发出但未返回的调用无法确认结果：拒绝，让界面提示重试
+    for (const [id, p] of this.pending) {
+      if (p.sent) { this.pending.delete(id); p.reject(new Error('与服务器的连接中断，请求结果未知，请重试')) }
+    }
+    if (code === 4003) { this.setState('auth-failed', '访问令牌无效或已被重置'); return }
+    if (code === 4004) { this.setState('offline', '本页面已在另一个窗口重新连接'); return }
+    if (reconnectImmediately) { this.backoff = 1000; this.setState('offline', reason); this.open(); return }
+    this.scheduleReconnect(reason)
+  }
+
+  /**
+   * 丢弃疑似死掉的连接：不等待 onclose（Chromium 对无响应的连接关闭握手可能等很久，
+   * 期间 this.ws 非空会挡住重连），立即按断线处理。
+   */
+  private dropSocket(reason: string, reconnectImmediately: boolean): void {
+    const ws = this.ws
+    if (!ws) return
+    ws.onopen = null; ws.onmessage = null; ws.onclose = null; ws.onerror = null
+    try { ws.close(4000, 'stale') } catch { /* 忽略 */ }
+    this.handleClosed(1006, reason, reconnectImmediately)
+  }
+
+  /**
+   * 回到前台 / 网络恢复：没有连接就立即重连；有连接则发 ping 探活，3 秒没有回应视为死连接并立即重连。
+   */
+  resume(_why = 'resume'): void {
+    if (this.state === 'auth-failed') return
+    if (!this.ws) { this.backoff = 1000; this.open(); return }
+    if (this.ws.readyState !== WebSocket.OPEN) {
+      if (this.ws.readyState === WebSocket.CONNECTING) return
+      this.dropSocket('连接已关闭，正在重连', true)
+      return
+    }
+    this.probe()
+  }
+
+  private probe(timeoutMs = 3000): void {
+    if (this.probeTimer !== undefined) return
+    const sentAt = Date.now()
+    const ws = this.ws
+    try { ws?.send(JSON.stringify({ t: 'ping' })) } catch { this.dropSocket('连接已失效，正在重连', true); return }
+    this.probeTimer = window.setTimeout(() => {
+      this.probeTimer = undefined
+      if (this.ws === ws && this.lastPong < sentAt) this.dropSocket('连接无响应，正在重连', true)
+    }, timeoutMs)
   }
 
   private scheduleReconnect(reason: string): void {
@@ -105,10 +153,7 @@ export class Transport {
     this.backoff = Math.min(this.backoff * 2, 15000)
   }
 
-  reconnectNow(): void {
-    if (this.state === 'auth-failed') return
-    if (!this.ws) { this.backoff = 1000; this.open() }
-  }
+  reconnectNow(): void { this.resume('reconnect') }
 
   private onMessage(text: string): void {
     let m: Record<string, unknown>
@@ -151,15 +196,24 @@ export class Transport {
       case 'req': this.onRequest(m as unknown as ServerRequest); return
       case 'req-done': this.onRequestDone(String(m.i)); return
       case 'notice': this.onNotice(m as unknown as ServerNotice); return
-      case 'pong': this.lastPong = Date.now(); return
+      case 'pong':
+        this.lastPong = Date.now()
+        if (this.probeTimer !== undefined) { window.clearTimeout(this.probeTimer); this.probeTimer = undefined }
+        return
     }
   }
 
   private startPing(): void {
     window.clearInterval(this.pingTimer)
     this.lastPong = Date.now()
+    this.lastTick = Date.now()
     this.pingTimer = window.setInterval(() => {
-      if (Date.now() - this.lastPong > 45000) { this.ws?.close(); return }
+      const now = Date.now()
+      const paused = now - this.lastTick > 30000
+      this.lastTick = now
+      // 页面在后台被暂停过：积压的 pong 可能还没处理，不能据此判死；改为立即探活
+      if (paused) { this.probe(); return }
+      if (now - this.lastPong > 45000) { this.dropSocket('心跳超时，正在重连', false); return }
       this.sendRaw({ t: 'ping' })
     }, 15000)
   }
