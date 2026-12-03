@@ -56,7 +56,7 @@ export function MobileActionSheet({ open, onOpenChange, agentSessionId, appMode,
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="bottom" hideClose className="pm-action-sheet rounded-t-2xl px-2 pt-2" aria-describedby={undefined}>
+      <SheetContent side="bottom" hideClose className="pm-action-sheet rounded-t-2xl px-2 pt-2" aria-describedby={undefined} onOpenAutoFocus={(e) => e.preventDefault()}>
         <div className="mx-auto mb-2 mt-1 h-1 w-10 rounded-full bg-muted-foreground/30" aria-hidden="true" />
         <SheetTitle className="sr-only">更多操作</SheetTitle>
         <SheetDescription className="sr-only">当前会话的更多操作</SheetDescription>

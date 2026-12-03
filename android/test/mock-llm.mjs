@@ -23,8 +23,33 @@ function textOf(content) {
   return ''
 }
 
+/**
+ * 预置回复（截图 / 引导素材用）：MOCK_CANNED=<json 文件>，每项 { match, reply } 或 { match, tool, args, reply }。
+ * 用户消息包含 match 时：有 tool 则先调用工具，工具结果返回后回复 reply；否则直接回复 reply。
+ */
+import { readFileSync } from 'node:fs'
+const CANNED = process.env.MOCK_CANNED ? JSON.parse(readFileSync(process.env.MOCK_CANNED, 'utf8')) : []
+function lastUserText(messages) {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i]
+    if (m.role !== 'user') continue
+    if (Array.isArray(m.content) && m.content.some((c) => c.type === 'tool_result')) continue
+    return textOf(m.content)
+  }
+  return ''
+}
+
 function decide(messages, tools) {
   const last = messages[messages.length - 1]
+  const canned = CANNED.find((c) => lastUserText(messages).includes(c.match))
+  if (canned) {
+    const isToolResult = last && (last.role === 'tool' || (Array.isArray(last.content) && last.content.some((c) => c.type === 'tool_result')))
+    const names = (tools || []).map((t) => t.name || t.function?.name).filter(Boolean)
+    const toolName = canned.tool && (names.find((t) => t.toLowerCase() === canned.tool) || names.find((t) => t.toLowerCase().includes(canned.tool)))
+    if (toolName && !isToolResult) return { tool: toolName, args: canned.args }
+    if (!(/标题|title/i.test(textOf(last?.content)) && textOf(last?.content).length > 200)) return { text: canned.reply }
+    return { text: canned.title || canned.match }
+  }
   const toolNames = (tools || []).map((t) => t.name || t.function?.name).filter(Boolean)
   const lastIsToolResult = last && (last.role === 'tool' || (Array.isArray(last.content) && last.content.some((c) => c.type === 'tool_result')))
   if (lastIsToolResult) {

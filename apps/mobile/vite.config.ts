@@ -33,6 +33,7 @@ export default defineConfig({
       { find: /^electron$/, replacement: resolve(__dirname, 'src/electron-renderer-shim.ts') },
       // 移动端外壳：App.tsx 引入的 AppShell 换成按宽度切换的版本（内部再引用桌面原版 .tsx）
       { find: /^\.\/components\/app-shell\/AppShell$/, replacement: resolve(__dirname, 'src/shell/AppShellSwitch.tsx') },
+      { find: /^\.\/components\/onboarding\/OnboardingView$/, replacement: resolve(__dirname, 'src/onboarding/OnboardingSwitch.tsx') },
       { find: '@/types', replacement: resolve(electronDir, 'src/types') },
       { find: /^@\//, replacement: resolve(electronDir, 'src/renderer') + '/' },
     ],

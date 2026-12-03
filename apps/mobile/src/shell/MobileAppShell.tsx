@@ -66,10 +66,17 @@ export function MobileAppShell({ layout }: { layout: Layout }): React.ReactEleme
 
   // 选中会话 / 打开定时任务表单 → 进入详情页；抽屉自动收起
   const prevSelected = React.useRef(selectedId)
+  const prevMode = React.useRef(appMode)
   React.useEffect(() => {
-    if (selectedId && selectedId !== prevSelected.current) { setScreen('detail'); setDrawerOpen(false) }
+    // 在列表页切换 Agent / Chat 只换列表内容，不自动跳进该模式上次打开的会话
+    if (appMode !== prevMode.current) { prevMode.current = appMode; prevSelected.current = selectedId; return }
+    if (selectedId && selectedId !== prevSelected.current) {
+      setScreen('detail'); setDrawerOpen(false)
+      // 手机上切换会话时先显示对话本身，工作区面板需要时再从标题行 / 「⋯」打开
+      if (layout === 'phone' && prevSelected.current) setPanelOpen(false)
+    }
     prevSelected.current = selectedId
-  }, [selectedId])
+  }, [selectedId, appMode])
   React.useEffect(() => { if (automationForm.open) { setScreen('detail'); setDrawerOpen(false) } }, [automationForm.open])
   React.useEffect(() => { if (activeView !== 'conversations') setDrawerOpen(false) }, [activeView])
 
@@ -132,7 +139,7 @@ export function MobileAppShell({ layout }: { layout: Layout }): React.ReactEleme
     setSettingsOpen(false)
     if (key === 'conversations' && activeView === 'conversations' && screen === 'detail' && layout === 'phone') { setScreen('list'); return }
     setActiveView(key as ActiveView)
-    if (key === 'conversations' && layout === 'phone') setScreen(selectedId ? 'detail' : 'list')
+    // 从其他页面回到「会话」时保持离开前的列表 / 详情状态
   }
 
   const showList = layout === 'phone' && activeView === 'conversations' && screen === 'list'
@@ -177,7 +184,7 @@ export function MobileAppShell({ layout }: { layout: Layout }): React.ReactEleme
         )}
 
         {/* 右侧工作区面板 → 全屏页（手机）/ 右侧覆盖层（平板） */}
-        {canOpenPanel && panelOpen && (
+        {canOpenPanel && panelOpen && !showList && (
           <div className={cn('pm-sheet fixed top-0 right-0 z-[80] flex flex-col bg-background shadow-2xl', layout === 'phone' ? 'left-0' : 'w-[min(560px,75vw)] border-l border-border')} style={{ height: 'var(--pm-vh, 100dvh)' }}>
             <div className="flex h-12 flex-shrink-0 items-center gap-1 border-b border-border/70 px-1.5">
               <button type="button" aria-label="关闭工作区面板" className="pm-icon-btn" onClick={() => setPanelOpen(false)}><ArrowLeft className="size-5" /></button>

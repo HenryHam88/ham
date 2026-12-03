@@ -63,7 +63,5 @@ html.pm-narrow .pm-scroll-bottom-btn { left: auto !important; right: 12px; trans
 /* 执行过程摘要：允许换行，隐藏挤在一起的工具图标（展开后仍可看到每个工具） */
 html.pm-narrow .pm-process-summary > span.truncate { white-space: normal; overflow: visible; text-overflow: clip; }
 html.pm-narrow .pm-process-tools { display: none !important; }
-/* 输入框占位符只显示一行 */
-html.pm-narrow .ProseMirror p.is-editor-empty:first-child::before { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 100%; }
 /* 模型选择按钮：窄屏下可收缩并省略号截断 */
 html.pm-narrow .model-selector-trigger { min-width: 0; max-width: 46vw; flex-shrink: 1; }
