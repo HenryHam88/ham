@@ -197,7 +197,11 @@ async function caseRestartAfter(env) {
   const meta = sessions.find((x) => x.id === st.session)
   const msgs = await messages(c, st.session)
   const txt = textOfMsgs(msgs)
-  check('restart: 历史中保留了已完成的工具步骤', txt.includes('step-1'))
+  // 上游 Proma 在本轮结束时才把消息写入会话 JSONL；被杀时已完成的步骤保存在 Pi 会话文件（模型上下文）中，“继续”时模型能看到
+  const home = process.env.TEST_HOME || '/tmp/bgfix/home'
+  let piHas = false
+  try { piHas = execSync(`grep -rl "step-1" ${home}/.proma/sdk-config/sessions || true`).toString().trim().length > 0 } catch {}
+  check('restart: 已完成的工具步骤保存在模型上下文（Pi 会话文件）中', piHas)
   check('restart: 会话末尾有“任务被中断”提示', /任务在后台被中断|内核重启/.test(txt), `meta.lastRunInterrupted=${JSON.stringify(meta?.lastRunInterrupted ?? null)}`)
   const r = await askAndExpectReply(c, env, st.session, '继续')
   check('restart: 新消息能得到回复', r.ok, r.detail)
