@@ -127,3 +127,12 @@ APK：`/workspace/proma-android-apks/proma-arm64-release-20261203-0913.apk`（11
 - Kotlin 单元测试 20 通过（含 SubagentProgressTest）。
 - 签名：证书 SHA-256 `c984ec9a030b9e553d1cd6a017e09ea79ec8f6fc3e13cb3211c59ce6f27e4de3`（与 android.1–7 相同）。versionCode=8、versionName=0.19.58-android.8、arm64-v8a。大小 122,117,324 字节；SHA-256 `176f31a2b2fb70022a8a1c462e6bff15ce5e7aa641d9a8d2bc54d83b98c43ae4`。
 - 未在真机 / 模拟器上测试；安卓原生文件选择器未覆盖。
+## 科研模式（阶段 1，宿主验证，2026-12-04 UTC+8）
+- **单元测试**：`bun test apps/electron/src/main/lib/research/` → 57 pass / 0 fail（9 个文件：文献层、HTTP 退避熔断、核查、统计、导出、引擎六场景、Python 安装器、Python 后端）。
+- **宿主端到端**（独立 HOME `/tmp/rx-home2`，内核 :28909，mock 文献接口 + mock 模型 :18093，Python 走 venv，PDF 走 headless Chrome）：
+  `node android/test/research-e2e.mjs` → **22/22 通过**。共同研究模式 17 s、21,549 tokens、12 个子代理；核查：5 条引用 3 条通过 2 条删除、3 句标红；
+  数据分析 engine=python（3 个检验、3 张图）；导出 md 10 KB / tex zip 1.8 KB / docx 77 KB / pdf 368 KB；全自动模式在 arXiv 宕机时降级完成；停止 → 继续跑完。
+- **Python 包实测**：真实 Termux aarch64 包在宿主解包 → 42 包，下载 52.5 MB，安装 171.3 MiB，无 `__pycache__`/tests，ELF aarch64、路径已等长改写。设备上 import 自检**未验证**（无真机）。
+- **截图**：`/workspace/proma-android-shots/mobile-ui-v9/{360,412}-{dark,light}/r01–r20.png`，联系表 `contact-*.jpg`；20 个场景 × 4 组无横向溢出。
+- **仅 mock 验证**：学术接口与模型（mock）；阶段 1 子代理/QA/看门狗为科研模块自带实现；安卓 PDF（Kotlin）未编译未上机；Python 在设备上的安装与运行。
+- **已知小项**：抽屉底部「用户 / 打开设置」28 px 与密码框眼睛按钮 24 px 来自共享组件，未改动。

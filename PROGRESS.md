@@ -197,3 +197,18 @@ device-ui 截图确认 → curl https → m2p → M4（终端 UI、Agent 浏览�
 ## v0.19.58-android.8（2026-12-04）
 - Agent 子代理：dispatch_subagents 并行调度（自适应并发 / 用户可选全力模式、按服务商限速与 429 退避、联网、质检、看门狗、投票汇总、断点续跑），会话内实时子代理面板与设置页「子代理」。
 - 修复：手机输入栏「⋯」更多菜单内的操作会先收起菜单再打开自己的弹层；弹层层级统一；底部弹层与系统对话框留出导航栏安全区。
+## 科研模式（research 分支，计划随 v0.19.58-android.9 发布）
+- 入口：模式切换第三项「科研」（Agent / Chat / 科研）；移动端路由 `research`、`research:<id>[:<tab>]`。
+- 后端 `apps/electron/src/main/lib/research/`：
+  - 文献源 OpenAlex / Semantic Scholar / arXiv / Crossref / DataCite（+ 可选联网搜索），退避 + 熔断 + 限速，单源宕机自动降级。
+  - 六阶段流水线：界定问题 → 文献检索/筛选/卡片 → 综述与想法 → 方案（多分支评审，可附 CSV 做数据分析）→ 写作（每节一个子代理）→ 核查与导出。
+  - 两种运行方式：共同研究（四个关口等用户确认/修改，修改触发 REFINE）、全自动；预算关口（token 上限）、停止/继续/中断恢复。
+  - 质检：每阶段 PROCEED / REFINE / PIVOT；返工只重写被点名的节（其余沿用上一版）。看门狗：同一请求重复 3 次判原地打转。
+  - 核查：引用逐条到 DOI/标题核验，编造引用删除，无出处数字/不被支持的句子标红。
+  - 导出：Markdown、LaTeX（zip：main.tex + references.bib，ctexart）、Word（docx）、PDF（安卓 Kotlin `pdf.fromHtml` 离屏 WebView 打印；桌面 printToPDF）。
+  - 统计：内置 TS 引擎（相关、t 检验、方差分析、卡方、回归）；装了 Python 时改用 pandas/SciPy/matplotlib。
+  - 子代理执行器经 `setResearchHiveFactory` 可替换（阶段 1 用自带实现；阶段 2 接入真实子代理/QA/看门狗）。
+- 界面 `renderer/components/research/`：首页 + 新建、侧栏项目列表、项目页（对话/关口卡片/子代理面板/阶段条）、文献库（排序、详情、PDF 预览复用 android.7 的 PdfViewer）、文稿（预览/引用出处/编辑/版本/导出）、知识库、分支对比；设置页「科研」。
+- Python（可选下载，不打包）：设置 → 科研 → Python 数据分析 一键安装；Termux 包 42 个，固定版本 + SHA256（`research/python/termux-plan-*.json`），
+  进度/取消/续传/重试、空间检查、卸载、清缓存。**实测（aarch64）：下载 52.5 MB（50.1 MiB），安装后 171.3 MiB（裁剪前 305 MB）**，宿主解包 14 s。
+- 测试：`bun test apps/electron/src/main/lib/research/`（57 项）；宿主端到端 `android/test/research-e2e.mjs`（22 项）；截图 `android/test/research-scenes.mjs`（r01–r20）。
