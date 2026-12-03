@@ -13,6 +13,7 @@
  * - 自动扩高
  */
 
+import { detectIsTouchPrimary } from '@/lib/platform'
 import { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, useImperativeHandle, forwardRef } from 'react'
 import { useAtomValue } from 'jotai'
 import { useEditor, EditorContent } from '@tiptap/react'
@@ -191,6 +192,9 @@ interface RichTextInputProps {
 }
 
 /** RichTextInput 对外暴露的命令接口 */
+/** 触屏为主的设备（手机 / 平板）：软键盘回车换行 */
+const IS_TOUCH_DEVICE = detectIsTouchPrimary()
+
 export interface RichTextInputHandle {
   /** 返回最新 Markdown 草稿，并同步尚未提交的编辑。 */
   getMarkdown: () => string
@@ -705,6 +709,8 @@ export const RichTextInput = forwardRef<RichTextInputHandle, RichTextInputProps>
         return handleImageMentionClick(event)
       },
       attributes: {
+        // 触屏软键盘的回车键显示为「换行」（发送用发送按钮）
+        ...(IS_TOUCH_DEVICE ? { enterkeyhint: 'enter' } : {}),
         class: cn(
           'prose dark:prose-invert max-w-none focus:outline-none',
           'min-h-[101px] w-full text-[15px] leading-[1.6]',
@@ -861,8 +867,11 @@ export const RichTextInput = forwardRef<RichTextInputHandle, RichTextInputProps>
             return false
           }
 
-          // 判断是发送还是换行
-          const isSend = cmdEnterMode ? hasCmd : (!hasShift && !hasCmd)
+          // 判断是发送还是换行。
+          // 触屏设备弹出屏幕软键盘时，回车键是「换行」（用发送按钮发送，Ctrl/⌘+Enter 也可发送）；
+          // 外接实体键盘（软键盘不显示）时保持桌面习惯：Enter 发送。
+          const softKeyboard = IS_TOUCH_DEVICE && document.documentElement.classList.contains('pm-keyboard')
+          const isSend = softKeyboard ? hasCmd : cmdEnterMode ? hasCmd : (!hasShift && !hasCmd)
 
           if (isSend) {
             event.preventDefault()

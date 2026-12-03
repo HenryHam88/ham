@@ -32,7 +32,9 @@ import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import ai.proma.android.BuildConfig
@@ -126,6 +128,12 @@ class MainActivity : ComponentActivity() {
         root.addView(splash, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         root.addView(browserLayer, FrameLayout.LayoutParams(0, 0))
         setContentView(root)
+        // 安全区与输入法：把界面 WebView 与系统栏 / 挖孔 / 手势条的真实重叠量（CSS px）及软键盘状态推给渲染层
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+            lastInsetsJson = computeInsetsJson(v, insets)
+            pushInsets()
+            insets
+        }
         applySystemBars(String.format("#%06X", 0xFFFFFF and bg), isDark())
         BrowserManager.attachLayer(this, browserLayer)
     }
@@ -188,6 +196,8 @@ class MainActivity : ComponentActivity() {
             }
             override fun onPageFinished(view: WebView, url: String) {
                 splash.visibility = View.GONE
+                ViewCompat.requestApplyInsets(root)
+                pushInsets()
                 pendingRoute?.let { openRoute(it); pendingRoute = null }
             }
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
@@ -267,6 +277,31 @@ class MainActivity : ComponentActivity() {
         wv.loadUrl("http://127.0.0.1:$port/")
     }
 
+    @Volatile private var lastInsetsJson: String = "{}"
+
+    /** 计算 WebView 区域与系统栏的重叠（非沉浸布局下通常为 0）以及输入法高度，单位 CSS px */
+    private fun computeInsetsJson(v: View, insets: WindowInsetsCompat): String {
+        val d = resources.displayMetrics.density
+        val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+        val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+        val loc = IntArray(2); v.getLocationInWindow(loc)
+        val winH = window.decorView.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
+        val winW = window.decorView.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
+        val top = (bars.top - loc[1]).coerceAtLeast(0)
+        val bottom = (bars.bottom - (winH - loc[1] - v.height)).coerceAtLeast(0)
+        val left = (bars.left - loc[0]).coerceAtLeast(0)
+        val right = (bars.right - (winW - loc[0] - v.width)).coerceAtLeast(0)
+        val imeVisible = insets.isVisible(WindowInsetsCompat.Type.ime())
+        return JSONObject().put("top", top / d).put("bottom", bottom / d).put("left", left / d).put("right", right / d)
+            .put("ime", ime.bottom / d).put("imeVisible", imeVisible).toString()
+    }
+
+    private fun pushInsets() {
+        val wv = webView ?: return
+        if (loadedPort == 0) return
+        wv.evaluateJavascript("window.__promaSetInsets && window.__promaSetInsets($lastInsetsJson)", null)
+    }
+
     private fun openRoute(route: String) {
         webView?.evaluateJavascript("window.__promaOpenRoute && window.__promaOpenRoute(${JSONObject.quote(route)})", null)
     }
@@ -341,6 +376,7 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun notify(title: String, body: String) {
             Notifications.show(this@MainActivity, JSONObject().put("title", title).put("body", body).put("channel", Notifications.CH_AGENT))
         }
+        @JavascriptInterface fun getInsets(): String = lastInsetsJson
         @JavascriptInterface fun exitApp() { runOnUiThread { moveTaskToBack(true) } }
         @JavascriptInterface fun setSystemBars(background: String, dark: Boolean) { runOnUiThread { applySystemBars(background, dark) } }
         @JavascriptInterface fun haptic(kind: String) { runOnUiThread { root.performHapticFeedback(if (kind == "long") android.view.HapticFeedbackConstants.LONG_PRESS else android.view.HapticFeedbackConstants.KEYBOARD_TAP) } }

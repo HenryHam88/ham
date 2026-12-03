@@ -1,5 +1,14 @@
 /* 移动端外壳与桌面组件的小屏修正 */
 html, body, #root { height: 100%; overscroll-behavior: none; }
+/* 安全区：宿主注入值与 env() 取较大者 */
+:root { --pm-sat: max(var(--pm-inset-top, 0px), env(safe-area-inset-top, 0px)); --pm-sab: max(var(--pm-inset-bottom, 0px), env(safe-area-inset-bottom, 0px)); --pm-sal: max(var(--pm-inset-left, 0px), env(safe-area-inset-left, 0px)); --pm-sar: max(var(--pm-inset-right, 0px), env(safe-area-inset-right, 0px)); }
+.pm-mobile-shell { padding-top: var(--pm-sat); padding-left: var(--pm-sal); padding-right: var(--pm-sar); box-sizing: border-box; }
+/* 底部导航 / 输入区避开手势条；软键盘弹出时不再额外留白 */
+.pm-mobile-shell .pm-bottom-nav { height: calc(3.5rem + var(--pm-sab)); padding-bottom: var(--pm-sab); }
+.pm-mobile-shell:not(:has(.pm-bottom-nav)) .pm-main { padding-bottom: var(--pm-sab); }
+html.pm-keyboard .pm-mobile-shell .pm-main { padding-bottom: 0; }
+/* 全屏覆盖层（工作区面板、抽屉）同样避开状态栏 */
+.pm-sheet, .pm-drawer { padding-top: var(--pm-sat); padding-bottom: var(--pm-sab); box-sizing: border-box; }
 body { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 .pm-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 10px; color: hsl(var(--foreground)); }
 .pm-icon-btn:active { background: hsl(var(--muted)); }
