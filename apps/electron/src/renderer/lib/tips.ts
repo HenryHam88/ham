@@ -5,7 +5,9 @@
  * Tips 内容可后续手动扩充。
  */
 
-export type Platform = 'mac' | 'windows'
+import { detectIsTouchPrimary } from './platform'
+
+export type Platform = 'mac' | 'windows' | 'touch'
 
 export interface Tip {
   id: string
@@ -16,6 +18,8 @@ export interface Tip {
 
 /** 检测当前平台 */
 export function getPlatform(): Platform {
+  // 触屏设备（手机 / 平板）没有实体键盘：只显示触屏技巧，不显示快捷键
+  if (detectIsTouchPrimary()) return 'touch'
   if (typeof navigator !== 'undefined' && navigator.userAgent.includes('Mac')) {
     return 'mac'
   }
@@ -56,8 +60,16 @@ export const TIPS: Tip[] = [
   { id: 'tip-agent-file', text: 'Agent 模式下输入 @ 可以引用会话文件、项目文件和已附加目录', platform: 'all' },
   { id: 'tip-agent-mcp', text: 'Agent 模式下输入 # 可以调用 MCP 工具', platform: 'all' },
   { id: 'tip-agent-skill', text: 'Agent 模式下输入 / 可以使用 Skill', platform: 'all' },
-  { id: 'tip-attachment', text: '支持拖拽文件到输入框直接上传附件', platform: 'all' },
-  { id: 'tip-shortcuts-custom', text: '在设置 → 快捷键中可以自定义所有快捷键', platform: 'all' },
+  { id: 'tip-attachment', text: '支持拖拽文件到输入框直接上传附件', platform: 'mac' },
+  { id: 'tip-attachment-win', text: '支持拖拽文件到输入框直接上传附件', platform: 'windows' },
+  { id: 'tip-shortcuts-custom', text: '在设置 → 快捷键中可以自定义所有快捷键', platform: 'mac' },
+  { id: 'tip-shortcuts-custom-win', text: '在设置 → 快捷键中可以自定义所有快捷键', platform: 'windows' },
+
+  // 触屏（手机 / 平板）
+  { id: 'touch-attach', text: '点输入框下方的回形针，可以从手机相册或文件中添加附件', platform: 'touch' },
+  { id: 'touch-panel', text: 'Agent 会话里点右上角的面板按钮，可以查看文件、终端和浏览器', platform: 'touch' },
+  { id: 'touch-back', text: '用系统返回手势可以逐级返回：关闭面板 → 回到会话列表', platform: 'touch' },
+  { id: 'touch-share', text: '在其他 App 里点「分享」选择 Proma，可以把文字或文件直接发给 Agent', platform: 'touch' },
 ]
 
 /** 获取适用于当前平台的随机 Tip */

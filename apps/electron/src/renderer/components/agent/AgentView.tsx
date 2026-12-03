@@ -33,6 +33,11 @@ import { AttachmentPreviewItem } from '@/components/chat/AttachmentPreviewItem'
 import { QuotedSelectionChip } from '@/components/diff/QuotedSelectionChip'
 import { RichTextInput, type RichTextInputHandle } from '@/components/ai-elements/rich-text-input'
 import { SpeechButton } from '@/components/ai-elements/speech-button'
+import { detectIsAndroidLocal, detectIsTouchPrimary } from '@/lib/platform'
+
+/** 触屏：占位符不提快捷键；安卓本地版：桌面听写不可用（用输入法自带语音） */
+const IS_TOUCH = detectIsTouchPrimary()
+const IS_ANDROID_LOCAL = detectIsAndroidLocal()
 import { InputToolbarOverflow, type ToolbarItem } from '@/components/ai-elements/InputToolbarOverflow'
 import {
   inputToolbarActiveButtonClass,
@@ -2843,7 +2848,7 @@ export function AgentView({ sessionId, embedded = false }: AgentViewProps): Reac
         />
       ),
     },
-    { key: 'speech', node: <SpeechButton className={inputToolbarButtonClass} voiceInputId={agentVoiceInputId} /> },
+    ...(IS_ANDROID_LOCAL ? [] : [{ key: 'speech', node: <SpeechButton className={inputToolbarButtonClass} voiceInputId={agentVoiceInputId} /> }]),
     {
       key: 'attach-content',
       node: (
@@ -3131,7 +3136,9 @@ export function AgentView({ sessionId, embedded = false }: AgentViewProps): Reac
               longTextPasteThreshold={longTextPasteAsAttachmentEnabled ? LONG_TEXT_ATTACHMENT_THRESHOLD : undefined}
               placeholder={
                 agentChannelId && hasAvailableModel
-                  ? sendWithCmdEnter
+                  ? IS_TOUCH
+                    ? '输入消息...（@ 引用文件，/ 调用 Skill，# 使用 MCP）'
+                    : sendWithCmdEnter
                     ? '输入消息...（@ 引用文件，/ 调用 Skill，# 使用 MCP，& 引用会话，～ 引用待办/日程；⌘/Ctrl+Enter 发送）'
                     : '输入消息...（@ 引用文件，/ 调用 Skill，# 使用 MCP，& 引用会话，～ 引用待办/日程；Enter 发送）'
                   : !agentChannelId

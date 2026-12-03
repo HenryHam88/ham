@@ -163,9 +163,13 @@ const ICON_VARIANTS: readonly IconVariant[] = [
   { id: 'futuristic', name: '未来质感', src: promaFuturisticLogo, previewBg: 'bg-[#4a4a4a]' },
 ] as const
 
-/** 根据平台返回缩放快捷键提示 */
+import { detectIsTouchPrimary } from '@/lib/platform'
+
+/** 根据平台返回缩放快捷键提示（触屏不提快捷键） */
 const isMac = navigator.userAgent.includes('Mac')
-const ZOOM_HINT = isMac
+const ZOOM_HINT = detectIsTouchPrimary()
+  ? '调整界面整体大小'
+  : isMac
   ? '使用 ⌘+ 放大、⌘- 缩小、⌘0 恢复默认大小'
   : '使用 Ctrl++ 放大、Ctrl+- 缩小、Ctrl+0 恢复默认大小'
 

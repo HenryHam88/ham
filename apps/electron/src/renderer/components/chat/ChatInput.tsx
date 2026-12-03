@@ -24,6 +24,11 @@ import { AttachmentPreviewItem } from './AttachmentPreviewItem'
 import { QuotedSelectionChip } from '@/components/diff/QuotedSelectionChip'
 import { RichTextInput } from '@/components/ai-elements/rich-text-input'
 import { SpeechButton } from '@/components/ai-elements/speech-button'
+import { detectIsAndroidLocal, detectIsTouchPrimary } from '@/lib/platform'
+
+/** 触屏：占位符不提快捷键；安卓本地版：桌面听写不可用（用输入法自带语音） */
+const IS_TOUCH = detectIsTouchPrimary()
+const IS_ANDROID_LOCAL = detectIsAndroidLocal()
 import { InputToolbarOverflow, type ToolbarItem } from '@/components/ai-elements/InputToolbarOverflow'
 import {
   inputToolbarActiveButtonClass,
@@ -371,7 +376,7 @@ export function ChatInput({ conversationId, streaming, pendingAttachments, onSet
         </Tooltip>
       ),
     },
-    { key: 'speech', node: <SpeechButton className={inputToolbarButtonClass} voiceInputId={chatVoiceInputId} /> },
+    ...(IS_ANDROID_LOCAL ? [] : [{ key: 'speech', node: <SpeechButton className={inputToolbarButtonClass} voiceInputId={chatVoiceInputId} /> }]),
     { key: 'tools', node: <ToolSelectorPopover /> },
     { key: 'context', node: <ContextSettingsPopover /> },
     { key: 'clear', node: <ClearContextButton onClick={onClearContext} /> },
@@ -473,7 +478,7 @@ export function ChatInput({ conversationId, streaming, pendingAttachments, onSet
             onSubmit={handleSend}
             onPasteFiles={handlePasteFiles}
             voiceInputId={chatVoiceInputId}
-            placeholder={sendWithCmdEnter ? '输入消息... (⌘/Ctrl+Enter 发送，Enter 换行)' : '输入消息... (Enter 发送，Shift+Enter 换行)'}
+            placeholder={IS_TOUCH ? '输入消息...' : sendWithCmdEnter ? '输入消息... (⌘/Ctrl+Enter 发送，Enter 换行)' : '输入消息... (Enter 发送，Shift+Enter 换行)'}
             autoFocusTrigger={conversationId}
             draftScopeKey={conversationId}
             draftSyncVersion={draftSyncVersion}

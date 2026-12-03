@@ -3,6 +3,10 @@ import { useAtomValue } from 'jotai'
 import { shortcutOverridesAtom } from '@/atoms/shortcut-atoms'
 import { getActiveAccelerator, getAcceleratorDisplay } from '@/lib/shortcut-registry'
 import { cn } from '@/lib/utils'
+import { detectIsTouchPrimary } from '@/lib/platform'
+
+/** 触屏设备（手机 / 平板）没有实体键盘：不显示快捷键键帽；外接键盘时快捷键仍然可用 */
+const HIDE_ON_TOUCH = detectIsTouchPrimary()
 
 interface ShortcutKeycapsProps {
   accelerator?: string | null
@@ -22,6 +26,7 @@ export function ShortcutKeycaps({
 }: ShortcutKeycapsProps): React.ReactElement | null {
   // Subscribe so keycaps update immediately when a binding changes in Settings.
   useAtomValue(shortcutOverridesAtom)
+  if (HIDE_ON_TOUCH) return null
   const activeAccelerator = shortcutId ? getActiveAccelerator(shortcutId) : accelerator
   if (!activeAccelerator) return null
 

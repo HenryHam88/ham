@@ -40,6 +40,10 @@ import { getTabBarActionLayout } from './tab-bar-action-layout'
 import { useCloseTab } from '@/hooks/useCloseTab'
 import { cn } from '@/lib/utils'
 import { shortcutGuideOpenAtom } from '@/atoms/shortcut-guide'
+import { detectIsTouchPrimary } from '@/lib/platform'
+
+/** 触屏设备不显示快捷键地图入口（外接键盘时快捷键本身仍可用） */
+const HIDE_SHORTCUT_GUIDE = detectIsTouchPrimary()
 import { faqDialogOpenAtom } from '@/atoms/faq-dialog'
 import { browserPanelMinimizedMapAtom, browserPanelOpenMapAtom, browserStateMapAtom } from '@/atoms/browser-atoms'
 // 浏览器入口对所有 Agent 会话开放；来源限制由主进程浏览器策略处理。
@@ -524,7 +528,7 @@ function ShortcutGuideButton({
           </TooltipContent>
         </Tooltip>
       )}
-      <Tooltip>
+      {!HIDE_SHORTCUT_GUIDE && <Tooltip>
         <TooltipTrigger asChild>
           <Button
             type="button"
@@ -540,7 +544,7 @@ function ShortcutGuideButton({
         <TooltipContent side="bottom">
           <p>查看快捷键地图</p>
         </TooltipContent>
-      </Tooltip>
+      </Tooltip>}
     </div>
   )
 }
@@ -573,7 +577,7 @@ function AgentPanelOpenButton({
           </Button>
         </TooltipTrigger>
         <TooltipContent side="bottom">
-          <p>打开文件面板 ({navigator.platform.includes('Mac') ? '⌘⇧B' : 'Ctrl+Shift+B'})</p>
+          <p>{HIDE_SHORTCUT_GUIDE ? '打开文件面板' : `打开文件面板 (${navigator.platform.includes('Mac') ? '⌘⇧B' : 'Ctrl+Shift+B'})`}</p>
         </TooltipContent>
       </Tooltip>
     </div>
