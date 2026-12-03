@@ -8,7 +8,10 @@
 import * as React from "react";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { cn } from "@/lib/utils";
-import { detectIsAndroidLocal, detectIsWindows } from "@/lib/platform";
+import { detectIsAndroidLocal, detectIsTouchPrimary, detectIsWindows } from "@/lib/platform";
+import { useMobileBackHandler } from "@/lib/mobile-back";
+import { AndroidAboutSettings } from "./AndroidAboutSettings";
+import { ChevronRight } from "lucide-react";
 import { getWindowTitlebarDragInsetStyle } from "@/lib/window-titlebar-layout";
 import {
   Settings,
@@ -135,7 +138,7 @@ function renderTabContent(tab: SettingsTab): React.ReactElement {
     case "appearance":
       return <AppearanceSettings />;
     case "about":
-      return <AboutSettings />;
+      return detectIsAndroidLocal() ? <AndroidAboutSettings /> : <AboutSettings />;
     case "bots":
       return <BotHubSettings />;
     case "shortcuts":
@@ -256,16 +259,32 @@ export function SettingsPanel({
   }, [closeRequested, activeTab, setCloseRequested])
 
   // 通用设置导航；Agent Skills / MCP 独立在侧边栏能力中心管理。
+  // 安卓本地版：桌面听写（语音输入）不可用，用输入法自带的语音；触屏设备没有实体键盘，不显示快捷键管理。
   const tabs = React.useMemo(() => {
+    const android = detectIsAndroidLocal();
+    const touch = detectIsTouchPrimary();
     return [
-      ...(detectIsAndroidLocal() ? [ANDROID_LOCAL_TAB] : []),
       ...BASE_TABS,
-      VOICE_INPUT_TAB,
+      ...(android ? [] : [VOICE_INPUT_TAB]),
       BOTS_TAB,
-      SHORTCUTS_TAB,
+      ...(touch ? [] : [SHORTCUTS_TAB]),
       ...TAIL_TABS,
     ];
   }, []);
+  /** 手机设置列表分组（窄屏）；宽屏仍用上面的平铺顺序 */
+  const narrowGroups = React.useMemo(() => {
+    const byId = new Map(tabs.map((t) => [t.id, t]));
+    const pick = (ids: SettingsTab[]): TabItem[] => ids.map((id) => byId.get(id)).filter((t): t is TabItem => !!t);
+    return [
+      { title: "常用", items: pick(["general", "channels", "appearance"]) },
+      ...(detectIsAndroidLocal() ? [{ title: "本机", items: [ANDROID_LOCAL_TAB] }] : []),
+      { title: "Agent 与模型", items: pick(["prompts", "vision-relay", "proxy", "voice-input", "bots"]) },
+      { title: "数据", items: pick(["migration", "storage"]) },
+      { title: "帮助", items: pick(["shortcuts", "onboarding", "about"]) },
+    ].filter((g) => g.items.length > 0);
+  }, [tabs]);
+  // 宽屏导航保留安卓专属页（放最前）
+  const wideTabs = React.useMemo(() => (detectIsAndroidLocal() ? [ANDROID_LOCAL_TAB, ...tabs] : tabs), [tabs]);
 
   // 窄屏（手机）：列表 → 详情 两级导航；md 以上保持桌面左右分栏
   const [isNarrow, setIsNarrow] = React.useState(() => typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 767px)').matches)
@@ -277,7 +296,9 @@ export function SettingsPanel({
     mq.addEventListener?.('change', on)
     return () => mq.removeEventListener?.('change', on)
   }, [])
-  const activeTabLabel = tabs.find((t) => t.id === activeTab)?.label ?? '设置'
+  const activeTabLabel = wideTabs.find((t) => t.id === activeTab)?.label ?? '设置'
+  // 系统返回键：详情页先回到设置列表
+  useMobileBackHandler(isNarrow && narrowPane === 'detail', () => { setNarrowPane('list'); return true })
   const showList = !isNarrow || narrowPane === 'list'
   const showDetail = !isNarrow || narrowPane === 'detail'
 
@@ -295,8 +316,30 @@ export function SettingsPanel({
       <div className="flex flex-1 min-h-0">
         {/* 左侧 Tab 导航 */}
         {showList && <div className={cn("flex h-full min-h-0 flex-shrink-0 flex-col bg-[hsl(var(--sidebar-surface))]", isNarrow ? "w-full" : "w-[277px] border-r border-border/80 dark:border-border/70")}>
+          {isNarrow ? (
+            <nav className="flex flex-1 flex-col overflow-y-auto px-4 pb-6 scrollbar-thin" aria-label="设置">
+              <h1 className="pb-2 pt-5 text-[26px] font-semibold tracking-tight">设置</h1>
+              {narrowGroups.map((g) => (
+                <section key={g.title} className="mt-4">
+                  <h2 className="px-1 pb-1.5 text-xs font-medium text-muted-foreground">{g.title}</h2>
+                  <div className="settings-card overflow-hidden rounded-xl bg-background/60 dark:bg-muted/30">
+                    {g.items.map((tab, i) => (
+                      <button key={tab.id} type="button" data-testid={`pm-settings-${tab.id}`}
+                        onClick={() => { handleTabChange(tab.id); setNarrowPane('detail') }}
+                        className={cn("flex min-h-[52px] w-full items-center gap-3 px-4 text-left text-[15px] active:bg-muted", i > 0 && "border-t border-border/40")}>
+                        <span className="text-muted-foreground">{tab.icon}</span>
+                        <span className="flex-1">{tab.label}</span>
+                        {tab.id === "about" && (hasUpdate || hasEnvironmentIssues) && <span className="h-2 w-2 rounded-full bg-red-500" />}
+                        <ChevronRight size={16} className="text-muted-foreground/60" />
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              ))}
+            </nav>
+          ) : (<>
           <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-3 pt-5 scrollbar-thin">
-            {tabs.map((tab) => (
+            {wideTabs.map((tab) => (
               <button
                 key={tab.id}
                 onClick={() => { handleTabChange(tab.id); if (isNarrow) setNarrowPane('detail') }}
@@ -327,20 +370,21 @@ export function SettingsPanel({
               </span>
             </button>
           </div>
+          </>)}
         </div>}
 
         {/* 右侧内容区域（窄屏为全屏详情页，顶部带返回） */}
         {showDetail && <div className="flex min-w-0 flex-1 flex-col">
           {isNarrow && (
-            <div className="flex h-11 flex-shrink-0 items-center gap-1 border-b border-border/70 px-2">
-              <button type="button" aria-label="返回设置列表" onClick={() => setNarrowPane('list')} className="inline-flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground hover:bg-muted/60 hover:text-foreground">
+            <div className="flex h-12 flex-shrink-0 items-center gap-1 border-b border-border/70 px-1.5">
+              <button type="button" aria-label="返回设置列表" onClick={() => setNarrowPane('list')} className="inline-flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground hover:bg-muted/60 hover:text-foreground">
                 <ArrowLeft size={18} />
               </button>
               <span className="truncate text-[15px] font-medium">{activeTabLabel}</span>
             </div>
           )}
           <ScrollArea className="min-h-0 min-w-0 flex-1 bg-content-area">
-            <div className={cn("mx-auto w-full max-w-[1080px] pb-12", isNarrow ? "px-4 py-4" : "px-5 py-8 sm:px-8")}>
+            <div className={cn("mx-auto w-full max-w-[1080px] pb-12", isNarrow ? "pm-settings-content px-4 py-4" : "px-5 py-8 sm:px-8")}>
               {renderTabContent(activeTab)}
             </div>
           </ScrollArea>

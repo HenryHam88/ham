@@ -24,3 +24,27 @@ html.pm-keyboard .pm-bottom-nav { display: none; }
 .pm-mobile-shell .sidebar-collapse-button { display: none !important; }
 /* 底部操作菜单避开手势条 */
 .pm-action-sheet { padding-bottom: calc(var(--pm-inset-bottom, 0px) + env(safe-area-inset-bottom, 0px) + 8px); }
+/* ===== 设置子页（手机窄屏）通用修正：单栏、长内容换行、不出现横向滚动、触控目标 ≥44px ===== */
+.pm-settings-content { overflow-wrap: anywhere; }
+.pm-settings-content img { max-width: 100%; height: auto; }
+.pm-settings-content [class*="w-[2"], .pm-settings-content [class*="w-[3"] { max-width: 100%; }
+.pm-settings-content code, .pm-settings-content .font-mono { word-break: break-all; white-space: pre-wrap; }
+.pm-settings-content pre { white-space: pre-wrap; word-break: break-word; }
+/* 设置行：标签与控件放不下时控件换到下一行并靠右 */
+.pm-settings-content .settings-row { flex-wrap: wrap; row-gap: 10px; }
+.pm-settings-content .settings-row > div:last-child { max-width: 100%; margin-left: auto; }
+.pm-settings-content .settings-row > div.flex-1 { min-width: min(60%, 200px); }
+/* 固定左栏宽的两列表格式布局在手机上改单列 */
+.pm-settings-content [class*="grid-cols-[1"], .pm-settings-content [class*="grid-cols-[8"] { grid-template-columns: minmax(0, 1fr) !important; }
+/* 输入框与按钮在手机上更易点 */
+.pm-settings-content input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), .pm-settings-content textarea, .pm-settings-content [role="combobox"] { min-height: 44px; font-size: 16px; width: 100%; }
+.pm-settings-content button { min-height: 36px; }
+.pm-settings-content [role="switch"] { position: relative; }
+.pm-settings-content [role="switch"]::after { content: ""; position: absolute; inset: -10px -6px; }
+.pm-settings-content [role="tab"] { min-height: 40px; }
+/* ===== 全局触控目标：小图标按钮的可点区域扩大到 44px（视觉大小不变） ===== */
+.pm-mobile-shell button.size-6, .pm-mobile-shell button.size-7, .pm-mobile-shell button.h-6, .pm-mobile-shell button.h-7,
+.pm-mobile-shell button.w-6, .pm-mobile-shell button.w-7, [role="dialog"] button.absolute { position: relative; }
+.pm-mobile-shell button.size-6::after, .pm-mobile-shell button.size-7::after, .pm-mobile-shell button.h-7.w-7::after, .pm-mobile-shell button.h-6.w-6::after,
+[role="dialog"] button.absolute::after { content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
+[role="dialog"] > button.absolute.right-4.top-4 { right: 0.5rem; top: 0.5rem; padding: 6px; }

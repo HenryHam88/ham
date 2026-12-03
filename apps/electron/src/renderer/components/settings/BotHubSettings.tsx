@@ -188,10 +188,51 @@ function renderPlatformPanel(id: BotPlatformId): React.ReactElement {
   }
 }
 
+/** 设置页是否处于手机窄屏布局（与 SettingsPanel 的两级导航断点一致） */
+function useIsNarrowSettings(): boolean {
+  const [narrow, setNarrow] = React.useState(() => typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 767px)').matches)
+  React.useEffect(() => {
+    const mq = window.matchMedia?.('(max-width: 767px)')
+    if (!mq) return
+    const on = (): void => setNarrow(mq.matches)
+    mq.addEventListener?.('change', on)
+    return () => mq.removeEventListener?.('change', on)
+  }, [])
+  return narrow
+}
+
 // ===== 主组件 =====
 
 export function BotHubSettings(): React.ReactElement {
   const [selectedPlatform, setSelectedPlatform] = React.useState<BotPlatformId>('feishu')
+  const isNarrow = useIsNarrowSettings()
+
+  // 手机（窄屏）：平台改为顶部可横向滑动的选项卡，内容单栏铺满，避免左侧固定 140px 栏挤压表单
+  if (isNarrow) {
+    return (
+      <div className="pm-bothub space-y-4">
+        <div className="-mx-4 overflow-x-auto px-4 pb-1 scrollbar-none" data-allow-overflow role="tablist" aria-label="远程连接平台">
+          <div className="flex w-max gap-2">
+            {PLATFORMS.map((p) => {
+              const active = selectedPlatform === p.id
+              return (
+                <button key={p.id} type="button" role="tab" aria-selected={active} onClick={() => setSelectedPlatform(p.id)}
+                  className={cn('flex h-11 shrink-0 items-center gap-2 rounded-full border px-3.5 text-sm transition-colors',
+                    active ? 'border-primary/40 bg-primary/10 text-foreground' : 'border-border/60 text-muted-foreground active:bg-muted')}>
+                  {p.iconSrc
+                    ? <img src={p.iconSrc} alt="" className="size-5 rounded object-contain" />
+                    : <span className={cn('flex size-5 items-center justify-center rounded text-xs', p.iconBgClass, p.iconTextClass)}>{p.iconChar}</span>}
+                  <span className="whitespace-nowrap">{p.name}</span>
+                  <PlatformStatusDot platformId={p.id} />
+                </button>
+              )
+            })}
+          </div>
+        </div>
+        <div className="min-w-0">{renderPlatformPanel(selectedPlatform)}</div>
+      </div>
+    )
+  }
 
   return (
     <div className="flex -mx-6 -my-4 h-full">
