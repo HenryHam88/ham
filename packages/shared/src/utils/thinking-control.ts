@@ -141,6 +141,23 @@ export interface ModelThinkingConfig {
   defaultLevel?: AgentThinkingLevel
   /** mode === 'budget' 时新会话的默认预算 */
   defaultBudget?: number
+  /**
+   * 手动指定请求方言（编辑页「请求格式」）。缺省 = 按渠道协议 + 模型家族自动推断。
+   * 'pi' / 'none' 不可手动选择，会被忽略。mode === 'auto' 时也生效（只换编码，档位仍按自动识别）。
+   */
+  encoding?: ThinkingEncoding
+}
+
+/** 编辑页可手动选择的请求方言（不含 'none' / 'pi'） */
+export const MANUAL_THINKING_ENCODINGS: readonly ThinkingEncoding[] = [
+  'openai-reasoning-effort', 'openai-responses-effort', 'anthropic-adaptive', 'anthropic-budget', 'deepseek-effort',
+  'gemini-level', 'gemini-budget', 'qwen-thinking', 'doubao-thinking', 'zai-thinking', 'generic-thinking',
+]
+
+/** 取出合法的手动编码；'pi' / 'none' / 未知值返回 undefined */
+export function manualThinkingEncoding(config: ModelThinkingConfig | undefined): ThinkingEncoding | undefined {
+  const value = config?.encoding
+  return value && MANUAL_THINKING_ENCODINGS.includes(value) ? value : undefined
 }
 
 export const NO_THINKING_CONTROL: ThinkingControl = Object.freeze({
@@ -424,12 +441,16 @@ function geminiControl(id: string): ThinkingControl | undefined {
   return undefined
 }
 
+/** 通义混合思考模型（可开关思考）：qwen3-*、qwen3.x、qwen-plus/turbo/flash；不含 instruct / coder / vl / thinking 专用版 */
+function isQwenHybrid(base: string): boolean {
+  if (!/^(qwen|qwq|qvq)/.test(base)) return false
+  if (/instruct|thinking/.test(base)) return false
+  return /^qwen3(?!-coder)(?!.*-vl-)/.test(base) || /^qwen-(plus|turbo|flash)(?!-character)/.test(base) || /^qwen3\.\d/.test(base)
+}
+
 function qwenControl(id: string, provider: ProviderType): ThinkingControl | undefined {
   const base = baseModelId(id)
-  if (!/^(qwen|qwq|qvq)/.test(base)) return undefined
-  if (/instruct/.test(base)) return undefined
-  const hybrid = /^qwen3(?!-coder)(?!.*-vl-)/.test(base) || /^qwen-(plus|turbo|flash)(?!-character)/.test(base) || /^qwen3\.\d/.test(base)
-  if (!hybrid) return undefined
+  if (!isQwenHybrid(base)) return undefined
   if (provider === 'qwen') {
     const levels: AgentThinkingLevel[] = ['off', 'low', 'medium', 'high', 'max']
     return levelsControl(levels, 'high', 'qwen-thinking', 'builtin', { budgetMap: clampBudgetMap(38912, levels) })
@@ -459,7 +480,7 @@ function zhipuControl(id: string): ThinkingControl | undefined {
 }
 
 function profileControl(provider: ProviderType | undefined, id: string, transport: ReasoningTransport): ThinkingControl | undefined {
-  const profile = resolveReasoningProfile({ modelId: id, transport })
+  const profile = resolveReasoningProfile({ modelId: id, transport }) ?? resolveReasoningProfile({ modelId: baseModelId(id), transport })
   const encoding = profile?.encodings[transport]
   if (!profile || !encoding) return undefined
   let wire: ThinkingEncoding
@@ -474,8 +495,119 @@ function profileControl(provider: ProviderType | undefined, id: string, transpor
   return levelsControl(profile.levels, profile.defaultLevel, wire, 'profile', { effortMap: encoding.effortMap })
 }
 
+const RELAY_EFFORT_MAP: ReasoningEffortMap = { minimal: 'low', low: 'low', medium: 'medium', high: 'high', xhigh: 'high', max: 'high' }
+
+/** 把可调控件改成 Anthropic budget 编码（Anthropic 协议的中转/自建网关上跑非 Claude 模型时） */
+function asAnthropicBudget(control: ThinkingControl, maxBudget: number): ThinkingControl {
+  if (control.kind === 'toggle') return toggleControl('anthropic-budget', control.source, { budgetMap: { high: Math.min(16384, maxBudget) } })
+  return levelsControl(control.levels, control.defaultLevel, 'anthropic-budget', control.source, { budgetMap: clampBudgetMap(maxBudget, control.levels) })
+}
+
+/**
+ * 按模型家族识别（不依赖渠道类型）：用于 custom / OpenAI 兼容 / Anthropic 兼容 / 中转 / 自建网关。
+ * 请求方言由模型家族 + 渠道协议共同决定：
+ * - OpenAI 兼容：qwen → enable_thinking + thinking_budget；glm / kimi-k2.5 / deepseek-v3.x → thinking.type；
+ *   豆包 seed → thinking.type + reasoning_effort；gpt/o/grok-mini/gpt-oss/claude/gemini（中转）→ reasoning_effort
+ * - Anthropic 兼容：claude 按原生规则；其他混合思考模型 → thinking.budget_tokens
+ * - OpenAI Responses：只给 effort 类（reasoning.effort）
+ * gpt-5* / o* / deepseek-v4 / glm-5.2+ / kimi-k3 已由 reasoning profile 覆盖。
+ */
+export function detectFamilyThinkingControl(modelId: string | undefined, transport: ReasoningTransport): ThinkingControl | undefined {
+  const id = lower(modelId)
+  if (!id) return undefined
+  const base = baseModelId(id)
+  const anthropic = transport === 'anthropic-messages'
+  const responses = transport === 'openai-responses'
+  const effortEncoding: ThinkingEncoding = responses ? 'openai-responses-effort' : 'openai-reasoning-effort'
+
+  // Claude：Anthropic 协议按原生规则；OpenAI 协议的中转（OpenRouter / new-api / one-api）用 reasoning_effort
+  if (base.startsWith('claude-')) {
+    const native = claudeControl(id, 'anthropic-compatible')
+    if (!native || anthropic) return native
+    const levels = native.levels.filter((l) => l === 'off' || l === 'low' || l === 'medium' || l === 'high')
+    return levelsControl(levels, 'high', effortEncoding, 'builtin', responses ? { effortMap: { off: 'none' } } : {})
+  }
+
+  // Gemini（OpenAI 兼容端点接受 reasoning_effort；2.5 Flash 可用 none 关闭）
+  if (base.startsWith('gemini-')) {
+    const capability = getGeminiModelCapability(base)
+    let control: ThinkingControl | undefined
+    if (capability) control = levelsControl(capability.thinkingLevels, capability.defaultThinkingLevel, effortEncoding, 'builtin')
+    else if (/^gemini-2\.5-pro/.test(base)) control = levelsControl(['low', 'medium', 'high'], 'high', effortEncoding, 'builtin')
+    else if (/^gemini-2\.5-flash/.test(base)) control = levelsControl(['off', 'low', 'medium', 'high'], 'medium', effortEncoding, 'builtin', { effortMap: { off: 'none' } })
+    if (!control) return undefined
+    return anthropic ? asAnthropicBudget(control, 24576) : control
+  }
+
+  // DeepSeek V4（profile 只验证了 Anthropic 协议）：OpenAI 兼容端点用 thinking.type + reasoning_effort
+  if (/^deepseek-(v4-)?(pro|flash)(-|$)/.test(base) && !anthropic) {
+    const profile = resolveReasoningProfile({ modelId: base, transport: 'anthropic-messages' })
+    const encoding = profile?.encodings['anthropic-messages']
+    if (profile && encoding && !responses) {
+      return levelsControl(profile.levels, profile.defaultLevel, 'zai-thinking', 'builtin', { effortMap: encoding.effortMap })
+    }
+    if (profile && responses) return levelsControl(profile.levels, profile.defaultLevel, effortEncoding, 'builtin', { effortMap: RELAY_EFFORT_MAP })
+  }
+
+  if (isAlwaysThinkingModel(id)) return alwaysControl('builtin')
+  // MiniMax M1 / M2 系列：交错思考，不能关闭
+  if (/^minimax-m\d/.test(base) || /^abab/.test(base) && /reason/.test(base)) return alwaysControl('builtin')
+
+  // 通义 qwen3 混合思考
+  if (isQwenHybrid(base)) {
+    const levels: AgentThinkingLevel[] = ['off', 'low', 'medium', 'high', 'max']
+    if (anthropic) return levelsControl(levels, 'high', 'anthropic-budget', 'builtin', { budgetMap: clampBudgetMap(32768, levels) })
+    if (responses) return undefined
+    return levelsControl(levels, 'high', 'qwen-thinking', 'builtin', { budgetMap: clampBudgetMap(38912, levels) })
+  }
+
+  // 智谱 GLM 4.5 – 5.x（5.2 / 5.3 由 profile 覆盖）、Kimi K2.5+、DeepSeek V3.1 / V3.2：thinking.type 开关
+  if (/^glm-(4\.5|4\.6|4\.7|5(\.\d)?)(?![\d.])/.test(base) && !/^glm-4\.\dv/.test(base)
+    || /^kimi-k2\.[5-9]/.test(base)
+    || /^deepseek-v3[-.][12](?!\d)/.test(base)) {
+    if (anthropic) return toggleControl('anthropic-budget', 'builtin', { budgetMap: { high: 16384 } })
+    if (responses) return undefined
+    return toggleControl('zai-thinking', 'builtin')
+  }
+
+  // 豆包 seed：thinking.type + reasoning_effort
+  if (/^doubao-seed/.test(base)) {
+    const control = doubaoControl(id)
+    if (!control) return undefined
+    if (anthropic) return asAnthropicBudget(control, 32768)
+    return responses ? undefined : control
+  }
+
+  // grok-3-mini：low / high
+  if (/^grok-3-mini/.test(base)) {
+    return anthropic ? undefined : levelsControl(['low', 'high'], 'high', effortEncoding, 'builtin')
+  }
+  // gpt-oss：low / medium / high，不能关闭
+  if (/^gpt-oss/.test(base)) {
+    return anthropic ? undefined : levelsControl(['low', 'medium', 'high'], 'medium', effortEncoding, 'builtin', { effortMap: RELAY_EFFORT_MAP })
+  }
+  // 网关前缀下的 gpt-5 / o 系列（profile 未匹配时兜底）
+  if (/^gpt-5/.test(base) && !/chat-latest/.test(base) || /^(o1|o3|o4)(-|$)/.test(base)) {
+    if (anthropic) return undefined
+    const canDisable = /^gpt-5\.[1-9]/.test(base)
+    const levels: AgentThinkingLevel[] = canDisable ? ['off', 'low', 'medium', 'high'] : /^gpt-5/.test(base) ? ['minimal', 'low', 'medium', 'high'] : ['low', 'medium', 'high']
+    return levelsControl(levels, 'medium', effortEncoding, 'builtin', { effortMap: { off: 'none' } })
+  }
+  return undefined
+}
+
+/** 订阅登录渠道只认已验证的 profile / 总是思考，不按家族猜方言 */
+const NO_FAMILY_FALLBACK_PROVIDERS: ReadonlySet<ProviderType> = new Set<ProviderType>(['openai-codex', 'github-copilot', 'google'])
+
 /** 内置规则（不含自定义声明与 Pi capability） */
 export function detectBuiltinThinkingControl(provider: ProviderType | undefined, modelId: string | undefined): ThinkingControl {
+  const control = detectProviderThinkingControl(provider, modelId)
+  if (control.kind !== 'none' || !provider || !modelId) return control
+  if (NO_FAMILY_FALLBACK_PROVIDERS.has(provider) || ANTHROPIC_THINKING_OMIT_PROVIDERS.has(provider)) return control
+  return detectFamilyThinkingControl(modelId, inferReasoningTransport(provider)) ?? control
+}
+
+function detectProviderThinkingControl(provider: ProviderType | undefined, modelId: string | undefined): ThinkingControl {
   const id = lower(modelId)
   if (!id || !provider) return NO_THINKING_CONTROL
   const transport = inferReasoningTransport(provider)
@@ -558,12 +690,20 @@ export function customThinkingControl(provider: ProviderType | undefined, modelI
     levelsEncoding = 'zai-thinking'
     budgetEncoding = 'zai-thinking'
   } else {
-    levelsEncoding = 'openai-reasoning-effort'
-    budgetEncoding = 'generic-thinking'
+    // custom / OpenAI 兼容：按模型家族推断方言（qwen → enable_thinking，glm 等 → thinking.type）
+    const family = detectFamilyThinkingControl(id, transport)
+    const familyEncoding = family && family.encoding !== 'none' ? family.encoding : undefined
+    levelsEncoding = familyEncoding ?? 'openai-reasoning-effort'
+    budgetEncoding = familyEncoding === 'qwen-thinking' ? 'qwen-thinking' : 'generic-thinking'
+  }
+  const manual = manualThinkingEncoding(config)
+  if (manual) {
+    levelsEncoding = manual
+    budgetEncoding = manual
   }
 
   if (config.mode === 'toggle') {
-    const toggleEncoding = levelsEncoding === 'openai-reasoning-effort' ? 'generic-thinking' : levelsEncoding
+    const toggleEncoding = !manual && levelsEncoding === 'openai-reasoning-effort' ? 'generic-thinking' : levelsEncoding
     return toggleControl(toggleEncoding, 'custom', {
       budgetMap: { high: Math.min(16384, budgetMax) },
       effortMap: { high: 'medium', off: 'none' },
@@ -595,6 +735,9 @@ export function customThinkingControl(provider: ProviderType | undefined, modelI
   })
 }
 
+const GENERIC_ENDPOINT_PROVIDERS: ReadonlySet<ProviderType> = new Set<ProviderType>(['custom', 'openai', 'openai-responses', 'anthropic-compatible'])
+const PI_NATIVE_ENCODINGS: ReadonlySet<ThinkingEncoding> = new Set<ThinkingEncoding>(['openai-reasoning-effort', 'openai-responses-effort', 'anthropic-adaptive', 'anthropic-budget'])
+
 /**
  * 解析最终控件。
  * - 自定义声明优先；
@@ -608,17 +751,34 @@ export function resolveThinkingControl(input: ResolveThinkingControlInput): Thin
       const builtin = detectBuiltinThinkingControl(input.provider, input.modelId)
       const control = levelsControl(input.piCapability.levels, input.piCapability.defaultLevel, 'pi', 'pi-catalog')
       if (control.kind === 'none') return builtin.kind === 'none' ? control : builtin
+      // 通用端点（custom / OpenAI 兼容 / Anthropic 兼容）上 Pi 只会写 reasoning_effort / thinking；
+      // 模型家族需要别的方言（qwen enable_thinking、glm thinking.type 等）时由 Proma 编码
+      if (input.provider && GENERIC_ENDPOINT_PROVIDERS.has(input.provider) && builtin.source === 'builtin') {
+        // 名称上明确「总是思考」的模型：catalog 给了档位也只显示「此模型总是思考」
+        if (builtin.kind === 'always') return builtin
+        if (isThinkingAdjustable(builtin) && !PI_NATIVE_ENCODINGS.has(builtin.encoding)) return builtin
+      }
       return control
     }
     return detectBuiltinThinkingControl(input.provider, input.modelId)
   })()
+  let result = base
+  // 自动识别 + 手动请求格式：只替换编码，改由 Proma 编码（Agent 里会清掉 Pi 写的思考字段）
+  const manual = manualThinkingEncoding(input.config)
+  if (manual && !custom && isThinkingAdjustable(base) && base.encoding !== manual) {
+    result = { ...base, encoding: manual, source: 'custom' }
+    if (manual === 'gemini-level') {
+      const allowed = base.levels.filter((l) => l === 'minimal' || l === 'low' || l === 'medium' || l === 'high')
+      result = levelsControl(allowed.length ? allowed : ['low', 'high'], base.defaultLevel, manual, 'custom')
+    }
+  }
   // 模型级默认档位（非自定义模式下也可设置）
   const preferred = input.config?.defaultLevel
-  if (preferred && isThinkingAdjustable(base) && !custom) {
-    const normalized = normalizeThinkingLevel(base, preferred)
-    if (normalized) return { ...base, defaultLevel: normalized }
+  if (preferred && isThinkingAdjustable(result) && !custom) {
+    const normalized = normalizeThinkingLevel(result, preferred)
+    if (normalized) return { ...result, defaultLevel: normalized }
   }
-  return base
+  return result
 }
 
 /**

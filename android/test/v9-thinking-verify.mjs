@@ -71,6 +71,16 @@ ids.custom = await ensure('V9 Custom', 'custom', `${mock}/v1/chat/completions`, 
   m('local-toggle', { thinking: { mode: 'toggle' } }),
   m('local-levels', { thinking: { mode: 'levels', levels: ['off', 'low', 'high'], defaultLevel: 'low' } }),
 ])
+// 自定义中转 / 自建网关：不手动声明，按模型家族自动识别；另含手动请求格式（encoding）
+ids.relay = await ensure('V9 Relay', 'custom', `${mock}/v1/chat/completions`, [
+  m('qwen3-235b-a22b'), m('glm-4.6'), m('deepseek-v3.2'), m('gpt-oss-120b'), m('MiniMax-M2'), m('kimi-k2-thinking'), m('my-vllm'),
+  m('Qwen/Qwen3-32B'), m('anthropic/claude-sonnet-4-5'), m('gemini-2.5-flash'),
+  m('my-vllm-qwen', { thinking: { mode: 'levels', levels: ['off', 'low', 'high'], encoding: 'qwen-thinking' } }),
+  m('my-vllm-zai', { thinking: { mode: 'toggle', encoding: 'zai-thinking' } }),
+  m('glm-4.6-generic', { thinking: { mode: 'auto', encoding: 'generic-thinking' } }),
+  m('glm-4.6-none', { thinking: { mode: 'none' } }),
+])
+ids.anthRelay = await ensure('V9 Anthropic Relay', 'anthropic-compatible', `${mock}/v1/messages`, [m('glm-4.6'), m('qwen3-235b-a22b')])
 await requests()
 
 // ===== Chat：每个供应商 × 档位 =====
@@ -118,6 +128,28 @@ const chatCases = [
   ['custom', 'local-toggle', 'high', { enable_thinking: true }],
   ['custom', 'local-levels', 'off', { reasoning_effort: 'none' }],
   ['custom', 'local-levels', 'medium', { reasoning_effort: 'low' }],
+  // 自定义中转：按模型家族推断方言
+  ['relay', 'qwen3-235b-a22b', 'off', { enable_thinking: false, thinking_budget: undefined, reasoning_effort: undefined }],
+  ['relay', 'qwen3-235b-a22b', 'medium', { enable_thinking: true, thinking_budget: 8192, reasoning_effort: undefined }],
+  ['relay', 'Qwen/Qwen3-32B', 'low', { enable_thinking: true, thinking_budget: 4096 }],
+  ['relay', 'glm-4.6', 'off', { thinking: { type: 'disabled' }, enable_thinking: undefined }],
+  ['relay', 'glm-4.6', 'high', { thinking: { type: 'enabled' }, reasoning_effort: undefined }],
+  ['relay', 'deepseek-v3.2', 'high', { thinking: { type: 'enabled' } }],
+  ['relay', 'gpt-oss-120b', 'high', { reasoning_effort: 'high' }],
+  ['relay', 'anthropic/claude-sonnet-4-5', 'medium', { reasoning_effort: 'medium', thinking: undefined }],
+  ['relay', 'gemini-2.5-flash', 'off', { reasoning_effort: 'none' }],
+  ['relay', 'MiniMax-M2', 'high', { reasoning_effort: undefined, thinking: undefined, enable_thinking: undefined }],
+  ['relay', 'my-vllm', 'high', { reasoning_effort: undefined, thinking: undefined, enable_thinking: undefined }],
+  // 手动请求格式（ModelThinkingConfig.encoding）
+  ['relay', 'my-vllm-qwen', 'low', { enable_thinking: true, thinking_budget: 4096, reasoning_effort: undefined }],
+  ['relay', 'my-vllm-qwen', 'off', { enable_thinking: false }],
+  ['relay', 'my-vllm-zai', 'high', { thinking: { type: 'enabled' }, enable_thinking: undefined }],
+  ['relay', 'my-vllm-zai', 'off', { thinking: { type: 'disabled' } }],
+  ['relay', 'glm-4.6-generic', 'high', { enable_thinking: true, thinking: undefined }],
+  ['relay', 'glm-4.6-none', 'high', { thinking: undefined, enable_thinking: undefined }],
+  // Anthropic 兼容中转：非 Claude 混合思考模型 → budget_tokens
+  ['anthRelay', 'glm-4.6', 'high', { thinking: { type: 'enabled', budget_tokens: 16384 } }],
+  ['anthRelay', 'qwen3-235b-a22b', 'low', { thinking: { type: 'enabled', budget_tokens: 4096 } }],
 ]
 for (const [ch, model, level, expected] of chatCases) {
   const { sent } = await chat(ids[ch], model, level)
@@ -167,6 +199,20 @@ const newSession = async (title, channelId, modelId) => (await inv('agent:create
   check('Agent 控件：gpt-4o 不支持思考', none.kind === 'none', { kind: none.kind, levels: none.levels })
   const custom = await inv('agent:get-thinking-control', ids.custom, 'local-budget')
   check('Agent 控件：自定义预算模型', custom.kind === 'budget' && custom.budget?.max === 16384 && custom.source === 'custom', { custom })
+  // 自定义中转：自动识别
+  const expectCtl = [
+    ['qwen3-235b-a22b', (x) => x.kind === 'levels' && x.encoding === 'qwen-thinking' && x.canDisable],
+    ['glm-4.6', (x) => x.kind === 'toggle' && x.encoding === 'zai-thinking'],
+    ['kimi-k2-thinking', (x) => x.kind === 'always'],
+    ['MiniMax-M2', (x) => x.kind === 'always'],
+    ['my-vllm', (x) => x.kind === 'none'],
+    ['my-vllm-qwen', (x) => x.kind === 'levels' && x.encoding === 'qwen-thinking' && x.source === 'custom'],
+    ['glm-4.6-generic', (x) => x.kind === 'toggle' && x.encoding === 'generic-thinking'],
+  ]
+  for (const [model, ok] of expectCtl) {
+    const x = await inv('agent:get-thinking-control', ids.relay, model)
+    check(`Agent 控件（自定义中转）：${model}`, ok(x), { x: { kind: x.kind, encoding: x.encoding, levels: x.levels, source: x.source } })
+  }
 }
 
 {
@@ -238,6 +284,23 @@ const newSession = async (title, channelId, modelId) => (await inv('agent:create
   check('Agent 模型默认「低」（模型编辑页）→ reasoning_effort low', sub(t.sent, { reasoning_effort: 'low' }), t)
 }
 {
+  // 自定义中转（Agent）：自动识别的方言由 Proma 编码，不残留 Pi 的 reasoning_effort
+  const sq = await newSession('v9 中转 qwen3', ids.relay, 'qwen3-235b-a22b')
+  await inv('agent:update-session-reasoning-level', sq, 'medium')
+  let t = await agentTurn(sq, ids.relay, 'qwen3-235b-a22b', 'v9-agent-relay-qwen3')
+  check('Agent 中转 qwen3 「中」→ enable_thinking + 8192，无 reasoning_effort', sub(t.sent, { enable_thinking: true, thinking_budget: 8192, reasoning_effort: undefined }), t)
+  const sg = await newSession('v9 中转 glm', ids.relay, 'glm-4.6')
+  await inv('agent:update-session-reasoning-level', sg, 'off')
+  t = await agentTurn(sg, ids.relay, 'glm-4.6', 'v9-agent-relay-glm-off')
+  check('Agent 中转 glm-4.6 「关闭」→ thinking disabled', sub(t.sent, { thinking: { type: 'disabled' }, reasoning_effort: undefined }), t)
+  const se = await newSession('v9 中转 手动格式', ids.relay, 'my-vllm-zai')
+  t = await agentTurn(se, ids.relay, 'my-vllm-zai', 'v9-agent-relay-encoding')
+  check('Agent 手动请求格式 zai-thinking → thinking enabled', sub(t.sent, { thinking: { type: 'enabled' }, enable_thinking: undefined, reasoning_effort: undefined }), t)
+  const sa = await newSession('v9 Anthropic 中转 glm', ids.anthRelay, 'glm-4.6')
+  t = await agentTurn(sa, ids.anthRelay, 'glm-4.6', 'v9-agent-anth-relay-glm')
+  check('Agent Anthropic 中转 glm-4.6 → thinking enabled + budget_tokens', t.sent?.thinking?.type === 'enabled' && t.sent.thinking.budget_tokens > 0, t)
+}
+{
   const bad = await c.inv('agent:update-session-reasoning-level', ids.session, 'ultra')
   check('Agent：无效档位被拒绝', !bad.ok)
 }
@@ -259,6 +322,19 @@ const newSession = async (title, channelId, modelId) => (await inv('agent:create
   check('检测：总是思考的模型 → supported（不发思考字段）', r.status === 'supported' && Object.keys(r.sentFields).every((k) => k === 'max_tokens'), { r })
   r = await inv('channel:probe-thinking', { channelId: ids.deepseek, modelId: 'deepseek-v4-pro', level: 'xhigh' })
   check('检测：DeepSeek V4 Pro 「极高」发 effort max', r.status === 'supported' && r.sentFields.output_config?.effort === 'max', { r })
+  // 自定义中转：自动识别 / 手动格式
+  r = await inv('channel:probe-thinking', { channelId: ids.relay, modelId: 'qwen3-235b-a22b', level: 'low' })
+  check('检测：中转 qwen3 自动识别 → enable_thinking + 4096', r.status === 'supported' && r.sentFields.enable_thinking === true && r.sentFields.thinking_budget === 4096, { r })
+  r = await inv('channel:probe-thinking', { channelId: ids.relay, modelId: 'my-vllm' })
+  check('检测：中转 my-vllm 未声明 → unavailable', r.status === 'unavailable', { r })
+  r = await inv('channel:probe-thinking', { channelId: ids.relay, modelId: 'my-vllm', config: { mode: 'toggle', encoding: 'zai-thinking' }, level: 'high' })
+  check('检测：草稿声明 + 手动格式 zai-thinking → 发 thinking.type', r.status === 'supported' && r.sentFields.thinking?.type === 'enabled' && r.sentFields.enable_thinking === undefined, { r })
+  await control('rejectThinking=1')
+  r = await inv('channel:probe-thinking', { channelId: ids.relay, modelId: 'glm-4.6', level: 'high' })
+  check('检测：中转 glm-4.6 被拒 → rejected，原因含 thinking', r.status === 'rejected' && /thinking/.test(r.detail ?? ''), { r })
+  r = await inv('channel:probe-thinking', { channelId: ids.relay, modelId: 'glm-4.6', config: { mode: 'auto', encoding: 'generic-thinking' }, level: 'high' })
+  check('检测：换成手动格式 generic-thinking 后发 enable_thinking', r.sentFields.enable_thinking === true && r.sentFields.thinking === undefined, { r })
+  await control('rejectThinking=0')
 }
 
 writeFileSync(idsPath, JSON.stringify(ids, null, 2))
