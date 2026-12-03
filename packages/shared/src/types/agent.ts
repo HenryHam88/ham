@@ -747,8 +747,10 @@ export interface AgentSessionMeta {
   }
   /** ChatGPT Codex Fast Mode 开关；仅 Pi + ChatGPT OAuth 的受支持模型实际生效。 */
   codexFastMode?: boolean
-  /** 本会话的推理深度；未设置时兼容旧版全局思考设置。 */
+  /** 本会话显式选择的推理深度；未设置时跟随模型默认 / 全局默认。 */
   reasoningLevel?: AgentThinkingLevel
+  /** 本会话显式选择的思考预算（仅 Token 预算类模型） */
+  reasoningBudget?: number
   /** @deprecated 使用 reasoningLevel；保留以读取历史会话数据。 */
   openAIThinkingLevel?: AgentThinkingLevel
   /** 所属工作区 ID */
@@ -2088,6 +2090,8 @@ export const AGENT_IPC_CHANNELS = {
   GET_PI_REASONING_CAPABILITY: 'agent:get-pi-reasoning-capability',
   /** 更新指定会话的推理深度（下一轮 Pi 请求生效） */
   UPDATE_SESSION_REASONING_LEVEL: 'agent:update-session-reasoning-level',
+  /** 解析某渠道/模型在 Agent 下的思考控件（合并 Pi catalog、自定义声明与内置规则） */
+  GET_THINKING_CONTROL: 'agent:get-thinking-control',
 
   // AskUserQuestion 交互式问答
   /** AskUser 响应（渲染进程 → 主进程） */

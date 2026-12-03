@@ -326,6 +326,8 @@ export interface ChannelModel {
   enabled: boolean
   /** 来源标记：手动添加的模型在拉取供应商列表时保留，不会被覆盖清除 */
   source?: 'manual' | 'fetched'
+  /** 思考能力声明与该模型的默认档位（模型编辑页；缺省 = 自动识别） */
+  thinking?: import('../utils/thinking-control').ModelThinkingConfig
 }
 
 /**
@@ -520,6 +522,8 @@ export const CHANNEL_IPC_CHANNELS = {
   FETCH_MODELS: 'channel:fetch-models',
   /** 直接测试连接（无需已保存渠道，传入明文凭证） */
   TEST_DIRECT: 'channel:test-direct',
+  /** 用极小的真实请求检测某模型是否接受所选档位的思考参数 */
+  PROBE_THINKING: 'channel:probe-thinking',
   /** 查询订阅 Plan 额度 */
   GET_PLAN_QUOTA: 'channel:get-plan-quota',
   /** 发起 ChatGPT (Codex) OAuth 登录，返回加密凭据与账号信息 */

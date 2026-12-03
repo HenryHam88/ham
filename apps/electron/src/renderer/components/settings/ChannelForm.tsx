@@ -22,6 +22,7 @@ import {
   Zap,
   Download,
   Search,
+  Brain,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useSetAtom } from 'jotai'
@@ -55,6 +56,8 @@ import {
   resolveOpenAIResponsesUrl,
 } from '@proma/core'
 import { getProviderLogo } from '@/lib/model-logo'
+import { manualThinkingEncoding, resolveThinkingControl, THINKING_LEVEL_LABELS, type ModelThinkingConfig } from '@proma/shared'
+import { ModelThinkingEditor } from './ModelThinkingEditor'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import {
   AlertDialog,
@@ -99,6 +102,16 @@ const PROVIDER_SELECT_OPTIONS = PROVIDER_OPTIONS.map((p) => ({
   label: PROVIDER_LABELS[p],
   icon: getProviderLogo(p),
 }))
+
+/** 模型行上的思考摘要：「自动 · 档位」「手动 · 开关」等 */
+function summarizeModelThinking(provider: ProviderType, model: ChannelModel): string {
+  const control = resolveThinkingControl({ provider, modelId: model.id, config: model.thinking })
+  const manual = Boolean(model.thinking && (model.thinking.mode !== 'auto' || manualThinkingEncoding(model.thinking)))
+  const kind = control.kind === 'levels' ? '档位' : control.kind === 'budget' ? '预算' : control.kind === 'toggle' ? '开关' : control.kind === 'always' ? '总是思考' : '不支持'
+  const defaultLevel = model.thinking?.defaultLevel
+  const suffix = defaultLevel ? ` · 默认${defaultLevel === 'off' ? '不思考' : THINKING_LEVEL_LABELS[defaultLevel]}` : ''
+  return `${manual ? '手动' : '自动'} · ${kind}${suffix}`
+}
 
 function resolveDirectTestModelId(provider: ProviderType, models: ChannelModel[]): string | undefined {
   if (!PROVIDER_TEST_MODEL_PRESETS[provider]) return undefined
@@ -212,6 +225,7 @@ export function ChannelForm({ channel, onSaved, onCancel }: ChannelFormProps): R
   const [zhipuTeamSecret, setZhipuTeamSecret] = React.useState<ZhipuTeamSecretForm>(EMPTY_ZHIPU_TEAM_SECRET)
   const [showApiKey, setShowApiKey] = React.useState(false)
   const [models, setModels] = React.useState<ChannelModel[]>(channel?.models ?? [])
+  const [expandedThinkingModelId, setExpandedThinkingModelId] = React.useState<string | null>(null)
   const [enabled, setEnabled] = React.useState(channel?.enabled ?? true)
 
   // 新模型输入
@@ -486,6 +500,15 @@ export function ChannelForm({ channel, onSaved, onCancel }: ChannelFormProps): R
     setModels((prev) => [...prev, model])
     setNewModelId('')
     setNewModelName('')
+  }
+
+  /** 更新某个模型的思考声明（undefined = 清除，回到自动识别） */
+  const handleUpdateModelThinking = (modelId: string, config: ModelThinkingConfig | undefined): void => {
+    setModels((prev) => prev.map((m) => {
+      if (m.id !== modelId) return m
+      const { thinking: _previous, ...rest } = m
+      return config ? { ...rest, thinking: config } : rest
+    }))
   }
 
   /** 删除模型 */
@@ -1247,23 +1270,54 @@ export function ChannelForm({ channel, onSaved, onCancel }: ChannelFormProps): R
               {enabledModels.map((model) => (
                 <div
                   key={model.id}
-                  className="flex items-center gap-2 px-4 py-2.5 group"
+                  className="px-4 py-2.5 group"
                 >
-                  <CheckCircle2 size={14} className="text-emerald-500 flex-shrink-0" />
-                  <span className="text-sm text-foreground flex-1">
-                    {model.name}
-                    {model.name !== model.id && (
-                      <span className="text-muted-foreground ml-1">({model.id})</span>
-                    )}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => handleToggleModel(model.id)}
-                    className="p-0.5 text-muted-foreground hover:text-destructive transition-colors opacity-0 group-hover:opacity-100"
-                    title="取消启用"
-                  >
-                    <X size={14} />
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <CheckCircle2 size={14} className="text-emerald-500 flex-shrink-0" />
+                    <span className="min-w-0 flex-1 break-all text-sm text-foreground">
+                      {model.name}
+                      {model.name !== model.id && (
+                        <span className="text-muted-foreground ml-1">({model.id})</span>
+                      )}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setExpandedThinkingModelId((current) => current === model.id ? null : model.id)}
+                      aria-expanded={expandedThinkingModelId === model.id}
+                      data-pm-model-thinking-toggle={model.id}
+                      className={cn(
+                        'flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] transition-colors hover:bg-accent',
+                        model.thinking && model.thinking.mode !== 'auto' ? 'text-primary' : 'text-muted-foreground',
+                      )}
+                      title="思考深度设置"
+                    >
+                      <Brain size={12} />
+                      <span>{summarizeModelThinking(provider, model)}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleToggleModel(model.id)}
+                      className="p-0.5 text-muted-foreground hover:text-destructive transition-colors opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-60"
+                      title="取消启用"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                  {expandedThinkingModelId === model.id && (
+                    <div className="mt-2">
+                      <ModelThinkingEditor
+                        provider={provider}
+                        modelId={model.id}
+                        config={model.thinking}
+                        onChange={(config) => handleUpdateModelThinking(model.id, config)}
+                        probeTarget={{
+                          ...(isEdit && channel ? { channelId: channel.id } : {}),
+                          baseUrl,
+                          ...(effectiveApiKey.trim() ? { apiKey: effectiveApiKey.trim() } : {}),
+                        }}
+                      />
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

@@ -6,7 +6,7 @@
  * core 层不依赖 Electron / Node fs，通过注入函数访问平台能力。
  */
 
-import type { AgentThinkingLevel, ChatMessage, FileAttachment, ProviderType } from '@proma/shared'
+import type { AgentThinkingLevel, ChatMessage, FileAttachment, ProviderType, ThinkingControl } from '@proma/shared'
 
 // ===== 图片附件数据 =====
 
@@ -231,6 +231,13 @@ export interface StreamRequestInput {
   thinkingEnabled?: boolean
   /** 用户选择的思考深度；适配器应按模型能力安全归一化。 */
   thinkingLevel?: AgentThinkingLevel
+  /** Token 预算类模型的思考预算 */
+  thinkingBudget?: number
+  /**
+   * 该渠道/模型的思考控件（由调用方按真实渠道类型 + 模型编辑页声明解析）。
+   * 缺省时适配器按自身 providerType 与模型 ID 自动识别。
+   */
+  thinkingControl?: ThinkingControl
   /** 工具定义列表（可选，启用 function calling） */
   tools?: ToolDefinition[]
   /** 工具续接消息（tool use 循环中，前一轮的 tool_use + tool_result） */

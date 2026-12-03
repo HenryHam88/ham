@@ -14,7 +14,7 @@
 
 import { randomUUID } from 'node:crypto'
 import type { WebContents } from 'electron'
-import { CHAT_IPC_CHANNELS } from '@proma/shared'
+import { CHAT_IPC_CHANNELS, resolveThinkingControl } from '@proma/shared'
 import type { ChatSendInput, ChatMessage, GenerateTitleInput, FileAttachment, ChatToolActivity } from '@proma/shared'
 import {
   getAdapter,
@@ -207,7 +207,7 @@ export async function sendMessage(
   const {
     conversationId, userMessage, channelId,
     modelId, systemMessage, contextLength, contextDividers, attachments,
-    thinkingEnabled, thinkingLevel, enabledToolIds,
+    thinkingEnabled, thinkingLevel, thinkingBudget, enabledToolIds,
   } = input
 
   // 1. 查找渠道
@@ -279,6 +279,12 @@ export async function sendMessage(
 
   try {
     // 7. 获取适配器
+    // 思考控件按真实渠道类型 + 模型编辑页声明解析（OpenAIAdapter 被通义/豆包/智谱共用，不能靠适配器自己猜）
+    const thinkingControl = resolveThinkingControl({
+      provider: channel.provider,
+      modelId,
+      config: channel.models.find((m) => m.id === modelId)?.thinking,
+    })
     const adapter = getAdapter(channel.provider)
 
     // 8. 从工具注册表获取启用的工具
@@ -396,6 +402,8 @@ export async function sendMessage(
         readImageAttachments: getImageAttachmentData,
         thinkingEnabled,
         thinkingLevel,
+        thinkingBudget,
+        thinkingControl,
         tools,
         serverTools,
         replayServerBlocks,
@@ -502,6 +510,8 @@ export async function sendMessage(
         readImageAttachments: getImageAttachmentData,
         thinkingEnabled,
         thinkingLevel,
+        thinkingBudget,
+        thinkingControl,
         // 不传客户端 tools，强制模型生成文本回复而非继续调用工具（续接含服务端块时仍声明服务端工具）
         serverTools: continuationMessages.some((m) => m.role === 'assistant' && m.serverBlocks) ? serverTools : undefined,
         replayServerBlocks,

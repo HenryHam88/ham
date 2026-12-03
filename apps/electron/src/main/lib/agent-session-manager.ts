@@ -27,8 +27,6 @@ import {
   getProjectFilesPath,
   listAgentWorkspaces,
 } from './agent-workspace-manager'
-import { resolvePiThinkingLevel } from './agent-thinking-level'
-import { getSettings } from './settings-service'
 import type {
   AgentSessionMeta,
   AgentMessage,
@@ -409,9 +407,6 @@ export function createAgentSession(
   const index = readIndex()
   const now = Date.now()
 
-  const settings = getSettings()
-  const defaultThinkingLevel = settings.defaultOpenAIThinkingLevel
-    ?? resolvePiThinkingLevel(settings, undefined, 'openai-codex')
   const meta: AgentSessionMeta = {
     id: randomUUID(),
     title: title || '新 Agent 会话',
@@ -422,8 +417,8 @@ export function createAgentSession(
     sessionWorkbenchLayout: workspaceId ? sessionWorkbenchLayout ?? 'root' : undefined,
     // 仅由会话入口显式创建的临时输入会话设置；必须跨重启保留。
     isDraft: isDraft || undefined,
-    // 新会话继承已持久化的全局思考偏好，之后仍可按会话单独调整。
-    reasoningLevel: defaultThinkingLevel,
+    // 不在创建时冻结思考档位：未显式选择前，每轮按「模型默认 > 全局默认 > 模型内置默认」解析，
+    // 这样换模型 / 改默认都能生效；用户在会话里显式选择后才写 reasoningLevel，且不会被默认值弹回。
     createdAt: now,
     updatedAt: now,
   }
@@ -610,7 +605,7 @@ export function getAgentSessionSDKMessages(id: string): SDKMessage[] {
  */
 export function updateAgentSessionMeta(
   id: string,
-  updates: Partial<Pick<AgentSessionMeta, 'title' | 'channelId' | 'modelId' | 'sdkSessionId' | 'piSessionFile' | 'piEntryBindings' | 'codexFastMode' | 'reasoningLevel' | 'openAIThinkingLevel' | 'workspaceId' | 'activeWorktree' | 'pinned' | 'starred' | 'archived' | 'isDraft' | 'attachedDirectories' | 'attachedFiles' | 'forkSourceDir' | 'explorationParentSessionId' | 'explorationSourceMessageId' | 'explorationSourceLabel' | 'explorationTitleInitializedAt' | 'stoppedByUser' | 'permissionMode' | 'completedButUnconfirmed' | 'sourceAutomationId' | 'automationGraduated' | 'parentSessionId' | 'rootSessionId' | 'sourceDelegationId' | 'delegationRole' | 'delegationStatus' | 'delegationDepth' | 'delegationGoal'>>,
+  updates: Partial<Pick<AgentSessionMeta, 'title' | 'channelId' | 'modelId' | 'sdkSessionId' | 'piSessionFile' | 'piEntryBindings' | 'codexFastMode' | 'reasoningLevel' | 'reasoningBudget' | 'openAIThinkingLevel' | 'workspaceId' | 'activeWorktree' | 'pinned' | 'starred' | 'archived' | 'isDraft' | 'attachedDirectories' | 'attachedFiles' | 'forkSourceDir' | 'explorationParentSessionId' | 'explorationSourceMessageId' | 'explorationSourceLabel' | 'explorationTitleInitializedAt' | 'stoppedByUser' | 'permissionMode' | 'completedButUnconfirmed' | 'sourceAutomationId' | 'automationGraduated' | 'parentSessionId' | 'rootSessionId' | 'sourceDelegationId' | 'delegationRole' | 'delegationStatus' | 'delegationDepth' | 'delegationGoal'>>,
 ): AgentSessionMeta {
   const index = readIndex()
   const idx = index.sessions.findIndex((s) => s.id === id)

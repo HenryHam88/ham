@@ -36,6 +36,7 @@ import type {
   ContinuationMessage,
 } from './types.ts'
 import { resolveAnthropicMessagesUrl } from './url-utils.ts'
+import { applyChatThinking, resolveChatThinking } from './thinking-request.ts'
 import { detectThinkingCapability } from './thinking-capability.ts'
 import { getPromaUserAgent } from './user-agent.ts'
 
@@ -324,57 +325,26 @@ export class AnthropicAdapter implements ProviderAdapter {
   buildStreamRequest(input: StreamRequestInput): ProviderRequest {
     const url = this.resolveMessagesUrl(input.baseUrl)
     const messages = toAnthropicMessages(input)
-    const capability = detectThinkingCapability(this.providerType, input.modelId)
+    const thinking = resolveChatThinking(input, this.providerType)
 
-    // manual 模式：budget_tokens 必须 < max_tokens，所以开启时放大上限
-    // adaptive / effort-based 模式：max_tokens 作为「思考+回答」的总硬上限，给充足空间
-    const manualThinkingBudget = 16384
-    let maxTokens: number
-    if (this.providerType === 'minimax') {
-      maxTokens = 2048
-    } else if (!input.thinkingEnabled) {
-      maxTokens = 8192
-    } else if (capability.mode === 'manual-only') {
-      maxTokens = manualThinkingBudget + 16384
-    } else {
-      maxTokens = 32000
-    }
+    // 基础上限：思考开启时由 applyChatThinking 按协议放大
+    // （旧版 budget：预算 + 16K 回答；adaptive / DeepSeek effort：32K 总上限）
+    const baseMaxTokens = this.providerType === 'minimax' ? 2048 : 8192
 
-    const body: Record<string, unknown> = {
+    let body: Record<string, unknown> = {
       model: input.modelId,
-      max_tokens: maxTokens,
+      max_tokens: baseMaxTokens,
       messages,
       stream: true,
     }
 
-    // 根据模型能力选择思考协议
-    // - adaptive-only / adaptive-preferred：发 { type: 'adaptive', display: 'summarized' }
-    //   （Opus 4.7 的 display 默认是 'omitted'，需显式 'summarized' 才能收到 thinking 文本流）
-    // - manual-only：发旧版 { type: 'enabled', budget_tokens }
-    // - effort-based-max（DeepSeek v4 系列）：{type: 'enabled'} + output_config.effort='max'
-    //   DeepSeek v4 默认就开启思考，所以关闭时必须显式 {type: 'disabled'}
-    if (capability.mode === 'effort-based-max') {
-      if (input.thinkingEnabled) {
-        body.thinking = { type: 'enabled' }
-        body.output_config = { effort: 'max' }
-      } else {
-        body.thinking = { type: 'disabled' }
-      }
-    } else if (input.thinkingEnabled) {
-      if (capability.mode === 'adaptive-only' || capability.mode === 'adaptive-preferred') {
-        body.thinking = {
-          type: 'adaptive',
-          display: 'summarized',
-        }
-        if (capability.effort) {
-          body.output_config = { effort: capability.effort }
-        }
-      } else if (capability.mode === 'manual-only') {
-        body.thinking = {
-          type: 'enabled',
-          budget_tokens: manualThinkingBudget,
-        }
-      }
+    // 思考参数（数据驱动，见 @proma/shared thinking-control）：
+    // - Claude 4.6+ / Kimi K3 / GLM：{ type: 'adaptive', display: 'summarized' } + output_config.effort
+    // - Claude 3.7 / 4.x：{ type: 'enabled', budget_tokens }
+    // - DeepSeek V4：{ type: 'enabled' } + output_config.effort；关闭时显式 { type: 'disabled' }
+    // - Kimi / 智谱 Coding / MiniMax / Token Plan：不发 thinking 字段
+    if (this.providerType !== 'minimax') {
+      body = applyChatThinking(body, thinking)
     }
 
     if (input.systemMessage) {
@@ -392,7 +362,7 @@ export class AnthropicAdapter implements ProviderAdapter {
 
     // 工具续接消息
     if (input.continuationMessages && input.continuationMessages.length > 0) {
-      appendContinuationMessages(messages, input.continuationMessages, !!input.thinkingEnabled)
+      appendContinuationMessages(messages, input.continuationMessages, thinking.active)
     }
 
     const requestBody = JSON.stringify(body)

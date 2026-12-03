@@ -33,7 +33,9 @@ import { useConversationIdOptional } from '@/contexts/session-context'
 import { inputToolbarControlHeightClass } from '@/components/ai-elements/input-toolbar-styles'
 import { getModelLogo, getChannelLogo, DefaultLogo } from '@/lib/model-logo'
 import { cn } from '@/lib/utils'
-import type { Channel, ModelOption, ProviderType } from '@proma/shared'
+import { formatThinkingShortLabel, isThinkingActive, type Channel, type ModelOption, type ProviderType, type ThinkingControl, type ThinkingSelection } from '@proma/shared'
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
+import { ThinkingDepthPanel } from './ThinkingDepthPanel'
 import { ChannelPlanQuotaBadge } from './ChannelPlanQuotaBadge'
 import { getModelSelectorOptionVisualState } from './model-selector-visual-state'
 
@@ -124,6 +126,25 @@ interface ModelSelectorProps {
   excludedProviders?: readonly ProviderType[]
   /** 是否使用全局 modelSelectorOpenAtom 控制打开状态（用于外部拉起，如错误提示按钮） */
   useSharedOpenState?: boolean
+  /** 合并的思考深度控制：提供时触发按钮显示「模型 · 深度」，手机上改为底部面板 */
+  thinking?: ModelSelectorThinking
+  /** 外部受控的打开状态（例如工具栏 🧠 按钮也要打开同一个面板） */
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
+  /** 打开时定位到哪一部分 */
+  focusSection?: 'models' | 'thinking'
+}
+
+export interface ModelSelectorThinking {
+  control: ThinkingControl | undefined
+  selection: ThinkingSelection | undefined
+  onChange: (selection: ThinkingSelection) => void
+  /** 新会话默认档位说明 */
+  defaultHint?: string
+  /** 正在运行，选择本轮结束后生效 */
+  deferred?: boolean
+  /** 清除本会话的显式选择（跟随默认）；未提供则不显示 */
+  onReset?: () => void
 }
 
 export function ModelSelector({
@@ -134,6 +155,10 @@ export function ModelSelector({
   showChannelInTrigger = false,
   excludedProviders,
   useSharedOpenState = false,
+  thinking,
+  open: controlledOpen,
+  onOpenChange: controlledOnOpenChange,
+  focusSection = 'models',
 }: ModelSelectorProps = {}): React.ReactElement {
   const [conversationModel, setConversationModel] = useConversationModelOptional()
   const conversationId = useConversationIdOptional()
@@ -144,8 +169,16 @@ export function ModelSelector({
   const setChannels = useSetAtom(channelsAtom)
   const [localOpen, setLocalOpen] = React.useState(false)
   const [sharedOpen, setSharedOpen] = useAtom(modelSelectorOpenAtom)
-  const open = useSharedOpenState ? sharedOpen : localOpen
-  const setOpen = useSharedOpenState ? setSharedOpen : setLocalOpen
+  const open = controlledOpen ?? (useSharedOpenState ? sharedOpen : localOpen)
+  const setOpen = controlledOnOpenChange ?? (useSharedOpenState ? setSharedOpen : setLocalOpen)
+  const thinkingSectionRef = React.useRef<HTMLDivElement>(null)
+
+  // 从 🧠 按钮打开时滚动到思考深度部分
+  React.useEffect(() => {
+    if (!open || focusSection !== 'thinking') return
+    const timer = window.setTimeout(() => thinkingSectionRef.current?.scrollIntoView({ block: 'nearest' }), 60)
+    return () => window.clearTimeout(timer)
+  }, [open, focusSection])
   const [tooltipOpen, setTooltipOpen] = React.useState(false)
   const [search, setSearch] = React.useState('')
 
@@ -232,10 +265,15 @@ export function ModelSelector({
   }, [displayModelInfo, open])
 
   /** 选择模型并持久化到当前对话 */
+  /** 合并面板（手机底部面板）里选完模型保持打开，便于接着调整思考深度 */
+  const closeAfterSelect = (): void => {
+    if (!(thinking && isNarrowViewport())) setOpen(false)
+  }
+
   const handleSelect = (option: ModelOption): void => {
     if (onModelSelect) {
       onModelSelect(option)
-      setOpen(false)
+      closeAfterSelect()
       return
     }
 
@@ -244,7 +282,7 @@ export function ModelSelector({
       setConversationModel({ channelId: option.channelId, modelId: option.modelId })
     }
     setGlobalModel({ channelId: option.channelId, modelId: option.modelId })
-    setOpen(false)
+    closeAfterSelect()
 
     // 将模型/渠道选择保存到当前对话元数据
     if (conversationId) {
@@ -285,68 +323,31 @@ export function ModelSelector({
     )
   }
 
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      {/* 触发按钮 */}
-      <Tooltip
-        open={tooltipOpen}
-        onOpenChange={(nextOpen) => setTooltipOpen(nextOpen && !open && Boolean(displayModelInfo))}
-      >
-        <TooltipTrigger asChild>
-          <PopoverTrigger asChild>
-            <button
-              type="button"
-              className={cn(
-                'model-selector-trigger flex items-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground transition-colors',
-                'hover:bg-accent hover:text-foreground focus:outline-none focus-visible:bg-accent focus-visible:text-foreground',
-                inputToolbarControlHeightClass,
-              )}
-            >
-              {displayModelInfo ? (
-                <img
-                  src={getModelLogo(displayModelInfo.modelId, displayModelInfo.provider)}
-                  alt={displayModelInfo.modelName}
-                  className="size-4 shrink-0 rounded object-cover"
-                />
-              ) : (
-                <Cpu className="size-3.5 shrink-0" />
-              )}
-              <span className="min-w-0 max-w-[200px] truncate">
-                {displayModelInfo
-                  ? (showChannelInTrigger && !isNarrowViewport() ? `${displayModelInfo.channelName} · ${displayModelInfo.modelName}` : displayModelInfo.modelName)
-                  : '选择模型'}
-              </span>
-              <ChevronDown className="size-3 shrink-0" />
-            </button>
-          </PopoverTrigger>
-        </TooltipTrigger>
-        <TooltipContent side="top">渠道：{displayModelInfo?.channelName}</TooltipContent>
-      </Tooltip>
+  const thinkingControl = thinking?.control
+  const thinkingShortLabel = thinkingControl ? formatThinkingShortLabel(thinkingControl, thinking?.selection) : undefined
+  const thinkingActive = thinkingControl ? isThinkingActive(thinkingControl, thinking?.selection?.level) : false
+  const useSheet = Boolean(thinking) && isNarrowViewport()
+  const modelLabel = displayModelInfo
+    ? (showChannelInTrigger && !isNarrowViewport() ? `${displayModelInfo.channelName} · ${displayModelInfo.modelName}` : displayModelInfo.modelName)
+    : '选择模型'
 
-      {/* 模型选择 Popover — 锚定触发按钮，向上展开（end 对齐，内容向左上延伸）。
-          宽度优先让模型名称完整显示，并在窄窗口内保留 12px 的安全边距。 */}
-      <PopoverContent
-        side="top"
-        align="end"
-        sideOffset={8}
-        collisionPadding={12}
-        className="w-[min(400px,calc(100vw-24px))] p-0"
-        aria-label="选择模型"
-      >
-        {/* 搜索栏 */}
-        <div className="flex items-center gap-2 px-3.5 py-2.5 border-b border-border/60">
-          <Search className="size-4 text-muted-foreground/60 flex-shrink-0" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            onKeyDown={handleSearchKeyDown}
-            placeholder="搜索模型..."
-            className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground/50"
-            autoFocus
-          />
-        </div>
+  const searchBar = (
+    <div className="flex items-center gap-2 px-3.5 py-2.5 border-b border-border/60">
+      <Search className="size-4 text-muted-foreground/60 flex-shrink-0" />
+      <input
+        type="text"
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        onKeyDown={handleSearchKeyDown}
+        placeholder="搜索模型..."
+        className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground/50"
+        autoFocus={!useSheet && focusSection !== 'thinking'}
+      />
+    </div>
+  )
 
+  const modelList = (
+    <>
         {/* 模型列表 */}
         <div className="max-h-[min(360px,55vh)] overflow-y-auto scrollbar-thin">
           {filteredGrouped.size === 0 ? (
@@ -397,6 +398,7 @@ export function ModelSelector({
                           }}
                           type="button"
                           aria-pressed={isSelected}
+                          data-pm-model-option={`${option.channelId}:${option.modelId}`}
                           onClick={() => handleSelect(option)}
                           onMouseEnter={() => setHighlightIndex(currentFlatIndex)}
                           className={cn(
@@ -428,6 +430,129 @@ export function ModelSelector({
             })()
           )}
         </div>
+    </>
+  )
+
+  const thinkingPanel = thinking && thinkingControl && thinkingControl.kind !== 'none' ? (
+    <div ref={thinkingSectionRef} className="border-t border-border/60">
+      <ThinkingDepthPanel
+        control={thinkingControl}
+        selection={thinking.selection}
+        onChange={thinking.onChange}
+        defaultHint={thinking.defaultHint}
+        deferred={thinking.deferred}
+        onReset={thinking.onReset}
+        className="pb-1.5"
+      />
+    </div>
+  ) : thinking && thinkingControl?.kind === 'none' ? (
+    <p className="border-t border-border/60 px-4 py-3 text-xs text-muted-foreground" data-pm-thinking-unsupported="">
+      此模型不支持调节思考深度。自定义 / 中转渠道的模型可在 设置 › 模型配置 › 编辑 里声明或检测。
+    </p>
+  ) : null
+
+  const triggerButton = (
+    <button
+      type="button"
+      data-pm-model-trigger=""
+      aria-label={thinkingShortLabel ? `模型：${displayModelInfo?.modelName ?? '未选择'}，思考：${thinkingShortLabel}` : undefined}
+      className={cn(
+        'model-selector-trigger flex items-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground transition-colors',
+        'hover:bg-accent hover:text-foreground focus:outline-none focus-visible:bg-accent focus-visible:text-foreground',
+        inputToolbarControlHeightClass,
+      )}
+      onClick={useSheet ? () => setOpen(true) : undefined}
+    >
+      {displayModelInfo ? (
+        <img
+          src={getModelLogo(displayModelInfo.modelId, displayModelInfo.provider)}
+          alt={displayModelInfo.modelName}
+          className="size-4 shrink-0 rounded object-cover"
+        />
+      ) : (
+        <Cpu className="size-3.5 shrink-0" />
+      )}
+      <span className="min-w-0 max-w-[200px] truncate max-[599px]:max-w-[26vw]">{modelLabel}</span>
+      {thinkingShortLabel ? (
+        <span
+          data-pm-thinking-label=""
+          className={cn('flex shrink-0 items-center gap-0.5 whitespace-nowrap', thinkingActive ? 'text-primary' : 'text-muted-foreground/80')}
+        >
+          <span aria-hidden="true" className="text-muted-foreground/60">·</span>
+          {thinkingShortLabel}
+        </span>
+      ) : null}
+      <ChevronDown className="size-3 shrink-0" />
+    </button>
+  )
+
+  if (useSheet) {
+    return (
+      <Sheet open={open} onOpenChange={setOpen}>
+        {triggerButton}
+        <SheetContent
+          side="bottom"
+          hideClose
+          className="pm-action-sheet pm-model-thinking-sheet flex max-h-[88dvh] flex-col gap-0 rounded-t-2xl p-0"
+          aria-describedby={undefined}
+          onOpenAutoFocus={(e) => e.preventDefault()}
+          data-pm-model-sheet=""
+        >
+          <div className="mx-auto mb-1 mt-2 h-1 w-10 shrink-0 rounded-full bg-muted-foreground/30" aria-hidden="true" />
+          <div className="flex shrink-0 items-center justify-between px-4 pb-1 pt-1">
+            <SheetTitle className="text-base">模型与思考</SheetTitle>
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="rounded-md px-2.5 py-1 text-sm font-medium text-primary hover:bg-accent"
+              data-pm-model-sheet-done=""
+            >
+              完成
+            </button>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2">
+            {searchBar}
+            <div className={cn('overflow-y-auto scrollbar-thin', thinkingControl && thinkingControl.kind !== 'none' ? 'max-h-[34dvh]' : 'max-h-[60dvh]')} data-pm-model-list="">
+              {modelList}
+            </div>
+            {thinkingPanel}
+          </div>
+        </SheetContent>
+      </Sheet>
+    )
+  }
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      {/* 触发按钮 */}
+      <Tooltip
+        open={tooltipOpen}
+        onOpenChange={(nextOpen) => setTooltipOpen(nextOpen && !open && Boolean(displayModelInfo))}
+      >
+        <TooltipTrigger asChild>
+          <PopoverTrigger asChild>
+            {triggerButton}
+          </PopoverTrigger>
+        </TooltipTrigger>
+        <TooltipContent side="top">渠道：{displayModelInfo?.channelName}</TooltipContent>
+      </Tooltip>
+
+      {/* 模型选择 Popover — 锚定触发按钮，向上展开（end 对齐，内容向左上延伸）。
+          宽度优先让模型名称完整显示，并在窄窗口内保留 12px 的安全边距。 */}
+      <PopoverContent
+        side="top"
+        align="end"
+        sideOffset={8}
+        collisionPadding={12}
+        className="w-[min(400px,calc(100vw-24px))] p-0"
+        aria-label={thinkingPanel ? '选择模型与思考深度' : '选择模型'}
+        data-pm-model-popover=""
+      >
+        {searchBar}
+        <div className={cn('overflow-y-auto scrollbar-thin', thinkingPanel ? 'max-h-[min(260px,36vh)]' : 'max-h-[min(360px,55vh)]')}>
+          {modelList}
+        </div>
+        {thinkingPanel}
       </PopoverContent>
     </Popover>
   )

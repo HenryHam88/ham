@@ -169,6 +169,10 @@ export interface ConversationMeta {
   pinned?: boolean
   /** 是否已归档 */
   archived?: boolean
+  /** 本对话显式选择的思考档位（缺省 = 跟随模型 / 全局默认） */
+  thinkingLevel?: import('./agent').AgentThinkingLevel
+  /** 本对话显式选择的思考预算（仅 Token 预算类模型） */
+  thinkingBudget?: number
   /** 创建时间戳 */
   createdAt: number
   /** 更新时间戳 */
@@ -239,6 +243,8 @@ export interface ChatSendInput {
   thinkingEnabled?: boolean
   /** 用户选择的思考深度；具体模型会在 provider adapter 内安全归一化。 */
   thinkingLevel?: AgentThinkingLevel
+  /** Token 预算类模型的思考预算 */
+  thinkingBudget?: number
   /** 本次请求启用的工具 ID 列表（由前端工具选择器决定） */
   enabledToolIds?: string[]
 }
@@ -389,6 +395,8 @@ export const CHAT_IPC_CHANNELS = {
   DELETE_CONVERSATION: 'chat:delete-conversation',
   /** 更新对话使用的模型/渠道 */
   UPDATE_MODEL: 'chat:update-conversation-model',
+  /** 更新对话的思考档位 / 预算（按对话持久化） */
+  UPDATE_THINKING: 'chat:update-conversation-thinking',
 
   // 消息发送
   /** 发送消息（触发 AI 流式响应） */

@@ -17,7 +17,7 @@ import * as React from 'react'
 import { unstable_batchedUpdates } from 'react-dom'
 import { useAtom, useAtomValue, useSetAtom, useStore } from 'jotai'
 import { toast } from 'sonner'
-import { CornerDownLeft, Square, Settings, X, Copy, Check, Brain, Sparkles, ListTodo, Paperclip } from 'lucide-react'
+import { CornerDownLeft, Square, Settings, X, Copy, Check, Sparkles, ListTodo, Paperclip } from 'lucide-react'
 import { AgentMessages, type AgentHistoryQuoteNavigationRequest } from './AgentMessages'
 import { AgentHeader } from './AgentHeader'
 import { AgentMessageQueue } from './AgentMessageQueue'
@@ -48,14 +48,11 @@ import {
   inputToolbarDisabledButtonClass,
   inputToolbarSendButtonClass,
 } from '@/components/ai-elements/input-toolbar-styles'
-import { preventHoverPopoverFocusRestore } from '@/components/ai-elements/input-toolbar-popover-focus'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { Switch } from '@/components/ui/switch'
-import { Slider } from '@/components/ui/slider'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -108,8 +105,6 @@ import {
   workspaceAttachedDirectoriesMapAtom,
   workspaceAttachedFilesMapAtom,
   liveMessagesMapAtom,
-  agentThinkingAtom,
-  agentEffortAtom,
   stoppedByUserSessionsAtom,
   agentPlanModeSessionsAtom,
   agentPermissionModeMapAtom,
@@ -132,8 +127,12 @@ import { useOpenSession } from '@/hooks/useOpenSession'
 import { draftSessionIdsAtom } from '@/atoms/draft-session-atoms'
 import { sendWithCmdEnterAtom } from '@/atoms/shortcut-atoms'
 import { useOpenPreview } from '@/components/diff/preview-opener'
-import type { AgentDeferredQueueMessageInput, AgentSendInput, AgentPendingFile, AgentThinkingLevel, FileDialogLargeFile, FileDialogResult, ModelOption, ReasoningCapability, SDKMessage, SDKUserMessage } from '@proma/shared'
-import { inferContextWindow, inferReasoningTransport, isCodexFastModeSupportedModel, MAX_ATTACHMENT_SIZE, normalizeReasoningCapabilityLevel, normalizeReasoningLevel, resolveReasoningCapability, resolveReasoningProfile } from '@proma/shared'
+import type { AgentDeferredQueueMessageInput, AgentSendInput, AgentPendingFile, FileDialogLargeFile, FileDialogResult, ModelOption, SDKMessage, ThinkingSelection, SDKUserMessage } from '@proma/shared'
+import { formatThinkingShortLabel, inferContextWindow, isCodexFastModeSupportedModel, isThinkingAdjustable, MAX_ATTACHMENT_SIZE, resolveEffectiveThinking } from '@proma/shared'
+import { agentDefaultThinkingLevelAtom } from '@/atoms/thinking-atoms'
+import { useAgentThinkingControl, useThinkingStepDownOnModelSwitch } from '@/hooks/useThinkingControl'
+import { findChannelModel, getModelThinkingConfig, saveSessionThinking } from '@/lib/thinking-api'
+import { ThinkingToolbarButton } from '@/components/chat/ThinkingToolbarButton'
 import { fileToBase64, formatFileNames, getFileParentPath } from '@/lib/file-utils'
 import { getFilePanelDragData, INSERT_FILE_MENTION_EVENT, type FilePanelDragItem } from '@/lib/file-panel-drag'
 import {
@@ -306,151 +305,6 @@ function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
-// ===== 思考模式 Hover Popover =====
-
-const OPENAI_THINKING_LEVELS = ['off', 'low', 'medium', 'high', 'xhigh', 'max'] as const satisfies readonly AgentThinkingLevel[]
-const OPENAI_STANDARD_THINKING_LEVELS = OPENAI_THINKING_LEVELS.slice(0, -1)
-type OpenAIThinkingLevel = AgentThinkingLevel
-const OPENAI_THINKING_LABELS: Record<OpenAIThinkingLevel, string> = {
-  off: '关闭',
-  minimal: '最小',
-  low: '低',
-  medium: '中',
-  high: '高',
-  xhigh: '极高',
-  max: '最大',
-}
-
-function normalizeOpenAIThinkingLevel(
-  level: AgentThinkingLevel | undefined,
-  levels: readonly OpenAIThinkingLevel[],
-): OpenAIThinkingLevel {
-  if (level === 'minimal') return 'low'
-  // max 会话设置在切到非 GPT-5.6 时由主进程降级为 xhigh；UI 同步展示有效档位。
-  if (level === 'max' && !levels.includes('max')) return 'xhigh'
-  return levels.includes(level as OpenAIThinkingLevel) ? level as OpenAIThinkingLevel : 'off'
-}
-
-interface CodexThinkingConfig {
-  thinkingLevel: AgentThinkingLevel
-  levels: readonly OpenAIThinkingLevel[]
-  onThinkingLevelChange: (level: AgentThinkingLevel) => void
-}
-
-interface AgentThinkingPopoverProps {
-  agentThinking: import('@proma/shared').ThinkingConfig | undefined
-  onToggle: () => void
-  codexConfig?: CodexThinkingConfig
-}
-
-function AgentThinkingPopover({ agentThinking, onToggle, codexConfig }: AgentThinkingPopoverProps): React.ReactElement {
-  const [open, setOpen] = React.useState(false)
-  const hoverTimeout = React.useRef<ReturnType<typeof setTimeout> | null>(null)
-  const popoverReceivedFocusRef = React.useRef(false)
-  const isCodex = Boolean(codexConfig)
-  const thinkingLevels = codexConfig?.levels ?? OPENAI_STANDARD_THINKING_LEVELS
-  const normalizedLevel = normalizeOpenAIThinkingLevel(
-    codexConfig?.thinkingLevel,
-    thinkingLevels,
-  )
-  const supportsThinkingToggle = thinkingLevels.includes('off')
-  const isEnabled = isCodex ? !supportsThinkingToggle || normalizedLevel !== 'off' : agentThinking?.type === 'adaptive'
-  const sliderPosition = thinkingLevels.indexOf(normalizedLevel)
-
-  const handleMouseEnter = React.useCallback(() => {
-    if (hoverTimeout.current) clearTimeout(hoverTimeout.current)
-    setOpen(true)
-  }, [])
-
-  const handleMouseLeave = React.useCallback(() => {
-    hoverTimeout.current = setTimeout(() => setOpen(false), 150)
-  }, [])
-
-  React.useEffect(() => {
-    return () => {
-      if (hoverTimeout.current) clearTimeout(hoverTimeout.current)
-    }
-  }, [])
-
-  const handleButtonClick = (): void => {
-    if (codexConfig) {
-      if (!supportsThinkingToggle) return
-      codexConfig.onThinkingLevelChange(isEnabled ? 'off' : 'high')
-      return
-    }
-    onToggle()
-  }
-
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className={cn(inputToolbarButtonClass, isEnabled && inputToolbarActiveButtonClass)}
-          onClick={handleButtonClick}
-          onMouseEnter={handleMouseEnter}
-          onMouseLeave={handleMouseLeave}
-        >
-          <Brain className="size-5" />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent
-        side="top"
-        align="center"
-        sideOffset={8}
-        className="w-64 p-3"
-        onMouseEnter={handleMouseEnter}
-        onMouseLeave={handleMouseLeave}
-        onFocusCapture={() => {
-          popoverReceivedFocusRef.current = true
-        }}
-        onOpenAutoFocus={(e) => e.preventDefault()}
-        onCloseAutoFocus={(event) => {
-          preventHoverPopoverFocusRestore(event, popoverReceivedFocusRef.current)
-          popoverReceivedFocusRef.current = false
-        }}
-      >
-        <div className="flex flex-col gap-3">
-          {codexConfig ? (
-            <>
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between gap-4">
-                  <span className="text-xs font-medium text-foreground/80">思考深度</span>
-                  <span className="text-xs tabular-nums text-muted-foreground">
-                    {OPENAI_THINKING_LABELS[normalizedLevel]}
-                  </span>
-                </div>
-                <Slider
-                  value={[sliderPosition]}
-                  onValueChange={([position]) => codexConfig.onThinkingLevelChange(thinkingLevels[position!]!)}
-                  min={0}
-                  max={thinkingLevels.length - 1}
-                  step={1}
-                  aria-label="思考深度"
-                />
-                <div className="flex justify-between text-[10px] text-muted-foreground">
-                  {thinkingLevels.map((level) => <span key={level}>{OPENAI_THINKING_LABELS[level]}</span>)}
-                </div>
-              </div>
-            </>
-          ) : (
-            <div className="flex items-center justify-between gap-4">
-              <span className="text-xs text-foreground/70">思考模式</span>
-              <Switch
-                checked={isEnabled}
-                onCheckedChange={onToggle}
-                className="h-4 w-7 [&>span]:size-3 [&>span]:data-[state=checked]:translate-x-3"
-              />
-            </div>
-          )}
-        </div>
-      </PopoverContent>
-    </Popover>
-  )
-}
-
 interface AgentViewProps {
   sessionId: string
   /** 右侧临时 Agent Tab：保留完整对话与输入能力，但不重复渲染全局会话标题栏。 */
@@ -521,8 +375,6 @@ export function AgentView({ sessionId, embedded = false }: AgentViewProps): Reac
   const isLegacyTranscript = sessionMeta?.legacyTranscript?.continuationRequired === true
   const agentChannelId = sessionMetaChannelId ?? sessionChannelMap.get(sessionId) ?? defaultChannelId
   const agentModelId = sessionMetaModelId ?? sessionModelMap.get(sessionId) ?? defaultModelId
-  const [agentThinking, setAgentThinking] = useAtom(agentThinkingAtom)
-  const agentEffort = useAtomValue(agentEffortAtom)
   const setSettingsOpen = useSetAtom(settingsOpenAtom)
   const setModelSelectorOpen = useSetAtom(modelSelectorOpenAtom)
   const setDraftSessionIds = useSetAtom(draftSessionIdsAtom)
@@ -797,50 +649,34 @@ export function AgentView({ sessionId, embedded = false }: AgentViewProps): Reac
     && agentChannelProvider === 'openai-codex'
     && isCodexFastModeSupportedModel(agentModelId ?? undefined)
   const codexFastModeEnabled = isCodexFastModeAvailable && sessionMeta?.codexFastMode === true
-  const reasoningProfile = hasSessionMeta
-    ? resolveReasoningProfile({
-      modelId: agentModelId ?? undefined,
-      transport: inferReasoningTransport(agentChannelProvider),
+  // ===== 思考深度：会话显式选择 > 模型默认 > 全局默认 > 模型内置默认 =====
+  const agentDefaultThinkingLevel = useAtomValue(agentDefaultThinkingLevelAtom)
+  const agentThinkingKeyed = useAgentThinkingControl(globalChannels, agentChannelId, agentModelId, hasSessionMeta)
+  const agentThinkingControl = agentThinkingKeyed.control
+  const agentModelEntry = findChannelModel(globalChannels, agentChannelId, agentModelId).model
+  const agentModelThinkingDefault = getModelThinkingConfig(agentModelEntry)?.defaultLevel
+  const explicitReasoningLevel = sessionMeta?.reasoningLevel ?? sessionMeta?.openAIThinkingLevel
+  const explicitReasoningBudget = sessionMeta?.reasoningBudget
+  const thinkingSelection = React.useMemo(() => agentThinkingControl
+    ? resolveEffectiveThinking(agentThinkingControl, {
+      explicit: explicitReasoningLevel
+        ? { level: explicitReasoningLevel, ...(explicitReasoningBudget !== undefined && { budgetTokens: explicitReasoningBudget }) }
+        : undefined,
+      modelDefault: agentModelThinkingDefault,
+      globalDefault: agentDefaultThinkingLevel,
     })
-    : undefined
-  const reasoningCapabilityKey = `${agentChannelId ?? ''}:${agentModelId ?? ''}`
-  const [piReasoningCapability, setPiReasoningCapability] = React.useState<{
-    key: string
-    capability: ReasoningCapability | undefined
-  }>({ key: '', capability: undefined })
-  React.useEffect(() => {
-    if (!hasSessionMeta || !agentChannelId || !agentModelId) {
-      setPiReasoningCapability({ key: reasoningCapabilityKey, capability: undefined })
-      return
-    }
-
-    let cancelled = false
-    void window.electronAPI.getPiReasoningCapability(agentChannelId, agentModelId)
-      .then((capability) => {
-        if (!cancelled) setPiReasoningCapability({ key: reasoningCapabilityKey, capability })
-      })
-      .catch((error) => {
-        if (!cancelled) {
-          console.warn('[AgentView] 读取 Pi reasoning capability 失败:', error)
-          setPiReasoningCapability({ key: reasoningCapabilityKey, capability: undefined })
-        }
-      })
-    return () => { cancelled = true }
-  }, [agentChannelId, agentModelId, hasSessionMeta, reasoningCapabilityKey])
-
-  const effectiveReasoningCapability = piReasoningCapability.key === reasoningCapabilityKey
-    ? piReasoningCapability.capability ?? resolveReasoningCapability({ profile: reasoningProfile })
-    : resolveReasoningCapability({ profile: reasoningProfile })
-  const isSessionThinkingAvailable = Boolean(effectiveReasoningCapability)
-  const openAIThinkingLevels = effectiveReasoningCapability?.levels ?? OPENAI_STANDARD_THINKING_LEVELS
-  const fallbackOpenAIThinkingLevel: AgentThinkingLevel = agentEffort === 'max'
-    ? 'xhigh'
-    : agentEffort ?? (agentThinking?.type === 'adaptive' ? 'high' : 'off')
-  const persistedReasoningLevel = sessionMeta?.reasoningLevel ?? sessionMeta?.openAIThinkingLevel
-  const normalizedReasoningLevel = reasoningProfile
-    ? normalizeReasoningLevel(reasoningProfile, persistedReasoningLevel ?? fallbackOpenAIThinkingLevel)
-    : normalizeReasoningCapabilityLevel(effectiveReasoningCapability, persistedReasoningLevel ?? fallbackOpenAIThinkingLevel)
-  const openAIThinkingLevel = normalizedReasoningLevel ?? (persistedReasoningLevel ?? fallbackOpenAIThinkingLevel)
+    : undefined, [agentThinkingControl, explicitReasoningLevel, explicitReasoningBudget, agentModelThinkingDefault, agentDefaultThinkingLevel])
+  const thinkingDefaultHint = React.useMemo(() => {
+    if (!agentThinkingControl || !isThinkingAdjustable(agentThinkingControl)) return undefined
+    const fallback = resolveEffectiveThinking(agentThinkingControl, { modelDefault: agentModelThinkingDefault, globalDefault: agentDefaultThinkingLevel })
+    return formatThinkingShortLabel(agentThinkingControl, fallback)
+  }, [agentThinkingControl, agentModelThinkingDefault, agentDefaultThinkingLevel])
+  const isSessionThinkingAvailable = Boolean(agentThinkingControl && isThinkingAdjustable(agentThinkingControl))
+  const [modelPickerLocalOpen, setModelPickerLocalOpen] = React.useState(false)
+  const [sharedModelPickerOpen, setSharedModelPickerOpen] = useAtom(modelSelectorOpenAtom)
+  const modelPickerOpen = embedded ? modelPickerLocalOpen : sharedModelPickerOpen
+  const setModelPickerOpen = embedded ? setModelPickerLocalOpen : setSharedModelPickerOpen
+  const [modelPickerFocus, setModelPickerFocus] = React.useState<'models' | 'thinking'>('models')
 
   // Pi runtime supports all protocols, so any enabled channel with an enabled model is available.
   const hasAvailableModel = React.useMemo(
@@ -1985,34 +1821,42 @@ export function AgentView({ sessionId, embedded = false }: AgentViewProps): Reac
     }
   }, [backgroundWaiting, codexFastModeEnabled, isCodexFastModeAvailable, sessionId, sessionMeta, setAgentSessions, streaming])
 
-  const updateReasoningLevel = React.useCallback(async (thinkingLevel: AgentThinkingLevel): Promise<void> => {
+  // 连续拖动预算滑杆会发出多次保存；只采用最后一次请求的返回值，避免旧响应把选择「弹回去」。
+  const thinkingSaveSeqRef = React.useRef(0)
+  const updateThinkingSelection = React.useCallback(async (selection: ThinkingSelection | null): Promise<void> => {
     if (!isSessionThinkingAvailable || !sessionMeta) return
 
     const reasoningLevelSwitchDeferred = streaming || backgroundWaiting
     const previousSessionMeta = sessionMeta
+    const seq = ++thinkingSaveSeqRef.current
     setAgentSessions((prev) => prev.map((item) => (
-      item.id === sessionId ? { ...item, reasoningLevel: thinkingLevel, updatedAt: Date.now() } : item
+      item.id === sessionId
+        ? { ...item, reasoningLevel: selection?.level, reasoningBudget: selection?.budgetTokens, openAIThinkingLevel: selection ? item.openAIThinkingLevel : undefined, updatedAt: Date.now() }
+        : item
     )))
 
     try {
-      const updated = await window.electronAPI.updateSessionReasoningLevel(sessionId, thinkingLevel)
+      const updated = await saveSessionThinking(sessionId, selection)
+      if (seq !== thinkingSaveSeqRef.current) return
       setAgentSessions((prev) => prev.map((item) => item.id === sessionId ? updated : item))
-
-      try {
-        await window.electronAPI.updateSettings({ defaultOpenAIThinkingLevel: thinkingLevel })
-      } catch (error) {
-        console.error('[AgentView] 保存 OpenAI 默认思考深度失败:', error)
-        toast.error('默认思考深度保存失败', { description: getErrorMessage(error) })
-      }
       if (reasoningLevelSwitchDeferred) {
-        toast.info('思考强度已切换，本轮结束后生效', { id: `agent-reasoning-level-deferred-${sessionId}` })
+        toast.info('思考深度已切换，本轮结束后生效', { id: `agent-reasoning-level-deferred-${sessionId}` })
       }
     } catch (error) {
-      console.error('[AgentView] 更新 OpenAI 思考深度失败:', error)
+      console.error('[AgentView] 更新思考深度失败:', error)
+      if (seq !== thinkingSaveSeqRef.current) return
       setAgentSessions((prev) => prev.map((item) => item.id === sessionId ? previousSessionMeta : item))
       toast.error('思考深度切换失败', { description: getErrorMessage(error) })
     }
   }, [backgroundWaiting, isSessionThinkingAvailable, sessionId, sessionMeta, setAgentSessions, streaming])
+
+  // 换模型：显式档位在新模型上不可用时就近向下取并提示
+  useThinkingStepDownOnModelSwitch({
+    keyed: agentThinkingKeyed,
+    modelName: agentModelEntry?.name ?? agentModelId ?? undefined,
+    explicitLevel: explicitReasoningLevel,
+    onStepDown: (level) => { void updateThinkingSelection({ level }) },
+  })
 
   /** 构建 externalSelectedModel 给 ModelSelector */
   const computedSelectedModel = React.useMemo(() => {
@@ -2830,26 +2674,19 @@ export function AgentView({ sessionId, embedded = false }: AgentViewProps): Reac
       ),
     }] : []),
     { key: 'permission-mode', pinned: true, node: <PermissionModeSelector sessionId={sessionId} /> },
-    {
+    ...(agentThinkingControl && agentThinkingControl.kind !== 'none' ? [{
       key: 'thinking',
       node: (
-        <AgentThinkingPopover
-          agentThinking={agentThinking}
-          onToggle={() => {
-            const next = agentThinking?.type === 'adaptive'
-              ? { type: 'disabled' as const }
-              : { type: 'adaptive' as const }
-            setAgentThinking(next)
-            window.electronAPI.updateSettings({ agentThinking: next })
+        <ThinkingToolbarButton
+          control={agentThinkingControl}
+          selection={thinkingSelection}
+          onOpen={() => {
+            setModelPickerFocus('thinking')
+            setModelPickerOpen(true)
           }}
-          codexConfig={isSessionThinkingAvailable ? {
-            thinkingLevel: openAIThinkingLevel,
-            levels: openAIThinkingLevels,
-            onThinkingLevelChange: (level) => { void updateReasoningLevel(level) },
-          } : undefined}
         />
       ),
-    },
+    }] : []),
     ...(IS_ANDROID_LOCAL ? [] : [{ key: 'speech', node: <SpeechButton className={inputToolbarButtonClass} voiceInputId={agentVoiceInputId} /> }]),
     {
       key: 'attach-content',
@@ -2882,14 +2719,11 @@ export function AgentView({ sessionId, embedded = false }: AgentViewProps): Reac
     isCodexFastModeAvailable,
     codexFastModeEnabled,
     handleCodexFastModeChange,
-    isSessionThinkingAvailable,
-    openAIThinkingLevel,
-    openAIThinkingLevels,
-    updateReasoningLevel,
+    agentThinkingControl,
+    thinkingSelection,
+    setModelPickerOpen,
     backgroundWaiting,
     sessionId,
-    agentThinking,
-    setAgentThinking,
     streaming,
     handleAttachContent,
     addDialogFilesAsAttachments,
@@ -2953,6 +2787,20 @@ export function AgentView({ sessionId, embedded = false }: AgentViewProps): Reac
           // 全局打开状态只供主会话的“选择模型”引导使用；右侧嵌入会话必须保持独立，
           // 否则任一触发器打开时会同时挂载两侧的 Popover，遮挡并阻断模型切换。
           useSharedOpenState={!embedded}
+          open={modelPickerOpen}
+          onOpenChange={(nextOpen) => {
+            setModelPickerOpen(nextOpen)
+            if (!nextOpen) setModelPickerFocus('models')
+          }}
+          focusSection={modelPickerFocus}
+          thinking={{
+            control: agentThinkingControl,
+            selection: thinkingSelection,
+            onChange: (selection) => { void updateThinkingSelection(selection) },
+            defaultHint: thinkingDefaultHint,
+            deferred: streaming || backgroundWaiting,
+            ...(explicitReasoningLevel !== undefined && { onReset: () => { void updateThinkingSelection(null) } }),
+          }}
         />
       </div>
       {sendControl}

@@ -12,6 +12,7 @@
  *   其它                       → 回复“Mock 回复：<原文>”
  * 控制接口（后台韧性测试）：GET /__control?stall=1 之后的流式请求只发首包就挂起（模拟网络切换后的死连接）；
  *   ?stall=0 取消；?reset=1 销毁所有挂起中的连接（模拟 RST）；GET /__control 返回 {stalled, requests}。
+ * 思考深度（v9）：GET /__requests 返回记录的请求参数（?clear=1 读后清空）；/__control?rejectThinking=1 时带思考字段的请求返回 400。
  * 收到工具结果后回复“工具完成：<结果前 200 字>”。
  * 用法：node mock-llm.mjs [port=18080]；请求日志写到 stdout。
  */
@@ -19,7 +20,15 @@ import http from 'node:http'
 
 const port = Number(process.argv[2] || 18080)
 let seq = 0
-const control = { stall: false, stalled: new Set(), requests: 0 }
+const control = { stall: false, stalled: new Set(), requests: 0, rejectThinking: false }
+/** v9 思考深度：记录每个模型请求的参数（消息/工具只记数量），GET /__requests 读取，?clear=1 清空 */
+const captured = []
+const THINKING_KEYS = ['thinking', 'output_config', 'reasoning_effort', 'reasoning', 'enable_thinking', 'thinking_budget']
+function capture(url, body) {
+  const { messages, tools, system, input, ...rest } = body
+  captured.push({ at: Date.now(), url, ...rest, messages: Array.isArray(messages) ? messages.length : undefined, tools: Array.isArray(tools) ? tools.length : undefined, lastUser: lastUserText(messages || []).slice(-400) })
+  if (captured.length > 300) captured.shift()
+}
 
 function lastUserText(messages) {
   for (let i = messages.length - 1; i >= 0; i--) {
@@ -189,7 +198,20 @@ http.createServer((req, res) => {
       const q = new URL(url, 'http://x').searchParams
       if (q.has('stall')) control.stall = q.get('stall') === '1'
       if (q.get('reset') === '1') { for (const r of control.stalled) r.socket?.destroy(); control.stalled.clear() }
-      res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ stall: control.stall, stalled: control.stalled.size, requests: control.requests })); return
+      if (q.has('rejectThinking')) control.rejectThinking = q.get('rejectThinking') === '1'
+      res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ stall: control.stall, stalled: control.stalled.size, requests: control.requests, rejectThinking: control.rejectThinking })); return
+    }
+    if (url.startsWith('/__requests')) {
+      const q = new URL(url, 'http://x').searchParams
+      res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(captured))
+      if (q.get('clear') === '1') captured.length = 0
+      return
+    }
+    if (url.includes('/chat/completions') || url.includes('/messages')) {
+      capture(url, body)
+      // ?rejectThinking=1：像严格的 OpenAI 兼容网关一样拒绝不认识的思考参数（「检测」按钮的拒绝路径）
+      const bad = control.rejectThinking && THINKING_KEYS.find((k) => k in body)
+      if (bad) { res.writeHead(400, { 'content-type': 'application/json' }); res.end(JSON.stringify({ error: { message: `Unrecognized request argument supplied: ${bad}` } })); return }
     }
     try {
       if (url.includes('/models')) { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ object: 'list', data: [{ id: 'mock-gpt', object: 'model' }, { id: 'mock-claude', object: 'model' }] })); return }

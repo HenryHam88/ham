@@ -8,6 +8,8 @@
 // index.css 声明了全部语言子集（latin/latin-ext/cyrillic/greek/vietnamese 等），
 // 但每个 @font-face 都带 unicode-range，浏览器仅按需下载实际用到的子集（本应用主要是 latin）。
 import '@fontsource-variable/inter/index.css'
+import { migrateAgentDefaultThinkingLevel, migrateChatDefaultThinkingLevel } from '@proma/shared'
+import { agentDefaultThinkingLevelAtom, chatDefaultThinkingLevelAtom } from '@/atoms/thinking-atoms'
 
 import React, { useEffect, useMemo, useRef } from 'react'
 import ReactDOM from 'react-dom/client'
@@ -165,6 +167,16 @@ function ThemeInitializer(): null {
  *
  * 从主进程加载 Agent 渠道/模型设置并写入 atoms。
  */
+/** 读取旧版 atomWithStorage 写入的 JSON 值（迁移用）。 */
+function readLegacyLocalStorageJson(key: string): unknown {
+  try {
+    const raw = window.localStorage.getItem(key)
+    return raw === null ? undefined : JSON.parse(raw)
+  } catch {
+    return undefined
+  }
+}
+
 function AgentSettingsInitializer(): null {
   const setAgentChannelId = useSetAtom(agentChannelIdAtom)
   const setAgentModelId = useSetAtom(agentModelIdAtom)
@@ -240,6 +252,23 @@ function AgentSettingsInitializer(): null {
       }
       if (settings.agentEffort) {
         setEffort(settings.agentEffort)
+      }
+      // 思考深度全局默认（迁移旧的 agentThinking / agentEffort / defaultOpenAIThinkingLevel，
+      // 以及 Chat 旧的 localStorage 开关 + Gemini 深度）
+      const thinkingSettings = settings
+      store.set(agentDefaultThinkingLevelAtom, migrateAgentDefaultThinkingLevel(thinkingSettings))
+      // null = 用户明确选择「跟随各模型默认」，不再迁移
+      const chatDefaultThinking = thinkingSettings.defaultChatThinkingLevel === null
+        ? undefined
+        : migrateChatDefaultThinkingLevel({
+          defaultChatThinkingLevel: thinkingSettings.defaultChatThinkingLevel,
+          legacyEnabled: readLegacyLocalStorageJson('proma-thinking-enabled'),
+          legacyGeminiLevel: readLegacyLocalStorageJson('proma-thinking-level'),
+        })
+      store.set(chatDefaultThinkingLevelAtom, chatDefaultThinking)
+      if (thinkingSettings.defaultChatThinkingLevel === undefined && chatDefaultThinking !== undefined) {
+        window.electronAPI.updateSettings({ defaultChatThinkingLevel: chatDefaultThinking })
+          .catch((error) => console.warn('[thinking] 迁移 Chat 默认思考深度失败:', error))
       }
       if (settings.agentMaxBudgetUsd != null) {
         setMaxBudget(settings.agentMaxBudgetUsd)

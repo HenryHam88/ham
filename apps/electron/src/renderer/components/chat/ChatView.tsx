@@ -41,10 +41,9 @@ import { ConversationProvider } from '@/contexts/session-context'
 import {
   useConversationModel,
   useConversationContextLength,
-  useConversationThinkingEnabled,
-  useConversationThinkingLevel,
   useConversationPromptId,
 } from '@/hooks/useConversationSettings'
+import { useChatThinking } from '@/hooks/useThinkingControl'
 import { registerPendingTitle } from '@/hooks/useGlobalChatListeners'
 import { draftSessionIdsAtom } from '@/atoms/draft-session-atoms'
 import { cn } from '@/lib/utils'
@@ -108,8 +107,11 @@ function ChatViewInner({ conversationId }: ChatViewProps): React.ReactElement {
   // ===== Per-conversation hooks（分屏独立） =====
   const [selectedModel, setSelectedModel] = useConversationModel()
   const [contextLength] = useConversationContextLength()
-  const [thinkingEnabled] = useConversationThinkingEnabled()
-  const [thinkingLevel] = useConversationThinkingLevel()
+  const { control: thinkingControl, selection: thinkingSelection } = useChatThinking()
+  // 有效档位：不可调的模型（不支持 / 总是思考）不传档位，由后端按模型能力处理
+  const thinkingLevel = thinkingSelection?.level
+  const thinkingEnabled = thinkingControl?.kind === 'always' || (thinkingLevel !== undefined && thinkingLevel !== 'off')
+  const thinkingBudget = thinkingSelection?.budgetTokens
   const [conversationPromptId] = useConversationPromptId()
 
   // ===== 全局 atoms（Map 结构，按 conversationId 读取） =====
@@ -354,7 +356,8 @@ function ChatViewInner({ conversationId }: ChatViewProps): React.ReactElement {
       contextDividers: options?.contextDividersOverride ?? contextDividers,
       attachments: savedAttachments.length > 0 ? savedAttachments : undefined,
       thinkingEnabled: thinkingEnabled || undefined,
-      thinkingLevel: thinkingEnabled ? thinkingLevel : undefined,
+      thinkingLevel,
+      ...(thinkingBudget !== undefined && { thinkingBudget }),
       systemMessage: resolveSystemMessage(conversationPromptId, promptConfig, userProfile.userName),
       enabledToolIds: activeToolIds.length > 0 ? activeToolIds : undefined,
     }
@@ -410,6 +413,7 @@ function ChatViewInner({ conversationId }: ChatViewProps): React.ReactElement {
     contextDividers,
     thinkingEnabled,
     thinkingLevel,
+    thinkingBudget,
     conversationPromptId,
     promptConfig,
     userProfile.userName,
