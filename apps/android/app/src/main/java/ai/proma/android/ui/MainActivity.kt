@@ -76,6 +76,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         ActivityBridge.attach(this)
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        // Android 12+：封面与系统启动画面同几何，系统画面一结束就直接移除（不再叠加系统自带的淡出/缩放动画），
+        // 封面计时从本 Activity 第一帧开始，不被系统启动画面吃掉
+        if (Build.VERSION.SDK_INT >= 31) splashScreen.setOnExitAnimationListener { it.remove() }
         buildViews()
         pendingRoute = intent?.getStringExtra("route")
         if (!ai.proma.android.core.Paths.isSupportedUser(this)) { showUnsupportedUser(); return }
@@ -101,10 +104,16 @@ class MainActivity : ComponentActivity() {
 
     private fun isDark() = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
 
-    /** 封面开始显示的时刻：封面至少停留 [COVER_MIN_MS]，状态文字之后才淡入，界面就绪后交叉淡出 */
-    private val coverStartedAt = android.os.SystemClock.uptimeMillis()
+    /**
+     * 封面「真正可见」的时刻：窗口第一帧绘制完成时记录（系统启动画面在此之前，不计入）。
+     * 封面至少停留 [COVER_MIN_MS]；状态文字在 [STATUS_FADE_DELAY_MS] 后淡入；界面就绪且停满后交叉淡出。
+     * 0 表示第一帧尚未绘制（此时按「从现在起」估算，避免提前放行）。
+     */
+    private var coverShownAt = 0L
     private var coverVisible = true
     private var statusFadeScheduled = false
+
+    private fun coverRemaining(minMs: Long): Long = CoverTiming.remaining(minMs, coverShownAt, android.os.SystemClock.uptimeMillis())
 
     private fun buildViews() {
         root = FrameLayout(this)
@@ -134,6 +143,14 @@ class MainActivity : ComponentActivity() {
         root.addView(splash, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         root.addView(browserLayer, FrameLayout.LayoutParams(0, 0))
         setContentView(root)
+        // 记录封面第一帧：之后的最短停留从这一刻起算
+        root.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                if (root.viewTreeObserver.isAlive) root.viewTreeObserver.removeOnPreDrawListener(this)
+                if (coverShownAt == 0L) coverShownAt = android.os.SystemClock.uptimeMillis()
+                return true
+            }
+        })
         // 文字列的顶部 = 窗口中心（图标中心）+ 图标半高 + 间距，换算到 root 坐标（root 不含状态栏）
         root.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
             val loc = IntArray(2); v.getLocationInWindow(loc)
@@ -155,14 +172,17 @@ class MainActivity : ComponentActivity() {
     private fun scheduleStatusFadeIn() {
         if (statusFadeScheduled) return
         statusFadeScheduled = true
-        val wait = (COVER_MIN_MS - (android.os.SystemClock.uptimeMillis() - coverStartedAt)).coerceAtLeast(0)
-        root.postDelayed({ if (coverVisible) splash.animate().alpha(1f).setDuration(220).start() }, wait)
+        // 图标是窗口背景（与系统启动画面同一像素），全程静止不闪；状态文字与进度条在此后平滑淡入
+        val wait = coverRemaining(STATUS_FADE_DELAY_MS)
+        root.postDelayed({ if (coverVisible) splash.animate().alpha(1f).setDuration(STATUS_FADE_MS).start() }, wait)
     }
 
     /** 重新显示封面（首次、渲染进程崩溃恢复、内核重启） */
     private fun showCover() {
         if (!coverVisible) {
             coverVisible = true
+            coverShownAt = android.os.SystemClock.uptimeMillis()
+            statusFadeScheduled = false
             window.setBackgroundDrawableResource(R.drawable.cover_background)
             webView?.alpha = 0f
         }
@@ -173,13 +193,14 @@ class MainActivity : ComponentActivity() {
     /** 界面首屏就绪：等满最短停留时间后，WebView 淡入、状态列淡出，然后窗口背景换回纯色（避免键盘收放时露出图标） */
     private fun revealUi() {
         val wv = webView ?: return
-        val wait = (COVER_MIN_MS - (android.os.SystemClock.uptimeMillis() - coverStartedAt)).coerceAtLeast(0) + 120
+        // 内核早于 2 秒就绪：封面停满 2 秒再交叉淡出；晚于 2 秒：封面（含启动进度）一直在，就绪后立即淡出
+        val wait = coverRemaining(COVER_MIN_MS)
         root.postDelayed({
             if (webView !== wv || loadedPort == 0) return@postDelayed
             coverVisible = false
             splash.animate().cancel()
-            splash.animate().alpha(0f).setDuration(200).start()
-            wv.animate().alpha(1f).setDuration(260).withEndAction {
+            splash.animate().alpha(0f).setDuration(CROSSFADE_MS).start()
+            wv.animate().alpha(1f).setDuration(CROSSFADE_MS).withEndAction {
                 if (!coverVisible) {
                     splash.visibility = View.GONE
                     window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(if (isDark()) Color.parseColor("#101412") else Color.parseColor("#FAF9F7")))
@@ -442,5 +463,5 @@ class MainActivity : ComponentActivity() {
             .put("abi", Build.SUPPORTED_ABIS.firstOrNull()).toString()
     }
 
-    companion object { private const val TAG = "PromaMain"; private const val COVER_MIN_MS = 800L }
+    companion object { private const val TAG = "PromaMain"; private const val COVER_MIN_MS = 2000L; private const val STATUS_FADE_DELAY_MS = 600L; private const val STATUS_FADE_MS = 500L; private const val CROSSFADE_MS = 350L }
 }

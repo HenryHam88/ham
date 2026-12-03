@@ -58,7 +58,7 @@ export async function executeToolCalls(
       result = await runSafely(tc, () => runWebFetch(String(tc.arguments.url ?? ''), context.signal))
     } else if (tc.name === 'generate_image') {
       try {
-        const r = await runGenerateImageForChat(context.conversationId, String(tc.arguments.prompt ?? ''), typeof tc.arguments.size === 'string' ? tc.arguments.size : undefined, context.signal)
+        const r = await runGenerateImageForChat(context.conversationId, String(tc.arguments.prompt ?? ''), typeof tc.arguments.size === 'string' ? tc.arguments.size : undefined, context.signal, typeof tc.arguments.model === 'string' ? tc.arguments.model : undefined)
         result = { toolCallId: tc.id, content: r.text, generatedAttachments: r.attachments }
       } catch (error) {
         result = { toolCallId: tc.id, content: `生图失败：${error instanceof Error ? error.message : String(error)}`, isError: true }

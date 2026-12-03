@@ -77,7 +77,7 @@ import { broadcastPlanningAgentOperation, broadcastPlanningChanged } from '../pl
 import { browserController } from '../browser-controller'
 import { isWebEnabled } from '../web-tools/config'
 import { runWebFetch, runWebSearch, WEB_FETCH_DESCRIPTION, WEB_SEARCH_DESCRIPTION } from '../web-tools/service'
-import { GENERATE_IMAGE_DESCRIPTION, isImageGenAvailable, runGenerateImageForAgent } from '../image-gen/service'
+import { buildImageToolSpec, isImageGenAvailable, runGenerateImageForAgent } from '../image-gen/service'
 import { resolveBrowserProfileKey } from '../browser-profile-policy'
 import {
   closeAgentTerminal,
@@ -948,18 +948,20 @@ function buildWebTools(sdk: PiSdk, ctx: PiBuiltinToolsContext): ToolDefinition[]
 
 function buildImageGenTools(sdk: PiSdk, ctx: PiBuiltinToolsContext): ToolDefinition[] {
   if (!isImageGenAvailable() || ctx.triggeredBy === 'automation') return []
+  const spec = buildImageToolSpec()
   return [
     sdk.defineTool({
       name: 'generate_image',
       label: '生成图片',
-      description: `${GENERATE_IMAGE_DESCRIPTION} The image file is saved under generated-images/ in the working directory; tell the user the file path.`,
+      description: `${spec.description} The image file is saved under generated-images/ in the working directory; tell the user the file path.`,
       parameters: Type.Object({
         prompt: Type.String({ description: 'Detailed description of the image to generate.' }),
+        model: Type.Optional(Type.String({ description: spec.modelHint })),
         size: Type.Optional(Type.String({ description: 'Optional size like 1024x1024, 1024x1536 or 1536x1024.' })),
       }),
       async execute(_id: string, params: unknown, signal?: AbortSignal) {
-        const input = params as { prompt?: string; size?: string }
-        const r = await runGenerateImageForAgent(ctx.agentCwd, input.prompt ?? '', input.size, signal)
+        const input = params as { prompt?: string; size?: string; model?: string }
+        const r = await runGenerateImageForAgent(ctx.agentCwd, input.prompt ?? '', input.size, signal, input.model)
         return textToolResult(r.text)
       },
     }),

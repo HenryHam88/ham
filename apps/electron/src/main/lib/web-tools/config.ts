@@ -11,22 +11,11 @@ import { safeStorage } from 'electron'
 import { getConfigDir } from '../config-paths'
 import { writeJsonFileAtomic } from '../safe-file'
 import { listChannels, decryptApiKey } from '../channel-manager'
+import { migrateImageConfig, type ImageConfigStored } from '../image-gen/config-core'
 
 export type SearchProviderId = 'auto' | 'deepseek' | 'bocha' | 'tavily'
 
-export interface ImageChannelStored {
-  id: string
-  name: string
-  provider: ImageProviderId
-  baseUrl: string
-  /** 加密后的 Key；为空且 reuseChannelId 存在时复用聊天渠道的 Key */
-  apiKey: string
-  reuseChannelId?: string
-  model: string
-  createdAt: number
-}
-
-export type ImageProviderId = 'ark' | 'dashscope' | 'siliconflow' | 'zhipu' | 'openai'
+export type { ImageChannelStored, ImageModelStored, ImageProviderId, ImageConfigStored } from '../image-gen/config-core'
 
 export interface WebServicesFile {
   search: {
@@ -36,10 +25,7 @@ export interface WebServicesFile {
     tavilyKey?: string
   }
   toggles: Record<string, boolean>
-  image: {
-    channels: ImageChannelStored[]
-    defaultChannelId?: string
-  }
+  image: ImageConfigStored
 }
 
 const DEFAULT: WebServicesFile = { search: { provider: 'auto' }, toggles: {}, image: { channels: [] } }
@@ -51,11 +37,16 @@ export function readWebServices(): WebServicesFile {
   if (!existsSync(p)) return structuredClone(DEFAULT)
   try {
     const raw = JSON.parse(readFileSync(p, 'utf-8')) as Partial<WebServicesFile>
-    return {
+    const file: WebServicesFile = {
       search: { ...DEFAULT.search, ...(raw.search ?? {}) },
       toggles: raw.toggles ?? {},
-      image: { channels: raw.image?.channels ?? [], defaultChannelId: raw.image?.defaultChannelId },
+      image: { ...(raw.image ?? {}), channels: raw.image?.channels ?? [] } as ImageConfigStored,
     }
+    // android.6 的单 model 配置迁移为模型列表 + 具体默认模型；迁移结果立即落盘（旧字段保留，不丢数据）
+    if (migrateImageConfig(file.image)) {
+      try { writeJsonFileAtomic(p, file) } catch (error) { console.error('[联网配置] 迁移生图配置回写失败:', error) }
+    }
+    return file
   } catch (error) {
     console.error('[联网配置] 读取失败，使用默认值:', error)
     return structuredClone(DEFAULT)

@@ -11,7 +11,8 @@
  * 只发提示词，不发聊天历史。总超时约 2 分钟；轮询指数退避。
  */
 
-export type ImageProviderId = 'ark' | 'dashscope' | 'siliconflow' | 'zhipu' | 'openai'
+import type { ImageProviderId } from './config-core'
+export type { ImageProviderId }
 export type FetchFn = typeof globalThis.fetch
 
 export interface ImageProviderPreset {
@@ -29,7 +30,8 @@ export const IMAGE_PROVIDER_PRESETS: ImageProviderPreset[] = [
   { id: 'dashscope', label: '阿里百炼（通义万相 / 千问生图）', baseUrl: 'https://dashscope.aliyuncs.com', models: ['wan2.7-image', 'qwen-image-2.0', 'qwen-image', 'wanx2.1-t2i-turbo'], chatProviders: ['qwen', 'dashscope', 'qwen-anthropic'], keyHint: '百炼控制台 → API-KEY（与通义千问渠道相同）' },
   { id: 'siliconflow', label: '硅基流动', baseUrl: 'https://api.siliconflow.cn/v1', models: ['Kwai-Kolors/Kolors', 'Qwen/Qwen-Image'], chatProviders: ['siliconflow'], keyHint: 'cloud.siliconflow.cn → API 密钥' },
   { id: 'zhipu', label: '智谱 CogView', baseUrl: 'https://open.bigmodel.cn/api/paas/v4', models: ['cogview-4-250304', 'cogview-4'], chatProviders: ['zhipu'], keyHint: 'open.bigmodel.cn → API Keys（与智谱渠道相同）' },
-  { id: 'openai', label: 'OpenAI 兼容', baseUrl: 'https://api.openai.com/v1', models: ['gpt-image-1', 'dall-e-3'], chatProviders: ['openai', 'custom', 'openai-compatible'], keyHint: '服务商的 API Key' },
+  { id: 'openai', label: 'OpenAI', baseUrl: 'https://api.openai.com/v1', models: ['gpt-image-1', 'dall-e-3'], chatProviders: ['openai', 'openai-responses'], keyHint: 'platform.openai.com → API keys' },
+  { id: 'custom', label: '自定义（OpenAI 兼容）', baseUrl: '', models: [], chatProviders: ['custom', 'openai-compatible'], keyHint: '服务商的 API Key；地址填到 /v1 为止，会请求 {地址}/images/generations' },
 ]
 
 export class ImageGenError extends Error {
