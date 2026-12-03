@@ -29,7 +29,7 @@ export function ResearchSettingsPanel(): React.ReactElement {
   const modelPicker = (value: ResearchModelRef | undefined, onPick: (m: ResearchModelRef | null) => void, placeholder: string): React.ReactElement => (
     <div className="flex min-w-0 items-center gap-1">
       <div className="min-w-0 max-w-[180px]"><ModelSelector externalSelectedModel={value ?? null} onModelSelect={(o) => onPick({ channelId: o.channelId, modelId: o.modelId })} /></div>
-      {value ? <button type="button" aria-label="恢复默认" className="rounded p-1 text-foreground/40" onClick={() => onPick(null)}><X className="size-3.5" /></button> : <span className="text-[11px] text-foreground/40">{placeholder}</span>}
+      {value ? <button type="button" aria-label="恢复默认" className="-my-1 inline-flex size-9 items-center justify-center rounded-md text-foreground/40 active:bg-foreground/[0.06]" onClick={() => onPick(null)}><X className="size-3.5" /></button> : <span className="text-[11px] text-foreground/40">{placeholder}</span>}
     </div>
   )
   return (

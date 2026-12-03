@@ -126,7 +126,7 @@ export function NewProjectForm({ onCreated, autoFocus }: { onCreated: (p: Resear
         className="block w-full resize-none bg-transparent px-1 text-[15px] leading-relaxed outline-none placeholder:text-foreground/35" data-testid="research-topic" />
       {!topic && (
         <div className="flex gap-1.5 overflow-x-auto pb-1 pt-1 [scrollbar-width:none]">
-          {EXAMPLES.map((e) => <button key={e} type="button" onClick={() => setTopic(e)} className="shrink-0 rounded-full bg-foreground/[0.05] px-2.5 py-1 text-[11.5px] text-foreground/60">{e}</button>)}
+          {EXAMPLES.map((e) => <button key={e} type="button" onClick={() => setTopic(e)} className="inline-flex h-8 shrink-0 items-center rounded-full bg-foreground/[0.05] px-3 text-[11.5px] text-foreground/60">{e}</button>)}
         </div>
       )}
       {files.length > 0 && (
