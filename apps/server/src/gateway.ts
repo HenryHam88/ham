@@ -55,6 +55,8 @@ export interface GatewayHooks {
   onEvent?: (channel: string, args: unknown[], anyVisible: boolean) => void
   onNotice?: (kind: ClientNoticeKind, payload: unknown, anyVisible: boolean) => void
   registerDownload: (filePath: string, fileName?: string) => string
+  /** 调用前修正参数（看门狗：静默过久的运行，新消息强制 interrupt） */
+  transformArgs?: (channel: string, args: unknown[]) => unknown[]
 }
 
 /** 终端相关通道：配置关闭终端时一律拒绝 */
@@ -204,7 +206,8 @@ export class Gateway {
       case 'inv': {
         const id = msg.i
         const channel = String(msg.c ?? '')
-        const args = Array.isArray(msg.a) ? msg.a : []
+        let args = Array.isArray(msg.a) ? msg.a : []
+        try { if (this.hooks.transformArgs) args = this.hooks.transformArgs(channel, args) } catch (error) { log.warn('[网关] 参数修正失败:', error) }
         if (!this.config.enableTerminal && channel.startsWith(TERMINAL_CHANNEL_PREFIX)) {
           this.sendFrame(conn.ws, { t: 'res', i: id, ok: false, e: { message: '服务器管理员已关闭终端功能（server.json 中 enableTerminal=false）' } })
           return

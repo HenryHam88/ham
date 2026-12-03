@@ -7,6 +7,9 @@
  */
 import { EventEmitter } from 'node:events'
 import '../android/native-addon'
+import { installNetworkFailFast, failInFlightRequests } from '../network-fail-fast'
+
+installNetworkFailFast()
 
 interface PortEvent { data: unknown; ports: unknown[] }
 
@@ -49,6 +52,8 @@ process.on('message', (raw: unknown) => {
     transferredPort?.deliver({ data: msg.data, ports: [] })
   } else if (msg?.__promaPortClose) {
     transferredPort?.emit('close')
+  } else if ((msg as { __promaNetworkChanged?: string })?.__promaNetworkChanged) {
+    failInFlightRequests((msg as { __promaNetworkChanged: string }).__promaNetworkChanged)
   } else if (msg?.__promaParent) {
     parentPort.deliver({ data: msg.data, ports: [] })
   }

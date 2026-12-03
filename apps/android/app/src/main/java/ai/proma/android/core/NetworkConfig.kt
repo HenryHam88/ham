@@ -82,7 +82,35 @@ object NetworkConfig {
         } catch (e: Exception) { Log.w(TAG, "写入 ${f.absolutePath} 失败", e) }
     }
 
-    /** 注册网络变化回调（进程内一次）；DNS 变化时重写 */
+    /**
+     * 默认网络切换判定（纯逻辑，单测覆盖）：从一个网络换到另一个（Wi-Fi ↔ 5G、VPN 重建）或默认网络丢失时
+     * 返回原因；首次获得网络、同一网络重复回调返回 null。
+     */
+    class ChangeTracker {
+        private var current: String? = null
+        private var seen = false
+        @Synchronized fun onAvailable(id: String): String? {
+            val prev = current
+            current = id
+            val first = !seen
+            seen = true
+            return if (!first && prev != id) (if (prev == null) "reconnected" else "switched") else null
+        }
+        @Synchronized fun onLost(id: String): String? {
+            if (current != id) return null
+            current = null
+            return "lost"
+        }
+    }
+
+    private val tracker = ChangeTracker()
+
+    private fun notifyCore(reason: String) {
+        Log.i(TAG, "默认网络变化：$reason，通知内核让进行中的模型请求重试")
+        try { ai.proma.android.host.HostRpcServer.emit("network.changed", mapOf("reason" to reason)) } catch (_: Exception) {}
+    }
+
+    /** 注册网络变化回调（进程内一次）；DNS 变化时重写；默认网络切换/丢失时通知内核 */
     fun watch(ctx: Context) {
         if (registered) return
         val app = ctx.applicationContext
@@ -90,7 +118,11 @@ object NetworkConfig {
             val cm = app.getSystemService(ConnectivityManager::class.java) ?: return
             cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
                 override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) { apply(app) }
-                override fun onAvailable(network: Network) { apply(app) }
+                override fun onAvailable(network: Network) {
+                    apply(app)
+                    tracker.onAvailable(network.toString())?.let { notifyCore(it) }
+                }
+                override fun onLost(network: Network) { tracker.onLost(network.toString())?.let { notifyCore(it) } }
             })
             registered = true
         } catch (e: Exception) { Log.w(TAG, "注册网络回调失败", e) }

@@ -8,7 +8,10 @@
  *   [[write:<路径>|<内容>]]     → 调用 write 工具
  *   [[read:<路径>]]            → 调用 read 工具
  *   [[tool:<名>|<JSON>]]      → 调用任意已提供的工具（参数为 JSON）
+ *   [[loop:<N>|<秒>]]          → 连续 N 步 bash 工具（每步 sleep <秒>），结束后回复“循环完成”（后台/断线测试用）
  *   其它                       → 回复“Mock 回复：<原文>”
+ * 控制接口（后台韧性测试）：GET /__control?stall=1 之后的流式请求只发首包就挂起（模拟网络切换后的死连接）；
+ *   ?stall=0 取消；?reset=1 销毁所有挂起中的连接（模拟 RST）；GET /__control 返回 {stalled, requests}。
  * 收到工具结果后回复“工具完成：<结果前 200 字>”。
  * 用法：node mock-llm.mjs [port=18080]；请求日志写到 stdout。
  */
@@ -16,6 +19,27 @@ import http from 'node:http'
 
 const port = Number(process.argv[2] || 18080)
 let seq = 0
+const control = { stall: false, stalled: new Set(), requests: 0 }
+
+function lastUserText(messages) {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i]
+    if (m.role !== 'user') continue
+    if (Array.isArray(m.content) && m.content.some((c) => c.type === 'tool_result')) continue
+    return textOf(m.content)
+  }
+  return ''
+}
+function toolResultsSinceLastUser(messages) {
+  let n = 0
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i]
+    if (m.role === 'tool') { n++; continue }
+    if (m.role === 'user' && Array.isArray(m.content) && m.content.some((c) => c.type === 'tool_result')) { n++; continue }
+    if (m.role === 'user') break
+  }
+  return n
+}
 
 function textOf(content) {
   if (typeof content === 'string') return content
@@ -52,6 +76,13 @@ function decide(messages, tools) {
   }
   const toolNames = (tools || []).map((t) => t.name || t.function?.name).filter(Boolean)
   const lastIsToolResult = last && (last.role === 'tool' || (Array.isArray(last.content) && last.content.some((c) => c.type === 'tool_result')))
+  const loop = lastUserText(messages).match(/\[\[loop:(\d+)(?:\|([\d.]+))?\]\]/)
+  if (loop && toolNames.length) {
+    const n = Number(loop[1]); const done = toolResultsSinceLastUser(messages)
+    const bash = toolNames.find((t) => t.toLowerCase() === 'bash') || toolNames.find((t) => t.toLowerCase().includes('bash'))
+    if (done < n && bash) return { tool: bash, args: { command: `sleep ${loop[2] ?? 1} && echo step-${done + 1}` } }
+    if (done >= n) return { text: `循环完成：${done} 步` }
+  }
   if (lastIsToolResult) {
     const r = last.role === 'tool' ? textOf(last.content) : textOf(last.content.find((c) => c.type === 'tool_result')?.content)
     return { text: `工具完成：${r.slice(0, 200)}` }
@@ -84,6 +115,13 @@ async function openai(req, res, body) {
     return
   }
   sse(res)
+  if (control.stall) {
+    // 只发首包然后挂起：既不结束也不报错（模拟 VPN/网络切换后静默失效的 TCP 连接）
+    res.write(`data: ${JSON.stringify({ ...base, choices: [{ index: 0, delta: { role: 'assistant', content: '' } }] })}\n\n`)
+    control.stalled.add(res); res.on('close', () => control.stalled.delete(res))
+    console.log('[openai] stalled')
+    return
+  }
   const send = (o) => res.write(`data: ${JSON.stringify({ ...base, ...o })}\n\n`)
   send({ choices: [{ index: 0, delta: { role: 'assistant', content: '' } }] })
   if (d.tool) {
@@ -132,6 +170,13 @@ http.createServer((req, res) => {
     let body = {}
     try { body = raw ? JSON.parse(raw) : {} } catch { /* 忽略 */ }
     const url = req.url || ''
+    control.requests++
+    if (url.startsWith('/__control')) {
+      const q = new URL(url, 'http://x').searchParams
+      if (q.has('stall')) control.stall = q.get('stall') === '1'
+      if (q.get('reset') === '1') { for (const r of control.stalled) r.socket?.destroy(); control.stalled.clear() }
+      res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ stall: control.stall, stalled: control.stalled.size, requests: control.requests })); return
+    }
     try {
       if (url.includes('/models')) { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ object: 'list', data: [{ id: 'mock-gpt', object: 'model' }, { id: 'mock-claude', object: 'model' }] })); return }
       if (url.includes('/chat/completions')) return await openai(req, res, body)
