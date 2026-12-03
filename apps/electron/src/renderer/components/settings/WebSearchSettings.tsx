@@ -396,7 +396,7 @@ function TestPanel({ r }: { r: TestResult | null }): React.ReactElement | null {
   if (r.ok) {
     return (
       <div className="mt-3 space-y-2" data-testid="pm-web-test-result">
-        <div className="flex items-start gap-1.5 text-xs text-emerald-600 dark:text-emerald-400"><CheckCircle2 className="mt-0.5 size-3.5 shrink-0" /><span>可用：{r.count} 条结果，用时 {sec(r.ms)}{r.sample ? `；第一条「${r.sample.slice(0, 40)}」` : ''}</span></div>
+        <div className="flex items-start gap-1.5 text-xs text-emerald-600 dark:text-emerald-400"><CheckCircle2 className="mt-0.5 size-3.5 shrink-0" /><span>可用：{r.count} 条结果，用时 {sec(r.ms)}{r.sample ? `；第一条：${r.sample.slice(0, 40)}` : ''}</span></div>
         {r.results && r.results.length > 0 && (
           <div className="space-y-1.5 rounded-lg bg-foreground/[0.04] p-2.5" data-testid="pm-web-preview">
             <div className="text-[11px] text-muted-foreground">解析预览</div>
