@@ -119,3 +119,11 @@ APK：`/workspace/proma-android-apks/proma-arm64-release-20261203-0913.apk`（11
 - 签名：`apksigner verify` 通过（v2）；证书 SHA-256 `c984ec9a030b9e553d1cd6a017e09ea79ec8f6fc3e13cb3211c59ce6f27e4de3`（与 android.1–5 相同）。APK versionCode=6、versionName=0.19.58-android.6、abi arm64-v8a、minSdk 29。大小 117,510,460 字节；SHA-256 `9c9e55b18b5adea5004fecad1920ef2bdef7c1326de2f724e14cad9cbf2d6c72`。
 - **未在真机或模拟器上安装本版。** 未对真实 DeepSeek / 博查 / Tavily / 生图服务商发过请求（无 Key；仅 mock）。拍照、相册选择、启动封面、保存到相册未在设备上跑过。
 
+
+## 2026-12-04 01:00 (UTC+8) v0.19.58-android.8（子代理 + 「更多」菜单弹层修复；宿主渲染 + 单元测试 + mock 端到端）
+- 子代理引擎：subagents-core 38、subagents-manager 11、500 子代理规模测试、渲染层 store/runs 与超时测试全部通过（模型调用均为 mock LLM，含 429 退避）。
+- 变基到 547f315f 后 electron 全量：527 通过 / 2 失败（agent-session-manager 缺 electron dialog、planning-manager 需 electron 二进制，均为既有环境问题）。
+- 宿主 Playwright：子代理 13 个场景 × 360/412 × 深/浅（`/workspace/proma-android-shots/mobile-ui-v8/contact-sheet.jpg`）；「更多」菜单回归 8 个场景 360 深/浅全部通过（⋯ → 📎 后「添加附件」在最上层，相册/拍照/文件可点且在导航栏之上；后续文件/文件夹选择框按钮不被导航栏遮挡）。
+- Kotlin 单元测试 20 通过（含 SubagentProgressTest）。
+- 签名：证书 SHA-256 `c984ec9a030b9e553d1cd6a017e09ea79ec8f6fc3e13cb3211c59ce6f27e4de3`（与 android.1–7 相同）。versionCode=8、versionName=0.19.58-android.8、arm64-v8a。大小 122,117,324 字节；SHA-256 `176f31a2b2fb70022a8a1c462e6bff15ce5e7aa641d9a8d2bc54d83b98c43ae4`。
+- 未在真机 / 模拟器上测试；安卓原生文件选择器未覆盖。
