@@ -1,0 +1,467 @@
+{
+ "arch": "x86_64",
+ "repo": "https://packages.termux.dev/apt/termux-main",
+ "generatedAt": "2026-12-04",
+ "roots": [
+  "python",
+  "python-numpy",
+  "python-pandas",
+  "python-scipy",
+  "matplotlib"
+ ],
+ "skip": [
+  "libaom",
+  "libavif",
+  "libdav1d",
+  "librav1e",
+  "ninja",
+  "patchelf",
+  "svt-av1",
+  "xorg-util-macros",
+  "xorgproto"
+ ],
+ "prune": [
+  "^usr/share/doc/",
+  "^usr/share/man/",
+  "^usr/share/info/",
+  "^usr/share/locale/",
+  "^usr/include/",
+  "^usr/share/gtk-doc/",
+  "^usr/lib/pkgconfig/",
+  "^usr/share/bash-completion/",
+  "^usr/lib/node_modules/npm/docs/",
+  "^usr/lib/node_modules/npm/man/",
+  "usr/lib/python3\\.\\d+/(test|idlelib|tkinter|turtledemo|ensurepip|lib2to3)/",
+  "usr/lib/python3\\.\\d+/site-packages/[^/]+(/[^/]+)*/tests?/",
+  "usr/lib/python3\\.\\d+/config-[^/]+/",
+  "^/__pycache__/"
+ ],
+ "base": [
+  "attr",
+  "bash",
+  "bzip2",
+  "c-ares",
+  "ca-certificates",
+  "coreutils",
+  "curl",
+  "dash",
+  "debianutils",
+  "dialog",
+  "diffutils",
+  "fd",
+  "file",
+  "findutils",
+  "gawk",
+  "git",
+  "grep",
+  "gzip",
+  "jq",
+  "krb5",
+  "ldns",
+  "less",
+  "libacl",
+  "libandroid-glob",
+  "libandroid-posix-semaphore",
+  "libandroid-selinux",
+  "libandroid-shmem",
+  "libandroid-support",
+  "libbz2",
+  "libc++",
+  "libcap-ng",
+  "libcurl",
+  "libdb",
+  "libedit",
+  "libexpat",
+  "libffi",
+  "libgmp",
+  "libiconv",
+  "libicu",
+  "liblzma",
+  "libmagic",
+  "libmpfr",
+  "libnghttp2",
+  "libnghttp3",
+  "libngtcp2",
+  "libresolv-wrapper",
+  "libsmartcols",
+  "libsqlite",
+  "libssh2",
+  "libtalloc",
+  "libtirpc",
+  "lsof",
+  "make",
+  "nano",
+  "ncurses",
+  "ncurses-utils",
+  "nodejs",
+  "nodejs-lts",
+  "npm",
+  "oniguruma",
+  "openssh",
+  "openssh-sftp-server",
+  "openssl",
+  "openssl-tool",
+  "patch",
+  "pcre2",
+  "procps",
+  "proot",
+  "psmisc",
+  "readline",
+  "resolv-conf",
+  "ripgrep",
+  "sed",
+  "tar",
+  "termux-auth",
+  "termux-core",
+  "termux-exec",
+  "termux-tools",
+  "tree",
+  "unzip",
+  "util-linux",
+  "which",
+  "xz-utils",
+  "zip",
+  "zlib",
+  "zstd"
+ ],
+ "packages": [
+  {
+   "name": "brotli",
+   "version": "1.2.1",
+   "filename": "pool/main/b/brotli/brotli_1.2.1_x86_64.deb",
+   "sha256": "de652571f92e74c7f0cfe71e16cfc6ead340b184dda024614e6cab3048234142",
+   "size": 372384,
+   "installedSize": 1150976
+  },
+  {
+   "name": "fontconfig",
+   "version": "2.18.4",
+   "filename": "pool/main/f/fontconfig/fontconfig_2.18.4_x86_64.deb",
+   "sha256": "b7d52ca8755564afa70b1fe21824f3816341d3723879694b6aa03754b81874fb",
+   "size": 147540,
+   "installedSize": 905216
+  },
+  {
+   "name": "freetype",
+   "version": "2.15.0",
+   "filename": "pool/main/f/freetype/freetype_2.15.0_x86_64.deb",
+   "sha256": "c82adef4b84b9ef502c64c23857e3d2cac611c7bfa6943f7d4c9d0fcfec733e3",
+   "size": 445468,
+   "installedSize": 1794048
+  },
+  {
+   "name": "fribidi",
+   "version": "1.0.18",
+   "filename": "pool/main/f/fribidi/fribidi_1.0.18_x86_64.deb",
+   "sha256": "97ff239b52e7f348bc4597ed3987ee5a3e8b057234ab034c51da0ad147a54370",
+   "size": 68164,
+   "installedSize": 462848
+  },
+  {
+   "name": "gdbm",
+   "version": "1.26-1",
+   "filename": "pool/main/g/gdbm/gdbm_1.26-1_x86_64.deb",
+   "sha256": "af6c89b403d42a98898c665fc2c48da59a7d20e6e26f651a654790661844001f",
+   "size": 155484,
+   "installedSize": 593920
+  },
+  {
+   "name": "giflib",
+   "version": "6.1.3",
+   "filename": "pool/main/g/giflib/giflib_6.1.3_x86_64.deb",
+   "sha256": "1237fd128bf1f5a20a6cc1d86df5363d29315188db1a846fa33e015210705594",
+   "size": 45904,
+   "installedSize": 258048
+  },
+  {
+   "name": "glib",
+   "version": "2.90.2",
+   "filename": "pool/main/g/glib/glib_2.90.2_x86_64.deb",
+   "sha256": "9e9b3523dcec6d532f6c9bb012a9fe1ddd5cf93cd4db5d50a5fa814c4cd281aa",
+   "size": 2641052,
+   "installedSize": 21315584
+  },
+  {
+   "name": "harfbuzz",
+   "version": "15.2.0",
+   "filename": "pool/main/h/harfbuzz/harfbuzz_15.2.0_x86_64.deb",
+   "sha256": "d1f9a38d885b80f6253d0cb65e314769682f0efcc41385d8360e34927d61f2c9",
+   "size": 1071536,
+   "installedSize": 5943296
+  },
+  {
+   "name": "libandroid-complex-math",
+   "version": "0.2",
+   "filename": "pool/main/liba/libandroid-complex-math/libandroid-complex-math_0.2_x86_64.deb",
+   "sha256": "790f881b0cae50ec542dc14f3b6365848a660a0630f4e226e9b20a944124d59a",
+   "size": 10312,
+   "installedSize": 69632
+  },
+  {
+   "name": "libandroid-execinfo",
+   "version": "0.1-3",
+   "filename": "pool/main/liba/libandroid-execinfo/libandroid-execinfo_0.1-3_x86_64.deb",
+   "sha256": "348582b47b4b6dec8c13147437d8bd93d029239bc95f30635074cad08efb6220",
+   "size": 15184,
+   "installedSize": 90112
+  },
+  {
+   "name": "libcairo",
+   "version": "1.18.6",
+   "filename": "pool/main/libc/libcairo/libcairo_1.18.6_x86_64.deb",
+   "sha256": "2a49658109829355c7c2e1530f71f1fc53971b3431681c4cbd55912a6ef3e656",
+   "size": 533752,
+   "installedSize": 1703936
+  },
+  {
+   "name": "libcrypt",
+   "version": "0.2-6",
+   "filename": "pool/main/libc/libcrypt/libcrypt_0.2-6_x86_64.deb",
+   "sha256": "c424f96ce977cf2e8aa44925a852fd4c6c63564490a100cc44f63b71afd943e2",
+   "size": 8808,
+   "installedSize": 73728
+  },
+  {
+   "name": "libgraphite",
+   "version": "1.3.15",
+   "filename": "pool/main/libg/libgraphite/libgraphite_1.3.15_x86_64.deb",
+   "sha256": "c82bd46d191d4cbf08547f3537200c5c459ec1dcbb82fcd05b3704f05f47bc21",
+   "size": 87384,
+   "installedSize": 307200
+  },
+  {
+   "name": "libimagequant",
+   "version": "4.4.1",
+   "filename": "pool/main/libi/libimagequant/libimagequant_4.4.1_x86_64.deb",
+   "sha256": "21fbf2645215cd46cac228d11d8410303a23eec115469c531dd9b25a0668664d",
+   "size": 260852,
+   "installedSize": 724992
+  },
+  {
+   "name": "libjpeg-turbo",
+   "version": "3.2.1",
+   "filename": "pool/main/libj/libjpeg-turbo/libjpeg-turbo_3.2.1_x86_64.deb",
+   "sha256": "9a4399b4e26c58b98a2d9f38bfc7c0db883db273627efade044a08eabc54d04c",
+   "size": 500164,
+   "installedSize": 2867200
+  },
+  {
+   "name": "liblzo",
+   "version": "2.10-5",
+   "filename": "pool/main/libl/liblzo/liblzo_2.10-5_x86_64.deb",
+   "sha256": "90fe00b4b8746317c3698d50294fced19df5741e5e5f81e33cc90c86693398c7",
+   "size": 77364,
+   "installedSize": 466944
+  },
+  {
+   "name": "libopenblas",
+   "version": "0.3.34-1",
+   "filename": "pool/main/libo/libopenblas/libopenblas_0.3.34-1_x86_64.deb",
+   "sha256": "c2da1f1965752632a5dcce03663b44d172166b4f7b38191ac09b867f075c6a5d",
+   "size": 3480344,
+   "installedSize": 14282752
+  },
+  {
+   "name": "libpixman",
+   "version": "0.46.4-1",
+   "filename": "pool/main/libp/libpixman/libpixman_0.46.4-1_x86_64.deb",
+   "sha256": "169e3ce2e2adf1cbb51c39fc7e7e2532f519b3e5362fef24e895d6c98e82a8f5",
+   "size": 197900,
+   "installedSize": 741376
+  },
+  {
+   "name": "libpng",
+   "version": "1.6.59",
+   "filename": "pool/main/libp/libpng/libpng_1.6.59_x86_64.deb",
+   "sha256": "b5bbc3c552255d072ac5e53ec7641128f373d09e404abd01a8285b1a4a7f324c",
+   "size": 199204,
+   "installedSize": 532480
+  },
+  {
+   "name": "libraqm",
+   "version": "0.11.0",
+   "filename": "pool/main/libr/libraqm/libraqm_0.11.0_x86_64.deb",
+   "sha256": "f2e9d45c4b342fdb94736f1ba9d686f60b3c7dc20e2884325017d28b721f0fd7",
+   "size": 15556,
+   "installedSize": 98304
+  },
+  {
+   "name": "libtiff",
+   "version": "4.7.2",
+   "filename": "pool/main/libt/libtiff/libtiff_4.7.2_x86_64.deb",
+   "sha256": "8548fb44835a463fa1a0c1d770c0bae9e327b0af567682113f01cac2673d3f6a",
+   "size": 880736,
+   "installedSize": 6811648
+  },
+  {
+   "name": "libwebp",
+   "version": "1.6.0.0.0.1+really1.6.0",
+   "filename": "pool/main/libw/libwebp/libwebp_1.6.0.0.0.1+really1.6.0_x86_64.deb",
+   "sha256": "3274f3b6b3b765ed5cfb3d33cf309a2222de7766ad53f0eaefcbe89563f2f7a3",
+   "size": 391916,
+   "installedSize": 1540096
+  },
+  {
+   "name": "libx11",
+   "version": "1.8.14",
+   "filename": "pool/main/libx/libx11/libx11_1.8.14_x86_64.deb",
+   "sha256": "e155dc1171b12a3f625e8516aa195d3c4ac63b850b079b203029b1b0874d497d",
+   "size": 1929752,
+   "installedSize": 14024704
+  },
+  {
+   "name": "libxau",
+   "version": "1.0.12-2",
+   "filename": "pool/main/libx/libxau/libxau_1.0.12-2_x86_64.deb",
+   "sha256": "b964143f84f11270ba14baf9a747b9732f5a9b84d2ca0e70ca26ba0364e0ce0b",
+   "size": 9244,
+   "installedSize": 131072
+  },
+  {
+   "name": "libxcb",
+   "version": "1.17.0-1",
+   "filename": "pool/main/libx/libxcb/libxcb_1.17.0-1_x86_64.deb",
+   "sha256": "38da04c89e95026282c1277ca475fe02aca78735e0af48e3aada6b5aed78b894",
+   "size": 908496,
+   "installedSize": 13099008
+  },
+  {
+   "name": "libxdmcp",
+   "version": "1.1.5-2",
+   "filename": "pool/main/libx/libxdmcp/libxdmcp_1.1.5-2_x86_64.deb",
+   "sha256": "814a80d52fdfd193286f3a2e50215a10f03f6e64579cbdef3886cf499adf896d",
+   "size": 24372,
+   "installedSize": 200704
+  },
+  {
+   "name": "libxext",
+   "version": "1.3.7",
+   "filename": "pool/main/libx/libxext/libxext_1.3.7_x86_64.deb",
+   "sha256": "91e33ce5d5ebc26118bc3e2f3266f508fd94ea512b6df4ed633118f4d754eb2c",
+   "size": 96860,
+   "installedSize": 626688
+  },
+  {
+   "name": "libxrender",
+   "version": "0.9.13",
+   "filename": "pool/main/libx/libxrender/libxrender_0.9.13_x86_64.deb",
+   "sha256": "1012ac70271b64ad7419e4a97887c0f694323f517e6ae43e6d2a8f7d1b57f5c1",
+   "size": 24332,
+   "installedSize": 167936
+  },
+  {
+   "name": "littlecms",
+   "version": "2.20",
+   "filename": "pool/main/l/littlecms/littlecms_2.20_x86_64.deb",
+   "sha256": "bfc8c267668667787c7b1397bc57473cf25370c104ef5519527df83f6cf21d1b",
+   "size": 150848,
+   "installedSize": 557056
+  },
+  {
+   "name": "matplotlib",
+   "version": "3.11.2-2",
+   "filename": "pool/main/m/matplotlib/matplotlib_3.11.2-2_x86_64.deb",
+   "sha256": "1b83cbc7cafb12ea5bdbdbd3bea4e40b84b57f397ffa85f6a73ec068ef3b1129",
+   "size": 4888992,
+   "installedSize": 21938176
+  },
+  {
+   "name": "ncurses-ui-libs",
+   "version": "6.6.20260307+really6.5.20250830",
+   "filename": "pool/main/n/ncurses-ui-libs/ncurses-ui-libs_6.6.20260307+really6.5.20250830_x86_64.deb",
+   "sha256": "1193618e18f579eb86064e00648d80648eaec5da70c0a5b944ac1315d209d16e",
+   "size": 35564,
+   "installedSize": 147456
+  },
+  {
+   "name": "openjpeg",
+   "version": "2.5.4",
+   "filename": "pool/main/o/openjpeg/openjpeg_2.5.4_x86_64.deb",
+   "sha256": "e66866f64446380a6d8bec217d54dac08d163c6d3ce81cf341b50a218174a29a",
+   "size": 181660,
+   "installedSize": 581632
+  },
+  {
+   "name": "python",
+   "version": "3.14.10-1",
+   "filename": "pool/main/p/python/python_3.14.10-1_x86_64.deb",
+   "sha256": "89e70a993581d70733129b97d596cdd40c414b6d0aec7c526149ee2e37316447",
+   "size": 5149288,
+   "installedSize": 26996736
+  },
+  {
+   "name": "python-contourpy",
+   "version": "1.4.0-1",
+   "filename": "pool/main/p/python-contourpy/python-contourpy_1.4.0-1_x86_64.deb",
+   "sha256": "ae6a9e13b35c1d5da808baba536f619d0417499937c65a4a8c35fceeddc93209",
+   "size": 182464,
+   "installedSize": 843776
+  },
+  {
+   "name": "python-kiwisolver",
+   "version": "1.5.1",
+   "filename": "pool/main/p/python-kiwisolver/python-kiwisolver_1.5.1_x86_64.deb",
+   "sha256": "f89eed6a77332c1d275ad0d45d4f36951b5853017a473fca7b411ab38f43da69",
+   "size": 60312,
+   "installedSize": 339968
+  },
+  {
+   "name": "python-numpy",
+   "version": "2.5.5",
+   "filename": "pool/main/p/python-numpy/python-numpy_2.5.5_x86_64.deb",
+   "sha256": "d85e305cf234e7cac71b1a824e3cf293ac6ee7107dbc5a0c68fa5e0e4ac6f634",
+   "size": 4201980,
+   "installedSize": 25440256
+  },
+  {
+   "name": "python-pandas",
+   "version": "3.1.2",
+   "filename": "pool/main/p/python-pandas/python-pandas_3.1.2_x86_64.deb",
+   "sha256": "c58f67f77d81664c8d9049fc53842648abdef2ec92e68a1e4d1fc5da2c6af4c1",
+   "size": 7972096,
+   "installedSize": 60076032
+  },
+  {
+   "name": "python-pillow",
+   "version": "13.0.0",
+   "filename": "pool/main/p/python-pillow/python-pillow_13.0.0_x86_64.deb",
+   "sha256": "25458f8872d1a28a1b42f77bd39972a769fa55ec8931e6035518081b942031ad",
+   "size": 422544,
+   "installedSize": 2097152
+  },
+  {
+   "name": "python-pip",
+   "version": "26.3-1",
+   "filename": "pool/main/p/python-pip/python-pip_26.3-1_all.deb",
+   "sha256": "c4ab1dd91a08ea7c9180be530bda56c57cfdf1ac17f6576c948224a5dc8806dc",
+   "size": 1122184,
+   "installedSize": 7958528
+  },
+  {
+   "name": "python-scipy",
+   "version": "1.18.1-1",
+   "filename": "pool/main/p/python-scipy/python-scipy_1.18.1-1_x86_64.deb",
+   "sha256": "4c82fd757850bdf4a276338434ed4e5aacc93bf6e36796594eee46d0fc362e77",
+   "size": 13176012,
+   "installedSize": 63000576
+  },
+  {
+   "name": "qhull",
+   "version": "8.1-alpha3-2",
+   "filename": "pool/main/q/qhull/qhull_8.1-alpha3-2_x86_64.deb",
+   "sha256": "306cd8eeae8b8b670ecb6d2e03a6ae8a98ed97038194d229ceb2a1048bb314fb",
+   "size": 718728,
+   "installedSize": 5005312
+  },
+  {
+   "name": "ttf-dejavu",
+   "version": "2.37-8",
+   "filename": "pool/main/t/ttf-dejavu/ttf-dejavu_2.37-8_all.deb",
+   "sha256": "3fa9352d528cb19aebcdd2de5d1fb0cb67b201be3ae264207fc1a277d2cfd6da",
+   "size": 2468280,
+   "installedSize": 10350592
+  }
+ ],
+ "downloadBytes": 55331016,
+ "installedBytes": 316317696
+}

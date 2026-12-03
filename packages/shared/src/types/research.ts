@@ -224,6 +224,8 @@ export interface ChartSpec {
   yLabel: string
   /** histogram/bar：{label,value}；scatter：{x,y}；box：{label,min,q1,median,q3,max} */
   data: Array<Record<string, number | string>>
+  /** Python 后端（matplotlib）生成的 PNG（base64）；Word 导出优先使用 */
+  png?: string
 }
 
 export interface AnalysisDataset {
@@ -233,7 +235,7 @@ export interface AnalysisDataset {
 }
 
 export interface AnalysisResult {
-  engine: 'builtin'
+  engine: 'builtin' | 'python'
   datasets: AnalysisDataset[]
   tests: StatTest[]
   charts: ChartSpec[]

@@ -23,6 +23,7 @@ import { ResearchSettingsStore } from './settings'
 import { ChannelLlm, fallbackModel } from './llm-provider'
 import { exportManuscript, type ExportFormat, type ExportOptions } from './export'
 import { installDefaultPdfRenderer } from './pdf-renderers'
+import { initPythonService, pythonInstaller, pythonStatus } from './python/service'
 import type { ResearchHive, Watchdog } from './hive'
 import type { ResearchLlm } from './llm'
 import { runWriting, type StageCtx } from './stages'
@@ -195,6 +196,13 @@ function h<T extends unknown[]>(channel: string, fn: (...args: T) => unknown): v
 export function registerResearchIpc(): void {
   const svc = (): ResearchService => getResearchService()
   void installDefaultPdfRenderer()
+  initPythonService(join(getConfigDir(), 'research', 'cache'), (s) => getMainWindow()?.webContents.send('research:python', s))
+  const py = (): NonNullable<ReturnType<typeof pythonInstaller>> => { const i = pythonInstaller(); if (!i) throw new Error('当前设备不支持应用内安装 Python（仅安卓 arm64 / x86_64）'); return i }
+  h('research:python-status', () => pythonStatus())
+  h('research:python-install', () => { void py().install().catch(() => { /* 状态里已有错误 */ }); return pythonStatus() })
+  h('research:python-cancel', () => { py().cancel(); return pythonStatus() })
+  h('research:python-uninstall', async () => { await py().uninstall(); return pythonStatus() })
+  h('research:python-clear-cache', () => { py().clearCache(); return pythonStatus() })
   h('research:list', () => svc().store.listProjects())
   h('research:get', (id: string) => svc().detail(id))
   h('research:create', (input: CreateResearchProjectInput) => svc().create(input))

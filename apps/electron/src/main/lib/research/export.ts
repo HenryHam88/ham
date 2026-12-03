@@ -224,7 +224,7 @@ export function toDocx(d: Doc, marks: boolean, chartPngs: Record<string, string>
   if (d.charts.length) {
     body.push(para([{ text: L ? '图表' : 'Figures' }], 'Heading1'))
     d.charts.forEach((c, i) => {
-      const png = chartPngs[c.id]
+      const png = chartPngs[c.id] ?? c.png
       if (png) {
         const rid = `rIdImg${i + 1}`
         zip.addFile(`word/media/chart${i + 1}.png`, Buffer.from(png, 'base64'))
