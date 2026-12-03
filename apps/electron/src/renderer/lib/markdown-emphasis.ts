@@ -5,11 +5,12 @@
  *
  * CommonMark treats a closing delimiter as invalid when it is directly
  * followed by a letter or number. The recovery is limited to label or sentence
- * endings so intentional literal asterisks retain their original meaning.
+ * endings that contain at least one letter or digit, so adjacent bold spans
+ * separated only by CJK punctuation (e.g. `**Node.js**、**npm**`) are left alone.
  */
 
-const DIRECT_STRONG_RE = /(?<!\\)\*\*([^*\r\n]*?[,:;!?\u3002\uFF01\uFF1F\uFF1A\uFF1B\u3001\uFF09)\]\u3011}])\s*\*\*(?=[\p{L}\p{N}])/gu
-const ESCAPED_STRONG_RE = /\\\*\\\*([^*\r\n]*?[,:;!?\u3002\uFF01\uFF1F\uFF1A\uFF1B\u3001\uFF09)\]\u3011}])\s*\\\*\\\*(?=[\p{L}\p{N}])/gu
+const DIRECT_STRONG_RE = /(?<!\\)\*\*([^*\r\n]*?[\p{L}\p{N}][^*\r\n]*?[,:;!?\u3002\uFF01\uFF1F\uFF1A\uFF1B\u3001\uFF09)\]\u3011}])\s*\*\*(?=[\p{L}\p{N}])/gu
+const ESCAPED_STRONG_RE = /\\\*\\\*([^*\r\n]*?[\p{L}\p{N}][^*\r\n]*?[,:;!?\u3002\uFF01\uFF1F\uFF1A\uFF1B\u3001\uFF09)\]\u3011}])\s*\\\*\\\*(?=[\p{L}\p{N}])/gu
 
 function normalizeText(text: string): string {
   return text
