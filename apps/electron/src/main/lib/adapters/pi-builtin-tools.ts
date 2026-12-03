@@ -77,6 +77,7 @@ import { broadcastPlanningAgentOperation, broadcastPlanningChanged } from '../pl
 import { browserController } from '../browser-controller'
 import { isWebEnabled } from '../web-tools/config'
 import { runWebFetch, runWebSearch, WEB_FETCH_DESCRIPTION, WEB_SEARCH_DESCRIPTION } from '../web-tools/service'
+import { GENERATE_IMAGE_DESCRIPTION, isImageGenAvailable, runGenerateImageForAgent } from '../image-gen/service'
 import { resolveBrowserProfileKey } from '../browser-profile-policy'
 import {
   closeAgentTerminal,
@@ -945,6 +946,26 @@ function buildWebTools(sdk: PiSdk, ctx: PiBuiltinToolsContext): ToolDefinition[]
   ] as unknown as ToolDefinition[]
 }
 
+function buildImageGenTools(sdk: PiSdk, ctx: PiBuiltinToolsContext): ToolDefinition[] {
+  if (!isImageGenAvailable() || ctx.triggeredBy === 'automation') return []
+  return [
+    sdk.defineTool({
+      name: 'generate_image',
+      label: '生成图片',
+      description: `${GENERATE_IMAGE_DESCRIPTION} The image file is saved under generated-images/ in the working directory; tell the user the file path.`,
+      parameters: Type.Object({
+        prompt: Type.String({ description: 'Detailed description of the image to generate.' }),
+        size: Type.Optional(Type.String({ description: 'Optional size like 1024x1024, 1024x1536 or 1536x1024.' })),
+      }),
+      async execute(_id: string, params: unknown, signal?: AbortSignal) {
+        const input = params as { prompt?: string; size?: string }
+        const r = await runGenerateImageForAgent(ctx.agentCwd, input.prompt ?? '', input.size, signal)
+        return textToolResult(r.text)
+      },
+    }),
+  ] as unknown as ToolDefinition[]
+}
+
 // ===== 视觉助手 =====
 
 function buildVisionRelayTools(sdk: PiSdk, ctx: PiBuiltinToolsContext): ToolDefinition[] {
@@ -1686,6 +1707,7 @@ export async function buildPiBuiltinTools(
   // 联网工具：用户在输入栏为本会话打开「联网」后注入（与 bash / MCP 组合使用）。
   try {
     tools.push(...buildWebTools(sdk, ctx))
+    tools.push(...buildImageGenTools(sdk, ctx))
   } catch (error) {
     console.error('[Pi 桥接] 注入联网工具失败:', error)
   }

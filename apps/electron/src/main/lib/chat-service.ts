@@ -33,6 +33,7 @@ import { executeToolCalls } from './chat-tool-executor'
 import { isWebEnabled } from './web-tools/config'
 import { CHAT_WEB_TOOLS, detectNativeWebSupport, modelLikelyLacksTools, resolveSearchProvider, webSystemPrompt } from './web-tools/service'
 import { DEEPSEEK_SERVER_TOOLS, isBadRequest, serverBlockToActivity } from './web-tools/deepseek-native'
+import { CHAT_IMAGE_TOOL, isImageGenAvailable } from './image-gen/service'
 import { createFallbackTitle, sanitizeGeneratedTitle, SHORT_MESSAGE_THRESHOLD, TITLE_PROMPT } from './title-generation'
 
 /** 活跃的 AbortController 映射（conversationId → controller） */
@@ -306,6 +307,11 @@ export async function sendMessage(
         tools = [...(tools ?? []), ...CHAT_WEB_TOOLS]
         systemPromptAppend = (systemPromptAppend ?? '') + webSystemPrompt(!!resolveSearchProvider())
       }
+    }
+
+    // 8.2 生图：配置了默认生图模型时提供 generate_image 工具（只发提示词，不发聊天历史）
+    if (isImageGenAvailable() && !modelLikelyLacksTools(modelId)) {
+      tools = [...(tools ?? []), CHAT_IMAGE_TOOL]
     }
 
     // 注入工具系统提示词

@@ -10,6 +10,7 @@
  * 完全向后兼容。
  */
 
+import { SAVE_IMAGE_LABEL } from '@/lib/save-image'
 import * as React from 'react'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { ChevronLeft, ChevronRight, Download, Pencil, X } from 'lucide-react'
@@ -191,7 +192,7 @@ export function ImageLightbox({
                   <X className="size-5" /><span className="sr-only">关闭</span>
                 </DialogPrimitive.Close>
                 {showEdit && (<><div className="mx-1.5 h-5 w-px bg-white/20" aria-hidden /><button type="button" onClick={() => setMode('editing')} className={cn('rounded-full p-1.5 text-white/80 transition-colors duration-150', 'hover:bg-white/15 hover:text-white focus-visible:bg-white/15 focus-visible:text-white', iconButtonNoRingFocusClass)} title="编辑图片"><Pencil className="size-5" /></button></>)}
-                {current.onSave && (<><div className="mx-1.5 h-5 w-px bg-white/20" aria-hidden /><button type="button" onClick={current.onSave} className={cn('rounded-full p-1.5 text-white/80 transition-colors duration-150', 'hover:bg-white/15 hover:text-white focus-visible:bg-white/15 focus-visible:text-white', iconButtonNoRingFocusClass)} title="保存图片"><Download className="size-5" /></button></>)}
+                {current.onSave && (<><div className="mx-1.5 h-5 w-px bg-white/20" aria-hidden /><button type="button" onClick={current.onSave} className={cn('rounded-full p-1.5 text-white/80 transition-colors duration-150', 'hover:bg-white/15 hover:text-white focus-visible:bg-white/15 focus-visible:text-white', iconButtonNoRingFocusClass)} title={SAVE_IMAGE_LABEL} aria-label={SAVE_IMAGE_LABEL} data-testid="pm-lightbox-save"><Download className="size-5" /></button></>)}
               </div>
               </div>
             </div>

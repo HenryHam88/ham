@@ -11,6 +11,7 @@
  * - system 消息独立渲染
  */
 
+import { saveImage } from '@/lib/save-image'
 import * as React from 'react'
 import { Bot, Loader2, AlertTriangle, FileText, FileImage, Download, Split, Undo2, RotateCw, Plus, Minimize2, Wrench, Settings, Cpu, ExternalLink, Quote, Clock, FolderInput, FolderPlus, ListTodo } from 'lucide-react'
 import { useAtomValue, useSetAtom } from 'jotai'
@@ -809,7 +810,7 @@ function AttachedImageThumb({ file, index, onOpen, onLoaded }: {
   }, [file.path, file.filename, onLoaded])
 
   const handleSave = React.useCallback((): void => {
-    window.electronAPI.saveImageAs(file.path, file.filename)
+    saveImage(file.path, file.filename)
   }, [file.path, file.filename])
 
   if (!imageSrc) {
@@ -987,7 +988,7 @@ function UserInputMessage({ message, onAgentHistoryQuoteClick }: {
     () => imageFiles.map((file) => ({
       src: loadedSrcs[file.path] ?? '',
       alt: file.filename,
-      onSave: () => window.electronAPI.saveImageAs(file.path, file.filename),
+      onSave: () => saveImage(file.path, file.filename),
       onEditComplete: handleImageEditComplete,
     })),
     [imageFiles, loadedSrcs, handleImageEditComplete]

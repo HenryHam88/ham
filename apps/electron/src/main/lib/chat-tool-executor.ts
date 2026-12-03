@@ -13,6 +13,7 @@ import { isAgentRecommendToolCall, executeAgentRecommendTool } from './chat-tool
 import { getChatToolsConfig } from './chat-tool-config'
 import { runWebFetch, runWebSearch } from './web-tools/service'
 import { WebToolError } from './web-tools/search-core'
+import { runGenerateImageForChat } from './image-gen/service'
 
 /** 工具执行上下文 */
 export interface ToolExecutionContext {
@@ -55,6 +56,13 @@ export async function executeToolCalls(
       result = await runSafely(tc, () => runWebSearch(String(tc.arguments.query ?? ''), typeof tc.arguments.count === 'number' ? tc.arguments.count : undefined, context.signal))
     } else if (tc.name === 'WebFetch') {
       result = await runSafely(tc, () => runWebFetch(String(tc.arguments.url ?? ''), context.signal))
+    } else if (tc.name === 'generate_image') {
+      try {
+        const r = await runGenerateImageForChat(context.conversationId, String(tc.arguments.prompt ?? ''), typeof tc.arguments.size === 'string' ? tc.arguments.size : undefined, context.signal)
+        result = { toolCallId: tc.id, content: r.text, generatedAttachments: r.attachments }
+      } catch (error) {
+        result = { toolCallId: tc.id, content: `生图失败：${error instanceof Error ? error.message : String(error)}`, isError: true }
+      }
     } else if (isAgentRecommendToolCall(tc.name)) {
       result = await executeAgentRecommendTool(tc)
     } else if (isCustomHttpToolCall(tc.name)) {

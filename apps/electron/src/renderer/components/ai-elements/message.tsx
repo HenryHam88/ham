@@ -17,6 +17,7 @@
  * - StreamingIndicator — 流式呼吸脉冲点
  */
 
+import { saveImage } from '@/lib/save-image'
 import * as React from 'react'
 import Markdown, { defaultUrlTransform } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
@@ -1000,7 +1001,7 @@ export function MessageAttachments({
     () => imageAttachments.map((att) => ({
       src: loadedSrcs[att.id] ?? '',
       alt: att.filename,
-      onSave: () => window.electronAPI.saveImageAs(att.localPath, att.filename),
+      onSave: () => saveImage(att.localPath, att.filename, att.mediaType),
       onEditComplete: onImageEditComplete,
     })),
     [imageAttachments, loadedSrcs, onImageEditComplete]
@@ -1078,7 +1079,7 @@ function MessageAttachmentImage({ attachment, isSingle = false, index, onOpen, o
 
   /** 保存图片到本地 */
   const handleSave = React.useCallback((): void => {
-    window.electronAPI.saveImageAs(attachment.localPath, attachment.filename)
+    saveImage(attachment.localPath, attachment.filename, attachment.mediaType)
   }, [attachment.localPath, attachment.filename])
 
   if (!imageSrc) {

@@ -1,2 +1,18 @@
-/** 生图模型设置 IPC（第 5 阶段实现） */
-export function registerImageGenIpc(): void { /* 占位：见 image-gen 阶段 */ }
+/** 生图模型设置 IPC（image-gen:*；安卓界面经 window.__promaTransport 调用） */
+import { ipcMain } from 'electron'
+import { IMAGE_PROVIDER_PRESETS } from './providers'
+import {
+  deleteImageChannel, listImageChannels, listReusableChatChannels, saveImageChannel,
+  setDefaultImageChannel, testImageChannel, type ImageChannelInput,
+} from './service'
+import type { ImageProviderId } from './providers'
+
+export function registerImageGenIpc(): void {
+  ipcMain.handle('image-gen:presets', () => IMAGE_PROVIDER_PRESETS)
+  ipcMain.handle('image-gen:list', () => listImageChannels())
+  ipcMain.handle('image-gen:chat-channels', (_e, provider?: ImageProviderId) => listReusableChatChannels(provider))
+  ipcMain.handle('image-gen:save', (_e, input: ImageChannelInput) => saveImageChannel(input))
+  ipcMain.handle('image-gen:delete', (_e, id: string) => deleteImageChannel(id))
+  ipcMain.handle('image-gen:set-default', (_e, id: string) => setDefaultImageChannel(id))
+  ipcMain.handle('image-gen:test', (_e, id: string) => testImageChannel(id))
+}
