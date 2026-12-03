@@ -5,7 +5,7 @@
  * 二期：换成 android.8 的子代理蜂群（同一接口），见 hive-android8.ts。
  */
 import { createHash } from 'node:crypto'
-import type { ResearchStageId, SentinelFinding, SubagentRunView, SubagentTaskView } from '@proma/shared'
+import type { ResearchStageId, SentinelFinding, SubagentRunView, ResearchSubagentTaskView } from '@proma/shared'
 import type { ResearchLlm } from './llm'
 import { keywordScore } from './text'
 
@@ -117,7 +117,7 @@ export class LocalHive implements ResearchHive {
 
   async map<T>(tasks: HiveTask<T>[], opts: HiveRunOptions): Promise<HiveResult<T>[]> {
     const runId = `run${++this.runSeq}-${Date.now().toString(36)}`
-    const views: SubagentTaskView[] = tasks.map((t) => ({ id: t.id, title: t.title, status: 'queued' }))
+    const views: ResearchSubagentTaskView[] = tasks.map((t) => ({ id: t.id, title: t.title, status: 'queued' }))
     const run: SubagentRunView = { runId, stage: opts.stage, label: opts.label, engine: this.engine, total: tasks.length, queued: tasks.length, running: 0, done: 0, failed: 0, tokens: 0, startedAt: Date.now(), tasks: views }
     let lastEmit = 0
     const emit = (force = false): void => {
@@ -134,7 +134,7 @@ export class LocalHive implements ResearchHive {
     let limit = Math.max(1, Math.min(opts.concurrency, this.maxConcurrency, tasks.length || 1))
     const ceiling = limit
     let active = 0, next = 0, okStreak = 0
-    const countingLlm = (view: SubagentTaskView): ResearchLlm => ({
+    const countingLlm = (view: ResearchSubagentTaskView): ResearchLlm => ({
       complete: async (req) => {
         if (this.watchdog.overBudget()) throw new BudgetExceededError()
         const r = await this.llm.complete({ ...req, signal: req.signal ?? opts.signal })

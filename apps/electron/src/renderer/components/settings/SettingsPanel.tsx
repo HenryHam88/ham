@@ -300,8 +300,6 @@ export function SettingsPanel({
     return [
       { title: "常用", items: pick(["general", "channels", "appearance"]) },
       ...(detectIsAndroidLocal() ? [{ title: "本机", items: [ANDROID_LOCAL_TAB, WEB_SEARCH_TAB, IMAGE_GEN_TAB, SUBAGENTS_TAB] }] : []),
-      { title: "Agent 与模型", items: pick(["prompts", "vision-relay", "proxy", "voice-input", "bots"]) },
-      ...(detectIsAndroidLocal() ? [{ title: "本机", items: [ANDROID_LOCAL_TAB, WEB_SEARCH_TAB, IMAGE_GEN_TAB] }] : []),
       { title: "Agent 与模型", items: pick(["research", "prompts", "vision-relay", "proxy", "voice-input", "bots"]) },
       { title: "数据", items: pick(["migration", "storage"]) },
       { title: "帮助", items: pick(["shortcuts", "onboarding", "about"]) },

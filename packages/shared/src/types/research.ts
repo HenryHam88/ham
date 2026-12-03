@@ -492,7 +492,7 @@ export interface ResearchMessage {
 
 export type SubagentTaskStatus = 'queued' | 'running' | 'done' | 'failed' | 'cancelled'
 
-export interface SubagentTaskView {
+export interface ResearchSubagentTaskView {
   id: string
   title: string
   status: SubagentTaskStatus
@@ -517,7 +517,7 @@ export interface SubagentRunView {
   tokens: number
   startedAt: number
   finishedAt?: number
-  tasks: SubagentTaskView[]
+  tasks: ResearchSubagentTaskView[]
 }
 
 export interface SourceHealth {

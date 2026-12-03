@@ -158,8 +158,7 @@ export function MobileAppShell({ layout }: { layout: Layout }): React.ReactEleme
       }
     }
     return () => { delete w.__promaOpenRoute }
-  }, [setActiveView, setSettingsOpen, sessions, conversations, openSession, createAgent, createChat, setAppModeAtom, jotaiStore])
-  }, [setActiveView, setSettingsOpen, sessions, conversations, openSession, createAgent, createChat, setAppModeAtom, setResearchProject, setResearchTab])
+  }, [setActiveView, setSettingsOpen, sessions, conversations, openSession, createAgent, createChat, setAppModeAtom, jotaiStore, setResearchProject, setResearchTab])
 
   const title = React.useMemo(() => {
     if (activeView === 'planning') return '计划'
