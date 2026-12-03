@@ -120,6 +120,8 @@ export interface ChatMessage {
   attachments?: FileAttachment[]
   /** 工具活动记录（assistant 消息，工具调用历史） */
   toolActivities?: ChatToolActivity[]
+  /** DeepSeek 官方联网的服务端工具原始块（server_tool_use / *_tool_result），多轮对话原样回传 */
+  serverToolBlocks?: Array<Record<string, unknown>>
 }
 
 // ===== 对话相关 =====

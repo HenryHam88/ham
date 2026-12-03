@@ -364,7 +364,7 @@ export function ChatInput({ conversationId, streaming, pendingAttachments, onSet
     { key: 'model', node: <ModelSelector excludedProviders={['openai-codex', 'github-copilot', 'xai']} /> },
     { key: 'thinking', node: <ChatThinkingPopover modelId={selectedModel?.modelId} /> },
     { key: 'attach', node: <AttachMenuButton onMediaResult={addDialogResult} onPickFile={handleOpenFileDialog} /> },
-    ...(IS_ANDROID_LOCAL ? [{ key: 'web', pinned: true, node: <WebToggleButton id={conversationId} mode="chat" channelId={selectedModel?.channelId} /> }] : []),
+    ...(IS_ANDROID_LOCAL ? [{ key: 'web', pinned: true, node: <WebToggleButton id={conversationId} mode="chat" channelId={selectedModel?.channelId} modelId={selectedModel?.modelId} /> }] : []),
     ...(IS_ANDROID_LOCAL ? [] : [{ key: 'speech', node: <SpeechButton className={inputToolbarButtonClass} voiceInputId={chatVoiceInputId} /> }]),
     { key: 'tools', node: <ToolSelectorPopover /> },
     { key: 'context', pinned: true, node: <ContextSettingsPopover /> },

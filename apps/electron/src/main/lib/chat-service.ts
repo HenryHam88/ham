@@ -31,7 +31,8 @@ import { getEffectiveProxyUrl } from './proxy-settings-service'
 import { getEnabledTools } from './chat-tool-registry'
 import { executeToolCalls } from './chat-tool-executor'
 import { isWebEnabled } from './web-tools/config'
-import { CHAT_WEB_TOOLS, detectNativeWebSupport, resolveSearchProvider, webSystemPrompt } from './web-tools/service'
+import { CHAT_WEB_TOOLS, detectNativeWebSupport, modelLikelyLacksTools, resolveSearchProvider, webSystemPrompt } from './web-tools/service'
+import { DEEPSEEK_SERVER_TOOLS, isBadRequest, serverBlockToActivity } from './web-tools/deepseek-native'
 import { createFallbackTitle, sanitizeGeneratedTitle, SHORT_MESSAGE_THRESHOLD, TITLE_PROMPT } from './title-generation'
 
 /** 活跃的 AbortController 映射（conversationId → controller） */
@@ -287,22 +288,44 @@ export async function sendMessage(
     const webEnabled = isWebEnabled(conversationId)
     const nativeWeb = webEnabled ? detectNativeWebSupport(channel) : null
     let extraBody: Record<string, unknown> | undefined
+    /** DeepSeek 官方联网的服务端工具；400 时降级为客户端 WebSearch / WebFetch */
+    let serverTools: Array<Record<string, unknown>> | undefined
+    let replayServerBlocks = true
+    const baseSystemPromptAppend = systemPromptAppend
     if (webEnabled) {
-      if (nativeWeb === 'bailian') {
+      if (nativeWeb === 'deepseek') {
+        serverTools = DEEPSEEK_SERVER_TOOLS
+        systemPromptAppend = (systemPromptAppend ?? '') + webSystemPrompt(true, 'deepseek')
+      } else if (nativeWeb === 'bailian') {
         extraBody = { enable_search: true }
         tools = [...(tools ?? []), ...CHAT_WEB_TOOLS.filter((t) => t.name === 'WebFetch')]
+        systemPromptAppend = (systemPromptAppend ?? '') + webSystemPrompt(true, 'bailian')
+      } else if (modelLikelyLacksTools(modelId)) {
+        console.warn(`[聊天服务] 模型 ${modelId} 不支持工具调用，跳过联网工具`)
       } else {
         tools = [...(tools ?? []), ...CHAT_WEB_TOOLS]
+        systemPromptAppend = (systemPromptAppend ?? '') + webSystemPrompt(!!resolveSearchProvider())
       }
-      systemPromptAppend = (systemPromptAppend ?? '') + webSystemPrompt(nativeWeb === 'bailian' || !!resolveSearchProvider())
     }
 
     // 注入工具系统提示词
-    const effectiveSystemMessage = systemPromptAppend && systemMessage
-      ? systemMessage + systemPromptAppend
-      : systemPromptAppend
-        ? systemPromptAppend
+    const composeSystemMessage = (append: string | undefined): string | undefined => append && systemMessage
+      ? systemMessage + append
+      : append
+        ? append
         : systemMessage
+    let effectiveSystemMessage = composeSystemMessage(systemPromptAppend)
+
+    /** 官方联网被拒（400）时改用客户端联网工具 */
+    const fallBackToClientWebTools = (): void => {
+      serverTools = undefined
+      tools = [...(tools ?? []), ...CHAT_WEB_TOOLS]
+      effectiveSystemMessage = composeSystemMessage((baseSystemPromptAppend ?? '') + webSystemPrompt(!!resolveSearchProvider()))
+      console.warn('[聊天服务] DeepSeek 官方联网被拒绝，改用 WebSearch / WebFetch 客户端工具')
+    }
+    const historyHasServerBlocks = enrichedHistory.some((m) => (m.serverToolBlocks?.length ?? 0) > 0)
+    const accumulatedServerBlocks: Array<Record<string, unknown>> = []
+    const serverToolInputs = new Map<string, { name: string; input: Record<string, unknown> }>()
 
     const proxyUrl = await getEffectiveProxyUrl()
     const fetchFn = getFetchFn(proxyUrl)
@@ -314,8 +337,15 @@ export async function sendMessage(
     let pendingToolResults = false
 
     /** 流式事件处理器（工具轮和最终响应轮复用） */
-    const handleStreamEvent = (event: { type: string; delta?: string; toolCallId?: string; toolName?: string }): void => {
+    const handleStreamEvent = (event: { type: string; delta?: string; toolCallId?: string; toolName?: string; block?: Record<string, unknown> }): void => {
       switch (event.type) {
+        case 'server_tool_block': {
+          const activity = event.block ? serverBlockToActivity(event.block, serverToolInputs) : null
+          if (!activity) break
+          accumulatedToolActivities.push(activity)
+          webContents.send(CHAT_IPC_CHANNELS.STREAM_TOOL_ACTIVITY, { conversationId, activity })
+          break
+        }
         case 'chunk':
           accumulatedContent += event.delta ?? ''
           webContents.send(CHAT_IPC_CHANNELS.STREAM_CHUNK, {
@@ -361,17 +391,50 @@ export async function sendMessage(
         thinkingEnabled,
         thinkingLevel,
         tools,
+        serverTools,
+        replayServerBlocks,
         extraBody,
         continuationMessages: continuationMessages.length > 0 ? continuationMessages : undefined,
       })
 
-      const { content, reasoning, thinkingBlocks, toolCalls, stopReason } = await streamSSE({
-        request,
-        adapter,
-        signal: controller.signal,
-        fetchFn,
-        onEvent: handleStreamEvent,
-      })
+      let streamed
+      try {
+        streamed = await streamSSE({
+          request,
+          adapter,
+          signal: controller.signal,
+          fetchFn,
+          onEvent: handleStreamEvent,
+        })
+      } catch (error) {
+        // DeepSeek 官方联网的 400 降级：先去掉历史回传块重试一次，再改用客户端工具
+        if (serverTools && !controller.signal.aborted && isBadRequest(error)) {
+          if (replayServerBlocks && historyHasServerBlocks) {
+            console.warn('[聊天服务] 历史服务端工具块被拒绝，去掉后重试')
+            replayServerBlocks = false
+          } else {
+            fallBackToClientWebTools()
+          }
+          round--
+          continue
+        }
+        throw error
+      }
+      const { content, reasoning, thinkingBlocks, toolCalls, stopReason, serverBlocks } = streamed
+      accumulatedServerBlocks.push(...serverBlocks)
+
+      if (stopReason === 'refusal' && !accumulatedContent.trim()) {
+        handleStreamEvent({ type: 'chunk', delta: '（模型拒绝回答这个请求）' })
+      }
+
+      // 服务端工具执行中途暂停：原样回传本轮内容让服务端继续
+      if (stopReason === 'pause_turn' && serverBlocks.length > 0) {
+        continuationMessages = [
+          ...continuationMessages,
+          { role: 'assistant' as const, content, reasoning, thinkingBlocks, toolCalls: [], serverBlocks },
+        ]
+        continue
+      }
 
       // 如果没有工具调用或不是 tool_use 停止，退出循环
       if (!toolCalls || toolCalls.length === 0 || stopReason !== 'tool_use') {
@@ -409,7 +472,7 @@ export async function sendMessage(
       // 在思考+工具模式下必须原样回传给 Anthropic 协议家族（Anthropic/DeepSeek/Kimi）
       continuationMessages = [
         ...continuationMessages,
-        { role: 'assistant' as const, content, reasoning, thinkingBlocks, toolCalls },
+        { role: 'assistant' as const, content, reasoning, thinkingBlocks, toolCalls, serverBlocks: serverBlocks.length > 0 ? serverBlocks : undefined },
         { role: 'tool' as const, results: toolResults },
       ]
       pendingToolResults = true
@@ -433,7 +496,9 @@ export async function sendMessage(
         readImageAttachments: getImageAttachmentData,
         thinkingEnabled,
         thinkingLevel,
-        // 不传 tools，强制模型生成文本回复而非继续调用工具
+        // 不传客户端 tools，强制模型生成文本回复而非继续调用工具（续接含服务端块时仍声明服务端工具）
+        serverTools: continuationMessages.some((m) => m.role === 'assistant' && m.serverBlocks) ? serverTools : undefined,
+        replayServerBlocks,
         continuationMessages,
       })
 
@@ -458,6 +523,7 @@ export async function sendMessage(
         reasoning: accumulatedReasoning || undefined,
         toolActivities: accumulatedToolActivities.length > 0 ? accumulatedToolActivities : undefined,
         attachments: accumulatedGeneratedAttachments.length > 0 ? accumulatedGeneratedAttachments : undefined,
+        serverToolBlocks: accumulatedServerBlocks.length > 0 ? accumulatedServerBlocks : undefined,
       }
       appendMessage(conversationId, assistantMsg)
 

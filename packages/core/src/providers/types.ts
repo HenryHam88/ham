@@ -103,6 +103,8 @@ export type ContinuationMessage =
       reasoning?: string
       thinkingBlocks?: ThinkingBlock[]
       toolCalls: ToolCall[]
+      /** 服务端工具原始块（DeepSeek 官方联网），续接时原样回传 */
+      serverBlocks?: Array<Record<string, unknown>>
     }
   | { role: 'tool'; results: ToolResult[] }
 
@@ -171,8 +173,15 @@ export interface StreamToolCallDeltaEvent {
   metadata?: Record<string, unknown>
 }
 
+/** 服务端工具块（server_tool_use / web_search_tool_result 等，完整出现在 content_block_start） */
+export interface StreamServerToolBlockEvent {
+  type: 'server_tool_block'
+  block: Record<string, unknown>
+}
+
 /** 所有流式事件的联合类型 */
 export type StreamEvent =
+  | StreamServerToolBlockEvent
   | StreamChunkEvent
   | StreamReasoningEvent
   | StreamReasoningSignatureEvent
@@ -233,6 +242,8 @@ export interface StreamRequestInput {
    * 仅 Anthropic 协议适配器使用。
    */
   serverTools?: Array<Record<string, unknown>>
+  /** 是否在历史 assistant 消息里回传已保存的服务端工具块（默认 true；400 降级时关闭） */
+  replayServerBlocks?: boolean
 }
 
 /** 标题生成请求的输入参数 */

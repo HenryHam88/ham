@@ -21,15 +21,18 @@ import { inputToolbarActiveButtonClass, inputToolbarButtonClass } from './input-
 const IS_ANDROID_LOCAL = detectIsAndroidLocal()
 
 interface WebStatus {
+  toolsUnsupported: boolean
   native: 'deepseek' | 'bailian' | null
   searchProvider: string | null
   searchProviderLabel: string | null
 }
 
-const NATIVE_LABEL: Record<string, string> = { deepseek: 'DeepSeek 官方联网', bailian: '阿里百炼联网搜索' }
+const NATIVE_LABEL: Record<string, string> = { deepseek: 'DeepSeek 官方联网（被拒时自动改用搜索服务）', bailian: '阿里百炼联网搜索' }
+const UNSUPPORTED_MESSAGE = '当前模型不支持工具调用，无法联网。换用支持工具调用的模型（如 DeepSeek、通义千问、GPT-4o）后再开启。'
 
-export function WebToggleButton({ id, mode, channelId }: { id: string; mode: 'chat' | 'agent'; channelId?: string | null }): React.ReactElement | null {
+export function WebToggleButton({ id, mode, channelId, modelId }: { id: string; mode: 'chat' | 'agent'; channelId?: string | null; modelId?: string | null }): React.ReactElement | null {
   const [enabled, setEnabled] = React.useState(false)
+  const [unsupported, setUnsupported] = React.useState(false)
   const [busy, setBusy] = React.useState(false)
   const narrow = useIsNarrowUi()
   const setSettingsOpen = useSetAtom(settingsOpenAtom)
@@ -43,8 +46,17 @@ export function WebToggleButton({ id, mode, channelId }: { id: string; mode: 'ch
   }, [id])
 
   React.useEffect(() => {
-    (window as unknown as { __promaWebEnabled?: boolean }).__promaWebEnabled = enabled
-  }, [enabled])
+    if (!IS_ANDROID_LOCAL) return
+    let alive = true
+    androidInvoke<WebStatus>('web-services:status', { channelId: channelId ?? undefined, mode, modelId: modelId ?? undefined })
+      .then((st) => { if (alive) setUnsupported(!!st.toolsUnsupported) })
+      .catch(() => { if (alive) setUnsupported(false) })
+    return () => { alive = false }
+  }, [channelId, mode, modelId])
+
+  React.useEffect(() => {
+    (window as unknown as { __promaWebEnabled?: boolean }).__promaWebEnabled = enabled && !unsupported
+  }, [enabled, unsupported])
 
   const openSettings = React.useCallback(() => {
     setSettingsTab('web-search')
@@ -52,13 +64,17 @@ export function WebToggleButton({ id, mode, channelId }: { id: string; mode: 'ch
   }, [setSettingsOpen, setSettingsTab])
 
   const toggle = React.useCallback(async () => {
+    if (unsupported) {
+      toast.info(UNSUPPORTED_MESSAGE)
+      return
+    }
     const next = !enabled
     setBusy(true)
     try {
       await androidInvoke('web-services:set-toggle', { id, enabled: next })
       setEnabled(next)
       if (!next) return
-      const status = await androidInvoke<WebStatus>('web-services:status', { channelId: channelId ?? undefined, mode })
+      const status = await androidInvoke<WebStatus>('web-services:status', { channelId: channelId ?? undefined, mode, modelId: modelId ?? undefined })
       if (status.native) {
         toast.success(`已开启联网：使用${NATIVE_LABEL[status.native]}`)
       } else if (status.searchProviderLabel) {
@@ -74,32 +90,35 @@ export function WebToggleButton({ id, mode, channelId }: { id: string; mode: 'ch
     } finally {
       setBusy(false)
     }
-  }, [channelId, enabled, id, mode, openSettings])
+  }, [channelId, enabled, id, mode, modelId, openSettings, unsupported])
 
   if (!IS_ANDROID_LOCAL) return null
 
+  const on = enabled && !unsupported
   const button = (
     <Button
       type="button"
       variant="ghost"
       size="icon"
       data-testid="pm-web-toggle"
-      data-enabled={enabled ? 'true' : 'false'}
-      aria-pressed={enabled}
-      aria-label={enabled ? '联网已开启' : '联网已关闭'}
+      data-enabled={on ? 'true' : 'false'}
+      data-unsupported={unsupported ? 'true' : undefined}
+      aria-pressed={on}
+      aria-disabled={unsupported || undefined}
+      aria-label={unsupported ? '当前模型不支持联网' : on ? '联网已开启' : '联网已关闭'}
       disabled={busy || !id}
       onClick={() => void toggle()}
-      className={cn(inputToolbarButtonClass, enabled && inputToolbarActiveButtonClass, narrow && enabled && 'w-auto min-w-8 gap-1 px-2')}
+      className={cn(inputToolbarButtonClass, on && inputToolbarActiveButtonClass, narrow && on && 'w-auto min-w-8 gap-1 px-2', unsupported && 'opacity-40')}
     >
       <Globe className="size-[18px] shrink-0" />
-      {narrow && enabled && <span className="text-[11px] leading-none">联网</span>}
+      {narrow && on && <span className="text-[11px] leading-none">联网</span>}
     </Button>
   )
   if (narrow) return button
   return (
     <Tooltip>
       <TooltipTrigger asChild>{button}</TooltipTrigger>
-      <TooltipContent side="top"><p>{enabled ? '联网：已开启' : '联网：已关闭'}</p></TooltipContent>
+      <TooltipContent side="top"><p>{unsupported ? '当前模型不支持工具调用，无法联网' : on ? '联网：已开启' : '联网：已关闭'}</p></TooltipContent>
     </Tooltip>
   )
 }

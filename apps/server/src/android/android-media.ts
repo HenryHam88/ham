@@ -4,7 +4,7 @@
  *   android:save-to-gallery { localPath | absolutePath, mimeType, name } → { album }
  * 选择 / 拍照 / EXIF 校正 / 缩放由 Kotlin 宿主完成（host/MediaHandlers.kt），这里只负责读入为附件。
  */
-import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ipcMain } from 'electron'
@@ -47,6 +47,11 @@ export function registerAndroidMediaIpc(): void {
     mkdirSync(dir, { recursive: true })
     const tmp = join(dir, `${Date.now()}-${(opts.name || 'image').replace(/[^\w.\-\u4e00-\u9fa5]/g, '_')}`)
     writeFileSync(tmp, data)
-    return host.call<{ album: string; name: string }>('media.saveToGallery', { path: tmp, mimeType: opts.mimeType, name: opts.name }, 60_000)
+    try {
+      return await host.call<{ album: string; name: string }>('media.saveToGallery', { path: tmp, mimeType: opts.mimeType, name: opts.name }, 60_000)
+    } finally {
+      // 宿主已把内容复制进 MediaStore，临时文件不再需要
+      rmSync(tmp, { force: true })
+    }
   })
 }

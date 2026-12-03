@@ -63,7 +63,7 @@ export function registerWebServicesIpc(): void {
     setWebEnabled(opts.id, !!opts.enabled)
     return !!opts.enabled
   })
-  ipcMain.handle('web-services:status', (_e, opts?: { channelId?: string; mode?: 'chat' | 'agent' }) => getWebStatus(opts?.channelId, opts?.mode ?? 'chat'))
+  ipcMain.handle('web-services:status', (_e, opts?: { channelId?: string; mode?: 'chat' | 'agent'; modelId?: string }) => getWebStatus(opts?.channelId, opts?.mode ?? 'chat', opts?.modelId))
 
   registerImageGenIpc()
 }

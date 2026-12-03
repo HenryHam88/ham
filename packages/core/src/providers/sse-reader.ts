@@ -47,6 +47,8 @@ export interface StreamSSEResult {
   toolCalls: ToolCall[]
   /** 停止原因（'tool_use' 表示需要执行工具后继续） */
   stopReason?: string
+  /** 服务端工具原始块（按出现顺序；DeepSeek 官方联网） */
+  serverBlocks: Array<Record<string, unknown>>
 }
 
 // ===== 首字节前自动重试 =====
@@ -244,6 +246,10 @@ async function runStreamAttempt(options: StreamSSEOptions): Promise<StreamSSERes
   const thinkingBlocks: ThinkingBlock[] = []
   let currentThinking: ThinkingBlock | null = null
 
+  // 服务端工具块；若参数以 input_json_delta 流式下发，则累积到当前块
+  const serverBlocks: Array<Record<string, unknown>> = []
+  let currentServerBlock: { block: Record<string, unknown>; args: string } | null = null
+
   try {
     while (true) {
       const { done, value } = await reader.read()
@@ -271,6 +277,7 @@ async function runStreamAttempt(options: StreamSSEOptions): Promise<StreamSSERes
 
         for (const event of events) {
           if (event.type === 'chunk') {
+            currentServerBlock = null
             content += event.delta
           } else if (event.type === 'reasoning') {
             reasoning += event.delta
@@ -290,12 +297,23 @@ async function runStreamAttempt(options: StreamSSEOptions): Promise<StreamSSERes
               currentThinking = { thinking: '', signature: event.signature }
               thinkingBlocks.push(currentThinking)
             }
+          } else if (event.type === 'server_tool_block') {
+            currentThinking = null
+            currentToolCallId = undefined
+            currentServerBlock = { block: event.block, args: '' }
+            serverBlocks.push(event.block)
+          } else if (event.type === 'tool_call_delta' && currentServerBlock && !event.toolCallId) {
+            currentServerBlock.args += event.argumentsDelta
+            try { currentServerBlock.block.input = JSON.parse(currentServerBlock.args) } catch { /* 未完整 */ }
+            continue
           } else if (event.type === 'reasoning_block_start') {
             currentThinking = { thinking: '' }
             thinkingBlocks.push(currentThinking)
           } else if (event.type === 'reasoning_block_stop') {
             currentThinking = null
+            currentServerBlock = null
           } else if (event.type === 'tool_call_start') {
+            currentServerBlock = null
             currentToolCallId = event.toolCallId
             const outputIndex = normalizeToolCallOutputIndex(event.metadata?.outputIndex)
             if (outputIndex) toolCallIdsByOutputIndex.set(outputIndex, event.toolCallId)
@@ -357,7 +375,7 @@ async function runStreamAttempt(options: StreamSSEOptions): Promise<StreamSSERes
   }
 
   onEvent({ type: 'done', stopReason })
-  return { content, reasoning, thinkingBlocks, toolCalls, stopReason }
+  return { content, reasoning, thinkingBlocks, toolCalls, stopReason, serverBlocks }
 }
 
 // ===== 非流式标题请求 =====

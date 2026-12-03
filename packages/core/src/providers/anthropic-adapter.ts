@@ -43,7 +43,7 @@ import { getPromaUserAgent } from './user-agent.ts'
 
 /** Anthropic 内容块（扩展支持 tool_use / tool_result） */
 interface AnthropicContentBlock {
-  type: 'text' | 'image' | 'tool_use' | 'tool_result' | 'thinking'
+  type: 'text' | 'image' | 'tool_use' | 'tool_result' | 'thinking' | string
   text?: string
   source?: {
     type: 'base64'
@@ -78,7 +78,10 @@ interface AnthropicSSEEvent {
     type: string
     id?: string
     name?: string
+    [key: string]: unknown
   }
+  /** error 事件（HTTP 200 之后的生成失败） */
+  error?: { type?: string; message?: string }
   delta?: {
     type?: string
     /** 普通文本增量 (text_delta) */
@@ -167,6 +170,12 @@ function toAnthropicMessages(
         return { role, content: buildMessageContent(msg.content, historyImages) }
       }
 
+      // DeepSeek 官方联网：历史回复里的服务端工具块原样回传（含签名），失败时由调用方关闭重试
+      if (role === 'assistant' && input.serverTools && input.replayServerBlocks !== false && msg.serverToolBlocks && msg.serverToolBlocks.length > 0) {
+        const blocks = msg.serverToolBlocks as unknown as AnthropicContentBlock[]
+        return { role, content: msg.content ? [...blocks, { type: 'text', text: msg.content }] : blocks }
+      }
+
       return { role, content: msg.content }
     })
 
@@ -228,6 +237,9 @@ function appendContinuationMessages(
         }
       }
 
+      if (contMsg.serverBlocks) {
+        content.push(...(contMsg.serverBlocks as unknown as AnthropicContentBlock[]))
+      }
       if (contMsg.content) {
         content.push({ type: 'text', text: contMsg.content })
       }
@@ -251,6 +263,12 @@ function appendContinuationMessages(
       messages.push({ role: 'user', content })
     }
   }
+}
+
+/** 服务端工具块：server_tool_use 与 *_tool_result（客户端 tool_result 除外） */
+export function isServerToolBlockType(type: string | undefined): boolean {
+  if (!type) return false
+  return type === 'server_tool_use' || (type.endsWith('_tool_result') && type !== 'tool_result')
 }
 
 // ===== 适配器实现 =====
@@ -364,8 +382,12 @@ export class AnthropicAdapter implements ProviderAdapter {
     }
 
     // 工具定义
-    if (input.tools && input.tools.length > 0) {
-      body.tools = toAnthropicTools(input.tools)
+    const allTools = [
+      ...(input.tools && input.tools.length > 0 ? toAnthropicTools(input.tools) : []),
+      ...(input.serverTools ?? []),
+    ]
+    if (allTools.length > 0) {
+      body.tools = allTools
     }
 
     // 工具续接消息
@@ -409,7 +431,13 @@ export class AnthropicAdapter implements ProviderAdapter {
           })
         } else if (event.content_block?.type === 'thinking') {
           events.push({ type: 'reasoning_block_start' })
+        } else if (event.content_block && isServerToolBlockType(event.content_block.type)) {
+          events.push({ type: 'server_tool_block', block: { ...event.content_block } })
         }
+      }
+
+      if (event.type === 'error') {
+        events.push({ type: 'error', error: event.error?.message || event.error?.type || '模型生成失败' })
       }
 
       if (event.type === 'content_block_stop') {
