@@ -4,6 +4,7 @@
  *   catchup   运行中断开 WebSocket，几秒后带 lastSeq 重连 → 补发断线期间的事件，最终收到 complete
  *   stall     模型流静默挂起（mock /__control?stall=1）→ 内核看门狗在限定时间内结束本轮并标记中断；新消息能得到回复
  *   steer     挂起期间用户发送“继续”（submit-or-enqueue，interrupt）→ 不会石沉大海：要么中断挂起并回复，要么报错
+ *   force     同 stall，但用户以 interrupt=false 发“继续”（界面以为没在运行）→ 看门狗强制打断并回复
  *   runtime   运行中杀掉 Agent 运行时子进程 → 本轮以错误结束，会话不再“运行中”，新消息能得到回复
  *   restart   运行中杀掉内核（由外部脚本完成），重启后 → 会话不在运行中、历史可读、末尾有中断提示，新消息能得到回复
  * 用法：node bg-resilience.mjs <base> <token> <mockBase> <case...>
@@ -135,6 +136,21 @@ async function caseSteer(env) {
 }
 
 /** 只挑本测试内核（HOME=TEST_HOME）的运行时子进程，绝不碰同机其他内核 */
+async function caseForce(env) {
+  // 用户界面以为没在运行（interrupt=false）时发“继续”：看门狗在等模型静默超过阈值后强制打断
+  const c = new Client('bgtest-force-' + Date.now()); await c.connect()
+  const s = await newSession(c, env, '静默后发继续')
+  await control('stall=1')
+  void c.inv('agent:send-message', sendInput(env, s, '你好，强制打断测试'))
+  await sleep(Number(process.env.FORCE_WAIT_MS || 10000))
+  await control('stall=0')
+  check('force: 发“继续”前会话仍在运行（模型流挂起）', await isActive(c, s))
+  const r = await askAndExpectReply(c, env, s, '继续', 40000)
+  check('force: interrupt=false 的“继续”也能得到回复', r.ok, r.detail)
+  await control('reset=1')
+  c.close()
+}
+
 function runtimePids() {
   const home = process.env.TEST_HOME || '/tmp/bgfix/home'
   let pids = []
@@ -195,6 +211,7 @@ for (const k of cases) {
     if (k === 'catchup') await caseCatchup(env)
     else if (k === 'stall') await caseStall(env)
     else if (k === 'steer') await caseSteer(env)
+    else if (k === 'force') await caseForce(env)
     else if (k === 'runtime') await caseRuntime(env)
     else if (k === 'restart-before') await caseRestartBefore(env)
     else if (k === 'restart-after') await caseRestartAfter(env)

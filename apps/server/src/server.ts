@@ -24,6 +24,7 @@ import { setStorageKey } from './shim/electron-main'
 import { startAndroidIntegration } from './android/integration'
 import { startWakeScheduler } from './android/wake-scheduler'
 import { registerAndroidSettingsIpc } from './android/android-settings'
+import { startRunWatchdog, transformInvokeArgs } from './run-watchdog'
 
 const command = process.argv[2]
 
@@ -73,6 +74,7 @@ async function main(): Promise<void> {
     registerDownload,
     onEvent: (c, a, v) => pusher.onEvent(c, a, v),
     onNotice: (k, p, v) => pusher.onNotice(k, p, v),
+    transformArgs: transformInvokeArgs,
   }, appVersion, serverVersion)
   setShimHub(gateway.hub)
 
@@ -88,6 +90,7 @@ async function main(): Promise<void> {
     if (key) setStorageKey(key)
   }
   await bootstrapProma()
+  startRunWatchdog()
 
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject)
