@@ -680,7 +680,8 @@ export interface LegacyThinkingSettings {
   agentThinking?: { type: 'adaptive' | 'enabled' | 'disabled' }
   agentEffort?: 'low' | 'medium' | 'high' | 'max'
   defaultOpenAIThinkingLevel?: AgentThinkingLevel
-  defaultThinkingLevel?: AgentThinkingLevel
+  /** null = 用户明确选择「跟随各模型默认」，不再回退旧字段 */
+  defaultThinkingLevel?: AgentThinkingLevel | null
 }
 
 /**
@@ -689,6 +690,7 @@ export interface LegacyThinkingSettings {
  * 什么都没设置时返回 undefined —— 交给各模型自己的默认档（如 GLM-5.3 默认最大）。
  */
 export function migrateAgentDefaultThinkingLevel(settings: LegacyThinkingSettings): AgentThinkingLevel | undefined {
+  if (settings.defaultThinkingLevel === null) return undefined
   if (isThinkingLevel(settings.defaultThinkingLevel)) return settings.defaultThinkingLevel
   if (isThinkingLevel(settings.defaultOpenAIThinkingLevel)) return settings.defaultOpenAIThinkingLevel
   if (settings.agentThinking?.type === 'disabled') return 'off'

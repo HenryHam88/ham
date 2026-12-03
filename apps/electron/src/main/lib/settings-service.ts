@@ -87,7 +87,7 @@ export function getSettings(): AppSettings {
       agentThinking: settings.agentThinking ?? { type: 'adaptive' },
       // 思考默认档位迁移：旧的 agentThinking / agentEffort / defaultOpenAIThinkingLevel → defaultThinkingLevel
       // （什么都没设置时保持 undefined，交给各模型自己的默认档）
-      defaultThinkingLevel: migrateAgentDefaultThinkingLevel(settings),
+      defaultThinkingLevel: settings.defaultThinkingLevel === null ? null : migrateAgentDefaultThinkingLevel(settings),
       // 缺省 true：老配置文件未写该字段时保持推广默认开启
       gitAttributionEnabled: settings.gitAttributionEnabled ?? true,
       // 缺省全部开启：老配置文件不会因升级意外隐藏生产力工具。

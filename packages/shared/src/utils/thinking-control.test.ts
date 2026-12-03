@@ -118,6 +118,7 @@ describe('迁移', () => {
     expect(migrateAgentDefaultThinkingLevel({ agentThinking: { type: 'adaptive' }, agentEffort: 'medium' })).toBe('medium')
     expect(migrateAgentDefaultThinkingLevel({ defaultOpenAIThinkingLevel: 'xhigh', agentEffort: 'low' })).toBe('xhigh')
     expect(migrateAgentDefaultThinkingLevel({ defaultThinkingLevel: 'low', defaultOpenAIThinkingLevel: 'xhigh' })).toBe('low')
+    expect(migrateAgentDefaultThinkingLevel({ defaultThinkingLevel: null, defaultOpenAIThinkingLevel: 'xhigh', agentEffort: 'low' })).toBeUndefined()
   })
   test('Chat 旧 localStorage（开关 + Gemini 深度）', () => {
     expect(migrateChatDefaultThinkingLevel({})).toBe('off')
