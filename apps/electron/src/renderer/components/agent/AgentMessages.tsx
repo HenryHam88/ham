@@ -49,6 +49,8 @@ import type { AgentEventUsage, RetryAttempt, SDKAssistantMessage, SDKMessage, SD
 import { getSDKCompactStatus } from '@proma/shared'
 import { agentLiveMessagesAtomFamily, agentSessionStreamingStateAtomFamily, type AgentStreamState } from '@/atoms/agent-atoms'
 import type { QuotedSelection } from '@/atoms/preview-atoms'
+import { collectSubagentDispatches } from './subagents/subagent-runs'
+import { ActiveSubagentRuns } from './subagents/SubagentRunPanel'
 
 const EMPTY_SDK_MESSAGES: SDKMessage[] = []
 
@@ -1024,6 +1026,7 @@ export const AgentMessages = React.memo(function AgentMessages({
     for (const message of live) upsert(message)
     return result
   }, [persistedSDKMessages, liveMessages])
+  const shownSubagentToolUseIds = React.useMemo(() => new Set(collectSubagentDispatches(allSDKMessages).map((d) => d.toolUseId)), [allSDKMessages])
   const hasContent = allSDKMessages.length > 0
   // 跨 turn task_notification 是历史 Task 卡片唯一需要追踪的外部元数据。
   // 普通 token/live snapshot 不改变此签名，MessageGroupRenderer comparator 因而可忽略全消息数组新引用。
@@ -1231,6 +1234,13 @@ export const AgentMessages = React.memo(function AgentMessages({
                 <div className="pl-[56px] min-h-[28px]">
                   {retrying && <RetryingNotice retrying={retrying} />}
                   {streaming && <AgentRunningIndicator startedAt={startedAt} />}
+                </div>
+              )}
+
+              {/* 进行中的子代理运行（当前消息里还没有对应 tool_use 时兜底显示进度面板） */}
+              {streaming && (
+                <div className="pl-[56px] pr-2">
+                  <ActiveSubagentRuns sessionId={sessionId} shownToolUseIds={shownSubagentToolUseIds} />
                 </div>
               )}
 

@@ -10,7 +10,7 @@ import * as React from 'react'
 import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, CircleDashed, Loader2, Play, RotateCcw, ShieldCheck, Square, Users, XCircle } from 'lucide-react'
 import type { SubagentRunSummary, SubagentStatus, SubagentTaskView } from '@proma/shared'
 import { cn } from '@/lib/utils'
-import { loadTask, subagentActions, subagentsAvailable, useSubagentRun, type RunState } from './subagent-store'
+import { loadTask, subagentActions, subagentsAvailable, useActiveSessionRuns, useSubagentRun, useSubagentRunById, type RunState } from './subagent-store'
 
 const PAGE = 50
 
@@ -350,5 +350,31 @@ export function SubagentRunPanel({ toolUseId, runIdHint, pending }: { toolUseId:
       </div>
     )
   }
+  return <SubagentRunView state={state} />
+}
+
+/**
+ * 会话里正在进行、但当前轮消息里还看不到 dispatch_subagents 的运行（运行中途重开应用 / 刷新页面时，
+ * 实时消息还没回放到 tool_use）：显示在「Agent Running」下方，保证随时能看到进度并停止。
+ */
+export function ActiveSubagentRuns({ sessionId, shownToolUseIds }: { sessionId: string; shownToolUseIds: ReadonlySet<string> }): React.ReactElement | null {
+  const available = subagentsAvailable()
+  const ids = useActiveSessionRuns(sessionId)
+  if (!available || ids.length === 0) return null
+  return <ActiveList ids={ids} shown={shownToolUseIds} />
+}
+
+function ActiveList({ ids, shown }: { ids: string[]; shown: ReadonlySet<string> }): React.ReactElement {
+  return (
+    <div data-testid="pm-subagent-active">
+      {ids.map((id) => <HiddenIfShown key={id} runId={id} shown={shown} />)}
+    </div>
+  )
+}
+
+function HiddenIfShown({ runId, shown }: { runId: string; shown: ReadonlySet<string> }): React.ReactElement | null {
+  const state = useSubagentRunById(runId)
+  if (!state) return null
+  if (state.summary.toolUseIds.some((t) => shown.has(t))) return null
   return <SubagentRunView state={state} />
 }

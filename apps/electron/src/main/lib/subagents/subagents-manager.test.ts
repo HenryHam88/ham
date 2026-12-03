@@ -105,7 +105,7 @@ describe('SubagentManager × mock 模型服务', () => {
     const h2 = makeHarness(mock.url, { settings: { fullPower: true, lightConcurrency: 500 } })
     const r2 = await h2.manager.startRun(h2.spec(tasks, { goal: '全力模式' }))
     expect(h2.updates.some((u) => u.summary.status === 'awaiting_confirmation')).toBe(false)
-    expect(r2.record.counts ?? r2.record.tasks.filter((t) => t.status === 'done').length).toBe(51)
+    expect(r2.record.tasks.filter((t) => t.status === 'done').length).toBe(51)
   }, 60_000)
 
   test('全部停止 / 停止单个', async () => {

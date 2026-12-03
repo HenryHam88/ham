@@ -128,6 +128,36 @@ export function useSubagentRun(toolUseId: string, runIdHint?: string): RunState 
   return state
 }
 
+/** 按运行 id 订阅（会话里正在运行、但当前消息里还没有 tool_use 的运行，例如运行中途重开应用） */
+export function useSubagentRunById(runId: string): RunState | null {
+  ensureSubscribed()
+  const get = React.useCallback(() => runs.get(runId) ?? null, [runId])
+  const state = React.useSyncExternalStore(subscribe, get, get)
+  React.useEffect(() => { if (!runs.has(runId)) void refreshRun(runId) }, [runId])
+  return state
+}
+
+const ACTIVE_RUN = new Set(['awaiting_confirmation', 'running', 'aggregating'])
+
+/** 会话里进行中的运行 id（每 3 秒查一次，只在 Agent 运行时挂载） */
+export function useActiveSessionRuns(sessionId: string): string[] {
+  const [ids, setIds] = React.useState<string[]>([])
+  React.useEffect(() => {
+    if (!transport()) return
+    let stopped = false
+    const tick = async (): Promise<void> => {
+      const list = await invoke<SubagentRunSummary[]>(SUBAGENT_IPC.LIST_RUNS, sessionId).catch(() => [])
+      if (stopped) return
+      const next = list.filter((r) => ACTIVE_RUN.has(r.status)).map((r) => r.runId)
+      setIds((prev) => (prev.join() === next.join() ? prev : next))
+      setTimeout(() => { void tick() }, 3000)
+    }
+    void tick()
+    return () => { stopped = true }
+  }, [sessionId])
+  return ids
+}
+
 /** 展开某个子代理时取完整视图（任务说明、结果原文、质检理由） */
 export async function loadTask(runId: string, taskId: string): Promise<SubagentTaskView | null> {
   const t = await invoke<SubagentTaskView | null>(SUBAGENT_IPC.GET_TASK, { runId, taskId }).catch(() => null)
