@@ -71,3 +71,5 @@ export * from './vault'
 
 // 子代理（dispatch_subagents）相关类型
 export * from './subagents'
+// 科研模式
+export * from './research'
