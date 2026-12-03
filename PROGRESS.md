@@ -81,3 +81,25 @@
 - 设置页窄屏两级导航（列表→详情）已改，待重建后复查；宿主渲染主界面序列 android/test/host-layout.mjs + host-seed.mjs（截图 M3-host-rendered/）。
 - device-verify 新增 m2p：计划模式拦截写操作、ExitPlanMode 拒绝/批准、AskUserQuestion 答案回传（mock 新增 [[tool:名|JSON]]）。未在设备上运行。
 - 下一步：等 rebuild → device-run SUITES="m0 m1 m2 m2p" → device-cdp 截主界面（ui-screens.mjs 序列）→ M4 → arm64 release。
+
+## 2026-12-03 08:30 (UTC+8) —— 换机前存档（恢复步骤）
+### 最新结果
+- run3（07:46）：device-verify m0 m1 m2 共 25 项 24 ✅（终端/bash/git/rg/npm/中文、Chat 全链路、Agent Bash/Write/Read）；curl https ❌ 未查。
+- 设备界面：此前白屏（WebView 83 缺 Intl.Segmenter），修复已进 x64 APK（08:07 构建），**尚未在设备上确认渲染**。
+- run5 中断于 AOT 编译后（换机）；m2p 审批流用例与 device-ui.mjs 设备主界面截图**从未在设备上跑过**。
+- 宿主渲染布局：M3-host-rendered/ 修复后复查通过（设置两级导航、平板底部导航、面板全高、标题去重、Agent 工具卡片）。
+### 已保存（换机不丢）
+- 代码：本仓库（已全部提交）。APK：/workspace/proma-android-apks/（x64 debug 08:07 含全部修复；arm64 release 04:58 为**旧版**，需重建）。
+- AVD 配置：/workspace/proma-android-avd-config/（proma30：android-30 google_apis x86_64，1080x2340，440dpi，6 GB/4 核配置；实际以 `-memory 4096 -cores 2` 启动）。
+- 截图：/workspace/proma-android-shots/；日志：/workspace/proma-android-logs/；构建中间件：/workspace/proma-android-work/（termux 包、nodepty/<arch>/pty.node、core-stage）。
+- release 签名：build.gradle 读取 signing 属性文件，当前未配置 → release 用 debug 签名。~/.android/debug.keystore 不存在于本机（未复制）；新机 debug 密钥会变，**升级安装需先卸载**。
+### 新机恢复步骤
+1. SDK/JDK/NDK 在 /workspace/tools（env：`source /workspace/tools/env.sh`；adb：/workspace/tools/android-sdk/platform-tools/adb；emulator：/workspace/tools/android-sdk/emulator/emulator）。若 /workspace/tools 丢失：装 JDK17、cmdline-tools、`sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358" "emulator" "platform-tools" "system-images;android-30;google_apis;x86_64"`。
+2. 重建 AVD：`mkdir -p ~/.android/avd && cp -r /workspace/proma-android-avd-config/proma30.ini ~/.android/avd/ && avdmanager create avd -n proma30 -k "system-images;android-30;google_apis;x86_64" -d pixel_6`，再用 avd-config/proma30/config.ini 覆盖 ~/.android/avd/proma30.avd/config.ini（ini 里的 path 需指向新机 ~/.android/avd/proma30.avd）。
+3. 启动：KVM 可用时 `emulator -avd proma30 -no-window -no-audio -gpu swiftshader_indirect -memory 4096 -cores 4 -accel on`；否则 `ANDROID_I_WANT_MY_TCG=yes … -accel off -cores 2`。注意宿主内存：qemu 曾因与 Chrome+gradle 并行被 OOM 杀死。
+4. mock 模型：`nohup node android/test/mock-llm.mjs 18080 > /workspace/proma-android-logs/mock-llm.log &`（模拟器内经 10.0.2.2:18080）。
+5. 构建：`bash android/scripts/rebuild-x64.sh`（server → package-core → gradle；`GRADLE_TASKS=assembleArm64Release` 出 arm64）。依赖 /workspace/proma-android-work（若丢失：按“构建步骤”1–2 重做 bootstrap 与 node-pty）。apps/android/app/build 会被清空，产物先拷到 /workspace/proma-android-apks/。
+6. 设备验证：`SHOT_DIR=M0-run6 SUITES="m0 m1 m2 m2p" bash android/test/device-run.sh`（首启解压约 5 分钟 TCG）；然后 `node android/test/device-ui.mjs`（设备 WebView 渲染截图 → proma-android-shots/device-ui/）——这是向用户证明界面可用的关键证据。
+7. 宿主渲染布局：起宿主内核（core-stage/server.cjs，HOME=/workspace/proma-android-work/hostcore-home PROMA_PORT=28900 PROMA_TOKEN=host-layout-token-0123456789abcdef PROMA_DISABLE_TERMINAL=1）→ `node android/test/host-seed.mjs` → 把输出 ids 写 /tmp/host-seed.json → `node android/test/host-layout.mjs`。
+### 待做
+device-ui 截图确认 → curl https → m2p → M4（终端 UI、Agent 浏览器）→ ipc-parity --runtime → arm64 release 重建 → M5–M7；VERIFICATION.md 同步。
