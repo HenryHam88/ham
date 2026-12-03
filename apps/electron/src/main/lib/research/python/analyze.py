@@ -109,7 +109,7 @@ def analyze(name, df, out_dir, tid):
                 grand = d["v"].mean(); ssb = sum(len(x) * (x.mean() - grand) ** 2 for _, x in groups); sst = ((d["v"] - grand) ** 2).sum() or 1
                 add("anova", f"{v} 在 {g} 各组间的差异", [g, v], f, "F", p, len(d), [len(groups) - 1, len(d) - len(groups)], {"name": "η²", "value": fnum(ssb / sst)})
             cid = f"c{len(charts) + 1}-{tid[0]}"
-            fig, ax = plt.subplots(figsize=(6.4, 3.6)); ax.boxplot([x for _, x in groups], labels=[k for k, _ in groups]); ax.set_xlabel(g); ax.set_ylabel(v); ax.set_title(f"{v} by {g}")
+            fig, ax = plt.subplots(figsize=(6.4, 3.6)); ax.boxplot([x for _, x in groups]); ax.set_xticks(range(1, len(groups) + 1)); ax.set_xticklabels([k for k, _ in groups]); ax.set_xlabel(g); ax.set_ylabel(v); ax.set_title(f"{v} by {g}")
             charts.append({"id": cid, "type": "box", "title": f"{v} 按 {g} 分组", "xLabel": g, "yLabel": v,
                            "data": [{"label": k, "min": fnum(np.min(x)), "q1": fnum(np.quantile(x, .25)), "median": fnum(np.median(x)), "q3": fnum(np.quantile(x, .75)), "max": fnum(np.max(x))} for k, x in groups], "png": fig_png(fig, out_dir, cid)})
             break

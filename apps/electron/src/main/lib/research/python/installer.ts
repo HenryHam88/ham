@@ -44,7 +44,7 @@ const OLD = Buffer.from('/data/data/com.termux/files')
 const NEW = Buffer.from('/data/data/ai.proma.android')
 const PREFIX_REL = 'data/data/com.termux/files/'
 /** 裁剪后大约保留的比例（文档、测试集、头文件去掉后） */
-const KEEP_RATIO = 0.66
+const KEEP_RATIO = 0.6 // 实测（2026-12，aarch64）：下载 52.5 MB，裁剪后安装 171 MiB / 清单 305 MB
 
 export interface InstallerOptions {
   /** 安装根目录（其下的 usr/ 即 $PREFIX）；安卓上为 /data/data/ai.proma.android */
