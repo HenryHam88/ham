@@ -2949,3 +2949,9 @@ body {
 .vault-ink-mde .vault-mermaid-block .mermaid-block-wrapper {
   margin: 0;
 }
+
+/* InputToolbarOverflow：「更多」菜单常驻挂载，关闭时包装层不拦截点击（桌面版同样适用） */
+[data-radix-popper-content-wrapper]:has(> [data-pm-overflow][data-state="closed"]) {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}

@@ -12,6 +12,9 @@
  *   开销可接受，且仅在用户调整窗口尺寸的边界点发生）。
  * - ResizeObserver 同时监听容器宽度和主行内每个 item 的宽度变化
  *   （例如 ModelSelector 切换模型后宽度会变）。
+ * - 「更多」里的按钮被点击时先收起「更多」，再由按钮打开自己的弹层 / 对话框（附件、联网、思考、
+ *   系统提示词、轮次、权限模式……），保证新弹层不会被「更多」盖住。为了不让按钮（及其挂在按钮里的
+ *   弹层状态）随菜单关闭被卸载，菜单内容常驻挂载，关闭时只隐藏、不可点击、不可聚焦。
  */
 
 import * as React from 'react'
@@ -208,10 +211,19 @@ export function InputToolbarOverflow({
             <PopoverContent
               side="top"
               align="end"
-              className="w-auto p-1.5"
+              forceMount
+              data-pm-overflow=""
+              aria-hidden={!popoverOpen}
+              className="w-auto p-1.5 data-[state=closed]:invisible data-[state=closed]:pointer-events-none data-[state=closed]:animate-none"
               onOpenAutoFocus={(e) => e.preventDefault()}
             >
-              <div className="flex items-center gap-1.5">
+              <div
+                className="flex items-center gap-1.5"
+                onClickCapture={(e) => {
+                  // 点了菜单里的任何操作：先收起菜单（按钮仍挂载，随后打开的弹层显示在最上层）
+                  if ((e.target as HTMLElement).closest('button, [role="button"], [role="switch"], [role="menuitem"], a')) setPopoverOpen(false)
+                }}
+              >
                 {overflowItems.map((it) => (
                   <div key={it.key} className="shrink-0 flex items-center">
                     {it.node}

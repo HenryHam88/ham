@@ -20,7 +20,8 @@ const PopoverContent = React.forwardRef<
   React.ElementRef<typeof PopoverPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof PopoverPrimitive.Content>
 >(({ className, align = "center", sideOffset = 6, ...props }, ref) => (
-  <PopoverPrimitive.Portal>
+  // forceMount 时 Portal 也常驻，否则关闭后内容会随 Portal 卸载
+  <PopoverPrimitive.Portal forceMount={props.forceMount}>
     <PopoverPrimitive.Content
       ref={ref}
       align={align}

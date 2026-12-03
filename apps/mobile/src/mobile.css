@@ -32,7 +32,7 @@ html.pm-keyboard .pm-bottom-nav { display: none; }
 .pm-layout-phone .main-tabbar { display: none !important; }
 .pm-mobile-shell .sidebar-collapse-button { display: none !important; }
 /* 底部操作菜单避开手势条 */
-.pm-action-sheet { padding-bottom: calc(var(--pm-inset-bottom, 0px) + env(safe-area-inset-bottom, 0px) + 8px); }
+.pm-action-sheet { padding-bottom: calc(var(--pm-sab, 0px) + 12px) !important; }
 /* ===== 设置子页（手机窄屏）通用修正：单栏、长内容换行、不出现横向滚动、触控目标 ≥44px ===== */
 .pm-settings-content { overflow-wrap: anywhere; }
 .pm-settings-content img { max-width: 100%; height: auto; }
@@ -114,7 +114,7 @@ html.pm-narrow .model-selector-trigger { min-width: 0; max-width: 46vw; flex-shr
 
 /* ===== 手机：浮动菜单 / Popover 一律改为底部弹层（全宽、拖动条、遮罩、44px 行）===== */
 html.pm-narrow.pm-touch [data-radix-popper-content-wrapper]:not(:has([role="tooltip"])):not(:has([role="listbox"])) {
-  position: fixed !important; transform: none !important; inset: auto 0 0 0 !important; min-width: 0 !important; width: 100% !important; z-index: 120 !important;
+  position: fixed !important; transform: none !important; inset: auto 0 0 0 !important; min-width: 0 !important; width: 100% !important; z-index: 100 !important;
 }
 html.pm-narrow.pm-touch [data-radix-popper-content-wrapper]:not(:has([role="tooltip"])):not(:has([role="listbox"])) > * {
   width: 100% !important; max-width: none !important; max-height: 70vh !important; overflow-y: auto; border-radius: 16px 16px 0 0 !important;
@@ -125,5 +125,10 @@ html.pm-narrow.pm-touch [data-radix-popper-content-wrapper]:not(:has([role="tool
 }
 html.pm-narrow.pm-touch [data-radix-popper-content-wrapper] [role="menuitem"], html.pm-narrow.pm-touch [data-radix-popper-content-wrapper] [role="menuitemcheckbox"],
 html.pm-narrow.pm-touch [data-radix-popper-content-wrapper] [role="menuitemradio"] { min-height: 44px; font-size: 15px; }
+/* 层叠：底部弹层与对话框 / Sheet 同为 z-100，按打开先后叠放（后打开的在上），从弹层里打开的对话框不会被弹层盖住 */
+/* 「更多」菜单常驻挂载：关闭时整个包装层隐藏且不拦截点击 */
+[data-radix-popper-content-wrapper]:has(> [data-pm-overflow][data-state="closed"]) { visibility: hidden !important; pointer-events: none !important; }
+/* 底部 Sheet（附件等）：留出手势条 / 导航栏高度，内容过高时可滚动，任何选项都不会被遮住 */
+html.pm-touch [role="dialog"].inset-x-0.bottom-0 { padding-bottom: calc(var(--pm-sab, 0px) + 12px) !important; max-height: calc(100dvh - var(--pm-sat, 0px) - 16px); overflow-y: auto; }
 @keyframes pm-sheet-up { from { transform: translateY(100%); } to { transform: none; } }
 @media (prefers-reduced-motion: reduce) { html.pm-narrow.pm-touch [data-radix-popper-content-wrapper] > * { animation: none; } }
