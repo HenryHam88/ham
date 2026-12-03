@@ -103,3 +103,21 @@
 7. 宿主渲染布局：起宿主内核（core-stage/server.cjs，HOME=/workspace/proma-android-work/hostcore-home PROMA_PORT=28900 PROMA_TOKEN=host-layout-token-0123456789abcdef PROMA_DISABLE_TERMINAL=1）→ `node android/test/host-seed.mjs` → 把输出 ids 写 /tmp/host-seed.json → `node android/test/host-layout.mjs`。
 ### 待做
 device-ui 截图确认 → curl https → m2p → M4（终端 UI、Agent 浏览器）→ ipc-parity --runtime → arm64 release 重建 → M5–M7；VERIFICATION.md 同步。
+
+## 2026-12-03 09:30 (UTC+8) —— 用户要求停止模拟器测试（只做宿主侧检查）
+- run5（08:36 内核就绪，界面首次在设备上渲染出引导页 → `proma-android-shots/M0-run5/12-ui-loaded.png`）：m0/m1/m2 + m2p 前 3 项共 30 项 28 ✅；
+  ❌ curl https（无输出，疑 TCG 下 25 s 超时，未定论）；❌ m2p「计划模式拦截写」= **测试脚本错误**：上游渲染进程每次 send 都带 `permissionModeOverride`，
+  仅调 `agent:update-session-permission-mode` 时上游同样不拦截（agent-orchestrator.ts:1154），需在 device-verify 的 sendA 里加 `permissionModeOverride:'plan'`。
+- 模拟器已按用户要求关闭；之后不再做设备验证。
+- 本轮新增（**未编译、未测试**）：
+  - Kotlin `system/PlanningSyncHandlers.kt`（Host RPC `planning.native`，CalendarContract 实现 EventKit 7 命令 + 变更订阅），已在 PromaApplication 注册。
+  - 内核 `apps/server/src/android/planning-native-sync-service.ts`（替换上游同名模块，build.ts 已加别名）。
+  - 渲染 `PlanningNativeSyncControl.tsx`：安卓显示日历同步（提醒事项隐藏）；`lib/platform.ts` 新增 detectIsAndroidLocal/detectIsTouchPrimary。
+  - `SystemHandlers.openExternal`：x-apple.systempreferences / ms-settings → 应用设置页；无应用时给明确错误。
+### 待做（按序）
+1. 修 device-verify m2p（permissionModeOverride）。2. gradle 编译 + JVM 单测 + server 构建 + tsc 检查本轮改动。
+3. DNS：宿主按系统 DNS 生成 $PREFIX/etc/resolv.conf（并在 proma-ubuntu run 时同步进 rootfs）；curl 加 --max-time。
+4. M4：终端触屏快捷键栏（Esc/Tab/Ctrl/Alt/方向/|~/-，用 detectIsTouchPrimary）；WebView 调试开关与说明。
+5. M6：设置页「本机（安卓）」tab（Ubuntu 安装/删除/镜像（含清华镜像）、OfficeCLI 经 Ubuntu 运行的包装脚本、所有文件访问、电池优化、精确闹钟）；proma-ubuntu 加 officecli-install、同路径挂载。
+6. M7：生成 release keystore（放 /workspace/proma-android-signing/，非 build 目录名）、次用户检测、隐藏安卓本地模式下的「☁」悬浮按钮与“退出登录”。
+7. 打包 arm64 release + x64 到 /workspace/proma-android-apks/（日期命名）；更新 VERIFICATION.md（标注新工作未上机）。

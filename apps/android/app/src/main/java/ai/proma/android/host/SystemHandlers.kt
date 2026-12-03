@@ -202,6 +202,11 @@ object SystemHandlers {
     fun openExternal(ctx: Context, url: String) {
         val uri = Uri.parse(url)
         val activity = ActivityBridge.current()
+        // 桌面专用的系统设置链接（macOS 隐私设置 / Windows 设置）→ 本应用的系统设置页（权限、通知、电池）
+        if (uri.scheme == "x-apple.systempreferences" || uri.scheme == "ms-settings") {
+            ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return
+        }
         if (uri.scheme == "http" || uri.scheme == "https") {
             val ct = CustomTabsIntent.Builder().setShowTitle(true).build()
             if (activity != null) { ct.launchUrl(activity, uri); return }
@@ -212,7 +217,9 @@ object SystemHandlers {
             val f = File(uri.path ?: "")
             i.setDataAndType(FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f), mimeOf(f.name)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        ctx.startActivity(i)
+        try { ctx.startActivity(i) } catch (e: android.content.ActivityNotFoundException) {
+            throw IllegalStateException("没有可以打开此链接的应用：$url")
+        }
     }
 
     private suspend fun openDialog(ctx: Context, p: JSONObject): Map<String, Any?> {

@@ -36,6 +36,10 @@ const serverAliasPlugin: Plugin = {
     b.onResolve({ filter: /^electron$/ }, () => ({ path: shimPath }))
     // 安卓：sharp（libvips）无 Android 预编译件，改用宿主 Bitmap 实现
     if (isAndroidTarget) b.onResolve({ filter: /^sharp$/ }, () => ({ path: join(serverDir, 'src/android/sharp-android.ts') }))
+    // 安卓：计划 ↔ 系统日历同步改走 CalendarContract（宿主），替换 macOS EventKit 实现（导出一致）
+    if (isAndroidTarget) b.onResolve({ filter: /^\.\/(lib\/)?planning-native-sync-service$/ }, (a) => (
+      a.importer.includes(join('apps', 'electron', 'src', 'main')) ? { path: join(serverDir, 'src/android/planning-native-sync-service.ts') } : undefined
+    ))
     b.onResolve({ filter: /^\.\.\/index$/ }, (a) => {
       if (a.importer.includes(join('apps', 'electron', 'src', 'main', 'lib'))) return { path: indexShimPath }
       return undefined

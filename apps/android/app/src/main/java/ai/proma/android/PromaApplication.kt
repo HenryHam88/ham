@@ -6,6 +6,7 @@ import ai.proma.android.core.NodeCore
 import ai.proma.android.host.HostRpcServer
 import ai.proma.android.host.SystemHandlers
 import ai.proma.android.system.CalendarHandlers
+import ai.proma.android.system.PlanningSyncHandlers
 import ai.proma.android.system.CoreService
 import ai.proma.android.system.Notifications
 import ai.proma.android.system.SchedulerHandlers
@@ -18,6 +19,7 @@ class PromaApplication : Application() {
         // 调试开关由 Agent 浏览器首次使用时（browser.devtoolsSocket）或 Debug 包的 MainActivity 打开。
         SystemHandlers.register(this)
         CalendarHandlers.register(this)
+        PlanningSyncHandlers.register(this)
         SchedulerHandlers.register(this)
         BrowserHandlers.register(this)
         HostRpcServer.register("core.setActiveTasks") { p -> CoreService.setActiveTasks(this, p.optInt("count")); true }
