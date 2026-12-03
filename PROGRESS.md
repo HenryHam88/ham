@@ -165,3 +165,17 @@ device-ui 截图确认 → curl https → m2p → M4（终端 UI、Agent 浏览�
 - 截图假状态栏改用主题背景，浅色不再发粉。setSystemBars 仍同步真实背景色。
 - 修复 `**Node.js**、**npm**` 被 markdown-emphasis 误处理成字面星号（相邻加粗中间只有 CJK 标点时不再改写）。
 - 截图：/workspace/proma-android-shots/mobile-ui-v4/；contact-sheet.png。
+
+## 2026-12-03 11:52 (UTC+8) 手机界面 v5 / 发布 v0.19.58-android.5
+- Chat 记忆上下文：窄屏下不再被工具栏溢出收进「更多」。按钮钉在输入栏并显示当前值（如「10 轮」/「无限」），点按打开底部弹层，滑块 0/5/10/15/20/∞，按对话持久化（与桌面相同）。`sendMessage` 自查确认 `contextLength` 随滑块变化（调到 10 后实际发出 10）。
+- **Agent 模式发现**：桌面版与本移植的 Agent 输入栏从未有过「记忆上下文 N 轮」滑块。用户视频里的圆环是 `ContextUsageBadge`（token 用量），不是轮数控制。Agent 未新增该滑块；Chat 已恢复。
+- 系统提示词：android.3/4 隐藏 ChatHeader 后入口丢失，现已加回手机顶栏 ⋯ 菜单，点按打开底部列表（直接写 `conversationPromptIdAtom`，因 ⋯ 在 ConversationProvider 之外）。
+- Agent 权限模式（⚡）：窄屏不再点按循环（标签一闪而过）。改为打开底部弹层，列出全部模式（名称+一行说明，当前项打勾）；点选即应用并关闭。工具栏 ⚡ 旁常驻短标签芯片（「自动」/「计划」），360px 与模型选择器并列不溢出。桌面仍为点按循环。
+- 未改输入框虚线边框（用户确认不是问题）。
+- 截图：/workspace/proma-android-shots/mobile-ui-v5/（360/412，深/浅，Chat/Agent，两个弹层与模式芯片）；contact-sheet.png。场景 `android/test/v5-scenes.mjs`，行为验证 `android/test/v5-verify.mjs`。
+- 版本号 versionCode=5 / versionName=0.19.58-android.5；package-core 哈希已更新。
+- 签名 arm64 release APK：/workspace/proma-android-apks/proma-android-arm64-v0.19.58-android.5-20261203-1152.apk
+  大小 117467100 字节；SHA-256 `326643c470c6eb1d45eb3185182fef4bc9a9685f80e7bd423ad15b7c8b9dcc47`
+  证书与 android.1–4 相同（SHA-256 c984ec9a…4de3），可覆盖安装。
+- 预发布：v0.19.58-android.5。
+

@@ -89,3 +89,12 @@
 
 构建：server 构建 ✅；mobile tsc 仅上游既有 1 处（model-logo.ts）；server tsc 442 处均在上游桌面代码与 `ws` 类型缺失（既有，打包不受影响）；JVM 单测 6/6 ✅；
 APK：`/workspace/proma-android-apks/proma-arm64-release-20261203-0913.apk`（117 MB，release 签名）、`proma-x64-debug-20261203-0913.apk`（160 MB，debug 签名，仅模拟器）；旧包移至 `old/` 并加 `-OLD` 后缀。
+
+## 2026-12-03 11:52 (UTC+8) v0.19.58-android.5（宿主渲染 + 单元测试）
+- `apps/mobile` tsc：通过（忽略既有 model-logo 报错）。
+- JVM 单测 `testArm64DebugUnitTest`：9/9 通过（ZipExtractor 6、NetworkChangeTracker 2、BackgroundGuard 1）。
+- 宿主截图（`android/test/mobile-shots.mjs` + `v5-scenes.mjs`，内核 :28900，视口 360×800 与 412×915，深色/浅色）：Chat 工具栏可见记忆上下文芯片；弹层标题为「记忆上下文 {当前值}」，滑块可调到 10 轮；⋯ 菜单含系统提示词并打开列表弹层；Agent 工具栏 ⚡ 旁显示「自动」/「计划」芯片，360px 无横向溢出；权限弹层列出「完全自动」「计划模式」及说明，当前项打勾，选择后芯片更新、弹层关闭。
+- 行为验证（`android/test/v5-verify.mjs`）：将记忆上下文调到 10 轮后拦截 `electronAPI.sendMessage`，载荷中 `contextLength === 10`。权限模式选择「计划」后 `window.__promaPermissionMode` 与按钮 `data-mode` 均为 `plan`。Agent 工具栏无 `pm-context` 轮数控件（与桌面一致）。
+- 签名：`apksigner verify` 通过（v2）；证书 SHA-256 `c984ec9a030b9e553d1cd6a017e09ea79ec8f6fc3e13cb3211c59ce6f27e4de3`（与 android.1–4 相同）。APK versionCode=5、versionName=0.19.58-android.5、abi arm64-v8a、minSdk 29。
+- **未在真机或模拟器上安装本版。**
+
