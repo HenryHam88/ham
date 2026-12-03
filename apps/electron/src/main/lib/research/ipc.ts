@@ -13,8 +13,9 @@ import { registerPromaFilePath } from '../local-file-protocol'
 import { runDocAction, type DocAction } from '../doc-actions'
 import { extractTextFromFile } from '../document-parser'
 import { encryptSecret, decryptSecret } from '../web-tools/config'
-import { resolveSearchProvider, getWebFetchFn } from '../web-tools/service'
-import { searchWeb } from '../web-tools/search-core'
+import { getWebFetchFn } from '../web-tools/service'
+import { resolveSearchChain } from '../web-tools/config'
+import { searchChain } from '../web-tools/search-services'
 import { ResearchHttp } from './http'
 import { createLiteratureClients, sourceHealth, type LiteratureClients } from './literature'
 import { ResearchStore } from './store'
@@ -70,9 +71,9 @@ export class ResearchService {
     const clients = createLiteratureClients(http, {
       s2Key: () => this.settings.s2Key(),
       web: async (q, count, signal) => {
-        const r = resolveSearchProvider()
-        if (!r) return []
-        return (await searchWeb(r.provider, r.key, q, count, await getWebFetchFn(), signal)).map((x) => ({ title: x.title, url: x.url, snippet: x.snippet }))
+        const chain = resolveSearchChain()
+        if (!chain.length) return []
+        return (await searchChain(chain, q, count, await getWebFetchFn(), signal)).results.filter((x) => x.url).map((x) => ({ title: x.title, url: x.url, snippet: x.snippet }))
       },
     })
     this.clientsCache = { key, clients }

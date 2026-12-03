@@ -31,7 +31,7 @@ import { getEffectiveProxyUrl } from './proxy-settings-service'
 import { getEnabledTools } from './chat-tool-registry'
 import { executeToolCalls } from './chat-tool-executor'
 import { isWebEnabled } from './web-tools/config'
-import { CHAT_WEB_TOOLS, detectNativeWebSupport, modelLikelyLacksTools, resolveSearchProvider, webSystemPrompt } from './web-tools/service'
+import { CHAT_WEB_TOOLS, detectNativeWebSupport, modelLikelyLacksTools, hasSearchService, webSystemPrompt } from './web-tools/service'
 import { DEEPSEEK_SERVER_TOOLS, isBadRequest, serverBlockToActivity } from './web-tools/deepseek-native'
 import { buildChatImageTool, isImageGenAvailable } from './image-gen/service'
 import { createFallbackTitle, sanitizeGeneratedTitle, SHORT_MESSAGE_THRESHOLD, TITLE_PROMPT } from './title-generation'
@@ -311,7 +311,7 @@ export async function sendMessage(
         console.warn(`[聊天服务] 模型 ${modelId} 不支持工具调用，跳过联网工具`)
       } else {
         tools = [...(tools ?? []), ...CHAT_WEB_TOOLS]
-        systemPromptAppend = (systemPromptAppend ?? '') + webSystemPrompt(!!resolveSearchProvider())
+        systemPromptAppend = (systemPromptAppend ?? '') + webSystemPrompt(hasSearchService())
       }
     }
 
@@ -332,7 +332,7 @@ export async function sendMessage(
     const fallBackToClientWebTools = (): void => {
       serverTools = undefined
       tools = [...(tools ?? []), ...CHAT_WEB_TOOLS]
-      effectiveSystemMessage = composeSystemMessage((baseSystemPromptAppend ?? '') + webSystemPrompt(!!resolveSearchProvider()))
+      effectiveSystemMessage = composeSystemMessage((baseSystemPromptAppend ?? '') + webSystemPrompt(hasSearchService()))
       console.warn('[聊天服务] DeepSeek 官方联网被拒绝，改用 WebSearch / WebFetch 客户端工具')
     }
     const historyHasServerBlocks = enrichedHistory.some((m) => (m.serverToolBlocks?.length ?? 0) > 0)

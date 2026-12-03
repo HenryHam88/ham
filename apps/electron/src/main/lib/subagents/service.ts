@@ -11,7 +11,8 @@ import { getRuntimeStatus } from '../runtime-init'
 import { getSettings } from '../settings-service'
 import { isOfficialDeepSeekUrl, resolveDeepSeekToolsKey } from '../web-tools/config'
 import { DEEPSEEK_SERVER_TOOLS } from '../web-tools/deepseek-native'
-import { getWebFetchFn, resolveSearchProvider } from '../web-tools/service'
+import { getWebFetchFn } from '../web-tools/service'
+import { resolveSearchChain } from '../web-tools/config'
 import { createCoreLlmCaller, type LlmTarget } from './llm'
 import { SubagentManager, type ModelCandidate } from './manager'
 import { readSubagentSettings } from './settings'
@@ -60,7 +61,7 @@ export function getSubagentManager(): SubagentManager {
     resolveTarget,
     listCandidates: listSubagentModelCandidates,
     webDeps: {
-      resolveProvider: resolveSearchProvider,
+      resolveProvider: resolveSearchChain,
       fetchFn: getWebFetchFn,
       deepseekFetchKey: () => resolveDeepSeekToolsKey() || undefined,
     },

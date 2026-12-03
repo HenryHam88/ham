@@ -157,7 +157,7 @@ describe('子代理联网（RunWebAccess）', () => {
     let n = 0
     const m = mockFetch(() => (++n <= 2 ? json({ error: 'rate' }, 429, { 'retry-after': '0' }) : json({ results: [{ title: 'A', url: 'https://a.com', snippet: 's' }] })))
     const waits: string[] = []
-    const web = new RunWebAccess({ resolveProvider: () => ({ provider: 'deepseek', key: 'k' }), fetchFn: async () => m.fn, deepseekFetchKey: () => undefined, limiter: fastLimiter() })
+    const web = new RunWebAccess({ resolveProvider: () => [{ id: 'deepseek', kind: 'deepseek' as const, label: 'deepseek', key: 'k' }], fetchFn: async () => m.fn, deepseekFetchKey: () => undefined, limiter: fastLimiter() })
     const text = await web.search('安卓 数据库', 5, undefined, { onWait: (t) => waits.push(t) })
     expect(text).toContain('https://a.com')
     expect(m.calls.length).toBe(3)
@@ -167,30 +167,30 @@ describe('子代理联网（RunWebAccess）', () => {
   test('持续 429 → 明确的「持续限流」错误（不无限重试）', async () => {
     const m = mockFetch(() => json({}, 429))
     const lim = new KeyedRateLimiter(() => ({ maxConcurrent: 3, minIntervalMs: 0 }), { maxRetries: 2, backoff: { baseMs: 1, maxMs: 2 } })
-    const web = new RunWebAccess({ resolveProvider: () => ({ provider: 'tavily', key: 'k' }), fetchFn: async () => m.fn, deepseekFetchKey: () => undefined, limiter: lim })
+    const web = new RunWebAccess({ resolveProvider: () => [{ id: 'tavily', kind: 'tavily' as const, label: 'tavily', key: 'k' }], fetchFn: async () => m.fn, deepseekFetchKey: () => undefined, limiter: lim })
     await expect(web.search('q', 5)).rejects.toThrow(/持续限流/)
   })
   test('运行内相同搜索词合并（只请求一次），统计重复', async () => {
     const m = mockFetch(() => json({ results: [{ title: 'A', url: 'https://a.com', snippet: 's' }] }))
-    const web = new RunWebAccess({ resolveProvider: () => ({ provider: 'deepseek', key: 'k' }), fetchFn: async () => m.fn, deepseekFetchKey: () => undefined, limiter: fastLimiter() })
+    const web = new RunWebAccess({ resolveProvider: () => [{ id: 'deepseek', kind: 'deepseek' as const, label: 'deepseek', key: 'k' }], fetchFn: async () => m.fn, deepseekFetchKey: () => undefined, limiter: fastLimiter() })
     await Promise.all([web.search('Same  Query', 5), web.search('same query', 5), web.search('same query ', 5)])
     expect(m.calls.length).toBe(1)
     expect(web.duplicateSearches).toBe(2)
   })
   test('没有搜索服务 → 明确提示', async () => {
-    const web = new RunWebAccess({ resolveProvider: () => null, fetchFn: async () => mockFetch(() => json({})).fn, deepseekFetchKey: () => undefined, limiter: fastLimiter() })
+    const web = new RunWebAccess({ resolveProvider: () => [], fetchFn: async () => mockFetch(() => json({})).fn, deepseekFetchKey: () => undefined, limiter: fastLimiter() })
     await expect(web.search('q', 5)).rejects.toThrow(/尚未配置搜索服务/)
   })
   test('WebFetch 拦截本机 / 局域网地址', async () => {
     const m = mockFetch(() => new Response('<html><title>x</title><body>hi</body></html>', { headers: { 'content-type': 'text/html' } }))
-    const web = new RunWebAccess({ resolveProvider: () => null, fetchFn: async () => m.fn, deepseekFetchKey: () => undefined, limiter: fastLimiter() })
+    const web = new RunWebAccess({ resolveProvider: () => [], fetchFn: async () => m.fn, deepseekFetchKey: () => undefined, limiter: fastLimiter() })
     for (const u of ['http://127.0.0.1:8080/', 'http://192.168.1.2/', 'http://localhost/', 'http://10.0.0.1/a']) await expect(web.fetch(u)).rejects.toThrow()
     expect(m.calls.length).toBe(0)
   })
   test('WebFetch 429 后重试成功', async () => {
     let n = 0
     const m = mockFetch(() => (++n === 1 ? new Response('busy', { status: 429 }) : new Response('<html><title>T</title><body><p>正文内容</p></body></html>', { headers: { 'content-type': 'text/html' } })))
-    const web = new RunWebAccess({ resolveProvider: () => null, fetchFn: async () => m.fn, deepseekFetchKey: () => undefined, limiter: fastLimiter() })
+    const web = new RunWebAccess({ resolveProvider: () => [], fetchFn: async () => m.fn, deepseekFetchKey: () => undefined, limiter: fastLimiter() })
     expect(await web.fetch('https://example.com/a')).toContain('正文内容')
     expect(n).toBe(2)
   })

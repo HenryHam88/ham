@@ -9,9 +9,10 @@
  *   全局并发 + 每个域名并发限制，避免对同一站点发起几百个并发请求。
  */
 import {
-  fetchPage, formatFetchedPage, formatSearchResults, searchWeb, WebToolError,
-  type ConcreteSearchProvider, type FetchFn, type WebSearchResult,
+  fetchPage, formatFetchedPage, formatSearchResults, WebToolError,
+  type FetchFn, type WebSearchResult,
 } from '../web-tools/search-core'
+import { searchChain, searchWithService, type ResolvedSearchService } from '../web-tools/search-services'
 import { KeyedRateLimiter, type KeyLimits } from './keyed-limiter'
 import { parseRetryAfter, RateLimitedError } from './retry'
 
@@ -49,7 +50,8 @@ export function rateLimitAwareFetch(fetchFn: FetchFn, service: string): FetchFn 
 }
 
 export interface WebAccessDeps {
-  resolveProvider: () => { provider: ConcreteSearchProvider; key: string } | null
+  /** 当前生效的搜索链（按顺序；失败 / 限流自动换下一个） */
+  resolveProvider: () => ResolvedSearchService[]
   fetchFn: () => Promise<FetchFn>
   deepseekFetchKey: () => string | undefined
   limiter?: KeyedRateLimiter
@@ -62,12 +64,16 @@ export interface WebCallObserver {
   onDuplicate?: (query: string) => void
 }
 
-const SERVICE_LABEL: Record<ConcreteSearchProvider, string> = { deepseek: 'DeepSeek 搜索', bocha: '博查搜索', tavily: 'Tavily' }
 
 let sharedLimiter: KeyedRateLimiter | null = null
 /** 全进程共享（所有运行、所有子代理共用同一个搜索服务队列） */
 export function getSharedWebLimiter(): KeyedRateLimiter {
   return (sharedLimiter ??= new KeyedRateLimiter(limitsFor))
+}
+
+/** 最后一个服务：429 转成可退避重试的限流错误 */
+function searchViaLimitAware(svc: ResolvedSearchService, query: string, n: number, fetchFn: FetchFn, signal?: AbortSignal): Promise<WebSearchResult[]> {
+  return searchWithService(svc, query, n, rateLimitAwareFetch(fetchFn, svc.label), signal)
 }
 
 /** 一次运行内的联网访问（带搜索缓存） */
@@ -82,15 +88,15 @@ export class RunWebAccess {
     this.limiter = deps.limiter ?? getSharedWebLimiter()
   }
 
-  get searchAvailable(): boolean { return !!this.deps.resolveProvider() }
+  get searchAvailable(): boolean { return this.deps.resolveProvider().length > 0 }
 
   async search(query: string, count: number | undefined, signal?: AbortSignal, obs: WebCallObserver = {}): Promise<string> {
-    const resolved = this.deps.resolveProvider()
-    if (!resolved) {
+    const chain = this.deps.resolveProvider()
+    if (chain.length === 0) {
       throw new WebToolError('尚未配置搜索服务（设置 → 联网搜索）。可以改用 WebFetch 读取已知网址，或在结论里说明无法搜索。', 'not_configured')
     }
     const n = Math.min(Math.max(Math.round(count ?? 8) || 8, 1), 20)
-    const cacheKey = `${resolved.provider}|${n}|${query.replace(/\s+/g, ' ').trim().toLowerCase()}`
+    const cacheKey = `${chain.map((c) => c.id).join('>')}|${n}|${query.replace(/\s+/g, ' ').trim().toLowerCase()}`
     const hit = this.searchCache.get(cacheKey)
     if (hit) {
       this.duplicateSearches++
@@ -98,17 +104,25 @@ export class RunWebAccess {
       return formatSearchResults(await hit)
     }
     this.searches++
-    const label = SERVICE_LABEL[resolved.provider]
     const p = (async () => {
-      const fetchFn = rateLimitAwareFetch(await this.deps.fetchFn(), label)
-      return this.limiter.run(resolved.provider, async () => {
-        try {
-          return await searchWeb(resolved.provider, resolved.key, query, n, fetchFn, signal)
-        } catch (error) {
-          if (error instanceof SearchRateLimitError) throw new RateLimitedError(error.message, error.retryAfterMs)
-          throw error
-        }
-      }, signal, ({ attempt, delayMs }) => obs.onWait?.(`${label}限流，${Math.ceil(delayMs / 1000)} 秒后重试（第 ${attempt} 次）`))
+      const base = await this.deps.fetchFn()
+      const { results } = await searchChain(chain, query, n, base, signal, (svc, index, fn) => {
+        // 后面还有备选服务时，限流（429）不原地退避重试，直接换下一个；最后一个服务才退避重试
+        const last = index === chain.length - 1
+        return this.limiter.run(svc.id, async () => {
+          try {
+            return last ? await searchViaLimitAware(svc, query, n, base, signal) : await fn()
+          } catch (error) {
+            if (error instanceof SearchRateLimitError) throw new RateLimitedError(error.message, error.retryAfterMs)
+            throw error
+          }
+        }, signal, ({ attempt, delayMs }) => obs.onWait?.(`${svc.label}限流，${Math.ceil(delayMs / 1000)} 秒后重试（第 ${attempt} 次）`))
+          .catch((error) => {
+            if (error instanceof RateLimitedError) throw new WebToolError(`${svc.label}持续限流，已重试多次仍失败，请稍后再试或减少并发`, 'quota')
+            throw error
+          })
+      }, (from, reason) => obs.onWait?.(`${from.label} 失败（${reason.slice(0, 60)}），改用下一个搜索服务`))
+      return results
     })()
     this.searchCache.set(cacheKey, p)
     try {
@@ -116,7 +130,6 @@ export class RunWebAccess {
     } catch (error) {
       // 失败结果不缓存，下次可重试
       this.searchCache.delete(cacheKey)
-      if (error instanceof RateLimitedError) throw new WebToolError(`${label}持续限流，已重试多次仍失败，请稍后再试或减少并发`, 'quota')
       throw error
     }
   }

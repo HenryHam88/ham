@@ -30,7 +30,7 @@ export const FETCH_MAX_CHARS = 20_000
 const SEARCH_CONTENT_CHARS = 900
 
 export class WebToolError extends Error {
-  constructor(message: string, readonly code: 'offline' | 'auth' | 'quota' | 'bad_request' | 'blocked' | 'http' | 'timeout' | 'not_configured' | 'empty') {
+  constructor(message: string, readonly code: 'offline' | 'auth' | 'quota' | 'bad_request' | 'blocked' | 'http' | 'timeout' | 'not_configured' | 'empty' | 'bad_mapping') {
     super(message)
   }
 }
@@ -47,29 +47,38 @@ export function describeNetworkError(error: unknown, target: string): WebToolErr
   return new WebToolError(`请求 ${target} 失败：${e?.cause?.message ?? e?.message ?? String(error)}`, 'http')
 }
 
-function statusError(service: string, status: number, body: string): WebToolError {
+export function statusError(service: string, status: number, body: string): WebToolError {
   const brief = body.replace(/\s+/g, ' ').slice(0, 200)
   if (status === 401 || status === 403) return new WebToolError(`${service} 的 API Key 无效或没有权限（HTTP ${status}）。请到「设置 → 联网搜索」检查 Key`, 'auth')
-  if (status === 402 || status === 429) return new WebToolError(`${service} 余额不足或请求过于频繁（HTTP ${status}）：${brief}`, 'quota')
+  if (status === 402) return new WebToolError(`${service} 余额不足（HTTP 402）：${brief}`, 'quota')
+  if (status === 429) return new WebToolError(`${service} 请求过于频繁（HTTP 429）：${brief}`, 'quota')
   if (status === 400 || status === 422) return new WebToolError(`${service} 拒绝了请求（HTTP ${status}）：${brief}`, 'bad_request')
   return new WebToolError(`${service} 返回错误（HTTP ${status}）：${brief}`, 'http')
 }
 
 async function postJson(fetchFn: FetchFn, service: string, url: string, headers: Record<string, string>, body: unknown, timeoutMs: number, signal?: AbortSignal): Promise<unknown> {
+  return requestJson(fetchFn, service, url, { method: 'POST', headers, body }, timeoutMs, signal)
+}
+
+/** 通用 JSON 请求：GET / POST，超时、状态码与网络错误统一转成 WebToolError */
+export async function requestJson(fetchFn: FetchFn, service: string, url: string, opts: { method?: 'GET' | 'POST'; headers?: Record<string, string>; body?: unknown }, timeoutMs: number, signal?: AbortSignal): Promise<unknown> {
   const ctl = new AbortController()
   const timer = setTimeout(() => ctl.abort(), timeoutMs)
   const onAbort = (): void => ctl.abort()
   signal?.addEventListener('abort', onAbort)
   try {
     let res: Response
+    const method = opts.method ?? 'POST'
     try {
-      res = await fetchFn(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body), signal: ctl.signal })
+      res = await fetchFn(url, method === 'GET'
+        ? { method, headers: { Accept: 'application/json', ...(opts.headers ?? {}) }, signal: ctl.signal }
+        : { method, headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...(opts.headers ?? {}) }, body: typeof opts.body === 'string' ? opts.body : JSON.stringify(opts.body ?? {}), signal: ctl.signal })
     } catch (error) {
       throw describeNetworkError(error, service)
     }
     const text = await res.text()
     if (!res.ok) throw statusError(service, res.status, text)
-    try { return JSON.parse(text) } catch { throw new WebToolError(`${service} 返回了无法解析的响应`, 'http') }
+    try { return JSON.parse(text) } catch { throw new WebToolError(`${service} 返回了无法解析的响应（不是 JSON）：${text.replace(/\s+/g, ' ').slice(0, 80)}`, 'bad_mapping') }
   } finally {
     clearTimeout(timer)
     signal?.removeEventListener('abort', onAbort)
@@ -82,7 +91,7 @@ export function clampQuery(query: string): string {
   return Array.from(q).slice(0, 128).join('')
 }
 
-function clip(s: string | undefined | null, n: number): string {
+export function clip(s: string | undefined | null, n: number): string {
   if (!s) return ''
   return s.length > n ? s.slice(0, n) + '…' : s
 }

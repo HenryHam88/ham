@@ -65,7 +65,7 @@ export function makeHarness(mockUrl: string, opts: { settings?: Partial<Subagent
     resolveTarget: async (ref) => target(ref.modelId),
     listCandidates: () => models,
     webDeps: {
-      resolveProvider: () => ({ provider: 'deepseek', key: 'k' }),
+      resolveProvider: () => [{ id: 'deepseek', kind: 'deepseek', label: 'DeepSeek 搜索', key: 'k' }],
       fetchFn: async () => searchFetch,
       deepseekFetchKey: () => undefined,
       limiter: new KeyedRateLimiter(() => ({ maxConcurrent: 4, minIntervalMs: 0 }), { backoff: { baseMs: 10, maxMs: 50 } }),

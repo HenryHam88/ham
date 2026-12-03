@@ -11,6 +11,9 @@ import { safeStorage } from 'electron'
 import { getConfigDir } from '../config-paths'
 import { writeJsonFileAtomic } from '../safe-file'
 import { listChannels, decryptApiKey } from '../channel-manager'
+import { migrateSearchServices, SEARCH_KIND_LABEL, type ResolvedSearchService, type SearchServiceStored } from './search-services'
+
+export type { SearchServiceStored }
 import { migrateImageConfig, type ImageConfigStored } from '../image-gen/config-core'
 
 export type SearchProviderId = 'auto' | 'deepseek' | 'bocha' | 'tavily'
@@ -23,6 +26,8 @@ export interface WebServicesFile {
     deepseekKey?: string
     bochaKey?: string
     tavilyKey?: string
+    /** android.10 起：有序的搜索服务链（旧字段保留不删，便于回退） */
+    services?: SearchServiceStored[]
   }
   toggles: Record<string, boolean>
   image: ImageConfigStored
@@ -30,17 +35,26 @@ export interface WebServicesFile {
 
 const DEFAULT: WebServicesFile = { search: { provider: 'auto' }, toggles: {}, image: { channels: [] } }
 
+function freshDefault(): WebServicesFile {
+  const d = structuredClone(DEFAULT)
+  migrateSearchServices(d.search)
+  return d
+}
+
 function filePath(): string { return join(getConfigDir(), 'web-services.json') }
 
 export function readWebServices(): WebServicesFile {
   const p = filePath()
-  if (!existsSync(p)) return structuredClone(DEFAULT)
+  if (!existsSync(p)) return freshDefault()
   try {
     const raw = JSON.parse(readFileSync(p, 'utf-8')) as Partial<WebServicesFile>
     const file: WebServicesFile = {
       search: { ...DEFAULT.search, ...(raw.search ?? {}) },
       toggles: raw.toggles ?? {},
       image: { ...(raw.image ?? {}), channels: raw.image?.channels ?? [] } as ImageConfigStored,
+    }
+    if (migrateSearchServices(file.search)) {
+      try { writeJsonFileAtomic(p, file) } catch (error) { console.error('[联网配置] 迁移搜索服务回写失败:', error) }
     }
     // android.6 的单 model 配置迁移为模型列表 + 具体默认模型；迁移结果立即落盘（旧字段保留，不丢数据）
     if (migrateImageConfig(file.image)) {
@@ -49,7 +63,7 @@ export function readWebServices(): WebServicesFile {
     return file
   } catch (error) {
     console.error('[联网配置] 读取失败，使用默认值:', error)
-    return structuredClone(DEFAULT)
+    return freshDefault()
   }
 }
 
@@ -105,4 +119,40 @@ export function findDeepSeekChannelKey(): string {
 
 export function resolveDeepSeekToolsKey(): string {
   return decryptSecret(readWebServices().search.deepseekKey) || findDeepSeekChannelKey()
+}
+
+// ===== 搜索服务链 =====
+
+export function listSearchServices(): SearchServiceStored[] {
+  return readWebServices().search.services ?? []
+}
+
+export function serviceLabel(s: SearchServiceStored): string {
+  return s.name?.trim() || SEARCH_KIND_LABEL[s.kind]
+}
+
+/** 解密并判断是否具备发请求的条件；不可用的返回 null（链里直接跳过） */
+export function resolveService(s: SearchServiceStored): ResolvedSearchService | null {
+  let key = decryptSecret(s.key)
+  if (!key && s.kind === 'deepseek') key = findDeepSeekChannelKey()
+  const label = serviceLabel(s)
+  const base: ResolvedSearchService = { id: s.id, kind: s.kind, label, key, baseUrl: s.baseUrl, cx: s.cx, engines: s.engines, categories: s.categories, custom: s.custom, model: s.model }
+  switch (s.kind) {
+    case 'searxng': return s.baseUrl ? base : null
+    case 'custom': return s.baseUrl && s.custom && (s.custom.keyIn === 'none' || key) ? base : null
+    case 'model': return s.baseUrl && s.model?.modelId ? base : null
+    case 'google': return key && s.cx ? base : null
+    default: return key ? base : null
+  }
+}
+
+/** 当前生效的搜索链：已启用且配置完整的服务，按设置顺序 */
+export function resolveSearchChain(): ResolvedSearchService[] {
+  const out: ResolvedSearchService[] = []
+  for (const s of listSearchServices()) {
+    if (!s.enabled) continue
+    const r = resolveService(s)
+    if (r) out.push(r)
+  }
+  return out
 }

@@ -6,32 +6,12 @@ import type { ToolDefinition } from '@proma/core'
 import { getFetchFn } from '../proxy-fetch'
 import { getEffectiveProxyUrl } from '../proxy-settings-service'
 import { listChannels } from '../channel-manager'
-import { decryptSecret, isOfficialDeepSeekUrl, readWebServices, resolveDeepSeekToolsKey, type SearchProviderId } from './config'
-import {
-  fetchPage, formatFetchedPage, formatSearchResults, searchWeb, WebToolError,
-  type ConcreteSearchProvider, type FetchFn,
-} from './search-core'
-
-export const SEARCH_PROVIDER_LABEL: Record<ConcreteSearchProvider, string> = { deepseek: 'DeepSeek 搜索', bocha: '博查搜索', tavily: 'Tavily' }
+import { isOfficialDeepSeekUrl, resolveDeepSeekToolsKey, resolveSearchChain } from './config'
+import { fetchPage, formatFetchedPage, formatSearchResults, type FetchFn } from './search-core'
+import { NO_SEARCH_SERVICE_MESSAGE, searchChain } from './search-services'
 
 export async function getWebFetchFn(): Promise<FetchFn> {
   return getFetchFn(await getEffectiveProxyUrl())
-}
-
-/** 按设置解析当前可用的搜索服务；「自动」按 DeepSeek → 博查 → Tavily 选第一个有 Key 的 */
-export function resolveSearchProvider(): { provider: ConcreteSearchProvider; key: string } | null {
-  const cfg = readWebServices().search
-  const keys: Record<ConcreteSearchProvider, () => string> = {
-    deepseek: () => resolveDeepSeekToolsKey(),
-    bocha: () => decryptSecret(cfg.bochaKey),
-    tavily: () => decryptSecret(cfg.tavilyKey),
-  }
-  const order: ConcreteSearchProvider[] = cfg.provider === 'auto' ? ['deepseek', 'bocha', 'tavily'] : [cfg.provider as ConcreteSearchProvider]
-  for (const p of order) {
-    const key = keys[p]()
-    if (key) return { provider: p, key }
-  }
-  return null
 }
 
 export type NativeWebSupport = 'deepseek' | 'bailian' | null
@@ -61,30 +41,34 @@ export interface WebStatus {
   /** 模型很可能不支持工具调用（且渠道无自带联网）：联网开关禁用 */
   toolsUnsupported: boolean
   native: NativeWebSupport
-  searchProvider: ConcreteSearchProvider | null
+  searchProvider: string | null
   searchProviderLabel: string | null
-  configuredProvider: SearchProviderId
+  configuredProvider: 'auto'
+  /** 搜索链里可用服务的数量（>1 时失败会自动换下一个） */
+  searchChainLength: number
 }
 
 export function getWebStatus(channelId?: string, mode: 'chat' | 'agent' = 'chat', modelId?: string): WebStatus {
   const channel = channelId ? listChannels().find((c) => c.id === channelId) : undefined
-  const resolved = resolveSearchProvider()
+  const chain = resolveSearchChain()
+  const resolved = chain[0]
   const native = mode === 'chat' ? detectNativeWebSupport(channel) : null
   return {
     toolsUnsupported: mode === 'chat' && !native && modelLikelyLacksTools(modelId),
     native,
-    searchProvider: resolved?.provider ?? null,
-    searchProviderLabel: resolved ? SEARCH_PROVIDER_LABEL[resolved.provider] : null,
-    configuredProvider: readWebServices().search.provider,
+    searchProvider: resolved?.kind ?? null,
+    searchProviderLabel: resolved?.label ?? null,
+    configuredProvider: 'auto',
+    searchChainLength: chain.length,
   }
 }
 
-export const NO_SEARCH_PROVIDER_MESSAGE = '尚未配置搜索服务：请到「设置 → 联网搜索」填写 DeepSeek、博查或 Tavily 的 API Key（已配置官方 DeepSeek 模型渠道时会自动复用其 Key）。网页读取（WebFetch）无需配置，仍可使用。'
+export const NO_SEARCH_PROVIDER_MESSAGE = NO_SEARCH_SERVICE_MESSAGE
+
+export function hasSearchService(): boolean { return resolveSearchChain().length > 0 }
 
 export async function runWebSearch(query: string, count: number | undefined, signal?: AbortSignal): Promise<string> {
-  const resolved = resolveSearchProvider()
-  if (!resolved) throw new WebToolError(NO_SEARCH_PROVIDER_MESSAGE, 'not_configured')
-  const results = await searchWeb(resolved.provider, resolved.key, query, count ?? 8, await getWebFetchFn(), signal)
+  const { results } = await searchChain(resolveSearchChain(), query, count ?? 8, await getWebFetchFn(), signal)
   return formatSearchResults(results)
 }
 
