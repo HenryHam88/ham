@@ -125,3 +125,5 @@ html.pm-narrow.pm-touch [data-radix-popper-content-wrapper] [role="menuitem"], h
 html.pm-narrow.pm-touch [data-radix-popper-content-wrapper] [role="menuitemradio"] { min-height: 44px; font-size: 15px; }
 @keyframes pm-sheet-up { from { transform: translateY(100%); } to { transform: none; } }
 @media (prefers-reduced-motion: reduce) { html.pm-narrow.pm-touch [data-radix-popper-content-wrapper] > * { animation: none; } }
+/* 表格单元格不被压成一字一行：保持最小宽度，超出时在表格内部横向滚动 */
+.pm-layout-phone .message-item th, .pm-layout-phone .message-item td { min-width: 4.5em; }

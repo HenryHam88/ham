@@ -7,7 +7,7 @@ export const scenes = (ids) => [
   ['02-chat-code-table', `(async () => { ${w} const s = [...document.querySelectorAll('*')].find((e) => e.scrollHeight > e.clientHeight + 50 && getComputedStyle(e).overflowY.match(/auto|scroll/) && e.querySelector('.message-item')); s && (s.scrollTop = s.scrollHeight); return true })()`, 1200],
   ['03-drawer-open', `(async () => { ${w} window.__promaDrawer.open(); return true })()`, 900],
   ['04-drawer-mid-swipe', `(async () => { ${w} window.__promaDrawer.close(); await w(400); window.__promaDrawer.progress(0.55); return true })()`, 300],
-  ['05-keyboard', `(async () => { ${w} window.__promaDrawer.close(); await w(400); document.querySelector('.ProseMirror')?.focus(); document.documentElement.classList.add('pm-keyboard'); return true })()`, 900],
+  ['05-keyboard', `(async () => { ${w} window.__promaDrawer.open(); await w(400); window.__promaDrawer.close(); await w(500); document.querySelector('.ProseMirror')?.focus(); document.documentElement.classList.add('pm-keyboard'); return true })()`, 900],
   ['06-more-sheet', `(async () => { ${reset} ${click('[data-testid="pm-more"]')}; return true })()`, 1000],
   ['07-popover-sheet', `(async () => { ${reset} const b = document.querySelector('.model-selector-trigger') ; b?.click(); await w(200); return !!b })()`, 1000],
   ['08-agent-tools', `(async () => { ${reset} window.__promaOpenRoute('session:${ids.tools}'); return true })()`, 2200],
