@@ -36,10 +36,10 @@ const steps = [
     `__rect([__byText('文件'), __byText('改动'), __has('RAG 调研报告')])`],
   ['subagent', `(async () => { ${w} ${backAll}; window.__promaOpenRoute('session:${ids.sub}'); await w(2500); return true })()`,
     `__rect([__has('好的，我会启动 3 个子会话', 'p')?.parentElement ?? __has('好的，我会启动')])`],
-  ['automation', `(async () => { ${w} ${backAll}; ${openDrawer}; await w(600); [...document.querySelectorAll('[data-testid="pm-drawer"] button, [data-testid="pm-drawer"] [role=button]')].find((x) => x.textContent.trim() === '定时任务')?.click(); await w(1200); return true })()`,
+  ['automation', `(async () => { ${w} ${backAll}; ${openDrawer}; await w(600); [...document.querySelectorAll('[data-testid="pm-drawer"] button')].find((x) => x.getAttribute('aria-label') === '定时任务')?.click(); await w(1200); return true })()`,
     `__rect([__has('每日新闻简报', 'div'), __has('每周学习复盘', 'div')].map((e) => e?.closest('[class*=rounded]') ?? e))`],
-  ['memory', `(async () => { ${w} ${backAll}; ${openDrawer}; await w(600); [...document.querySelectorAll('[data-testid="pm-drawer"] button, [data-testid="pm-drawer"] [role=button]')].find((x) => x.textContent.includes('MCP') || x.textContent.trim() === 'MCP/Skills')?.click(); await w(1200); return true })()`,
-    `__rect([__has('Skills'), __has('MCP'), __has('记忆')].filter(Boolean).slice(0, 3))`],
+  ['memory', `(async () => { ${w} ${backAll}; ${openDrawer}; await w(600); [...document.querySelectorAll('[data-testid="pm-drawer"] button')].find((x) => x.getAttribute('aria-label') === 'MCP/Skills')?.click(); await w(1200); return true })()`,
+    `__rect([__has('Agent 技能'), [...document.querySelectorAll('[role=tab],button')].find((x) => x.textContent.trim().startsWith('Skills')), [...document.querySelectorAll('[role=tab],button')].find((x) => x.textContent.trim().startsWith('记忆'))])`],
   ['tools', `(async () => { ${w} ${backAll}; window.__promaOpenRoute('session:${ids.tools}'); await w(2200); document.querySelector('[data-testid="pm-more"]')?.click(); await w(900); return true })()`,
     `__rect([document.querySelector('[data-testid="pm-action-new"]'), document.querySelector('[data-testid="pm-action-panel"]'), document.querySelector('[data-testid="pm-action-faq"]')])`],
 ]

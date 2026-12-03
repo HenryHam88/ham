@@ -20,7 +20,7 @@ interface StepDef {
 }
 
 const STEPS: StepDef[] = [
-  { id: 'guide', title: 'Agent 与 Chat', paragraphs: ['打开应用就进入会话。顶栏中间是当前会话名，点它可以切换 Agent / Chat。', 'Chat 适合快速问答；Agent 能多步规划、调用工具、读写文件。'] },
+  { id: 'guide', title: 'Agent 与 Chat', paragraphs: ['打开应用就进入会话。顶栏左侧 ☰ 打开侧栏，中间是当前会话名，右侧 ⋯ 是更多操作。', '在侧栏顶部切换 Agent / Chat。Chat 适合快速问答；Agent 能多步规划、调用工具、读写文件。'] },
   { id: 'project', title: '工作区', paragraphs: ['点左上角 ☰，或按住 ☰ 向右拖，或从屏幕左边缘向右滑，即可拉开侧栏。', '每个工作区是一个独立项目，有自己的文件、技能和记忆。会话按工作区分组。'] },
   { id: 'files', title: '工作区文件', paragraphs: ['Agent 生成的报告、代码都保存在工作区文件里。', '在会话里点右上角 ⋯ →「工作区面板」查看和打开文件。'] },
   { id: 'subagent', title: '子会话并行', paragraphs: ['让 Agent 把大任务拆给多个子会话同时进行，最后汇总结果。', '直接说「开 3 个子会话分别研究…」即可。'] },
