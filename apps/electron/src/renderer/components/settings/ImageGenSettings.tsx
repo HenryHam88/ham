@@ -40,7 +40,7 @@ const NO_REUSE = '__none__'
 const AUTOSAVE_MS = 800
 
 const presetModels = (p: Preset | undefined): ImageModelStored[] => (p?.models ?? []).map((id, i) => ({ id, name: id, enabled: i === 0, source: 'preset' as const }))
-const sec = (ms?: number): string => `${Math.round((ms ?? 0) / 100) / 10} 秒`
+const sec = (ms?: number): string => { const n = Math.max(0, ms ?? 0); return n < 1000 ? `${Math.round(n)} 毫秒` : `${Math.round(n / 100) / 10} 秒` }
 
 export function ImageGenSettings(): React.ReactElement {
   const [presets, setPresets] = React.useState<Preset[]>([])

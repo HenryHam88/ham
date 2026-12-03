@@ -99,6 +99,17 @@ APK：`/workspace/proma-android-apks/proma-arm64-release-20261203-0913.apk`（11
 - **未在真机或模拟器上安装本版。**
 
 
+## 2026-12-04 00:03 (UTC+8) v0.19.58-android.7（宿主渲染 + 单元测试 + mock 端到端）
+- 生图设置重做（对齐 ChannelForm）：自定义 OpenAI 兼容渠道、拉取模型（生图模型排前并标「生图」）、逐模型开关与手动添加、配置级启用、默认模型精确到「配置+模型」、android.6 单字段配置迁移、测试连接（不足 1 秒显示毫秒）、Chat/Agent `generate_image` 可选 model 参数；停用的配置/模型不会被调用。
+- Agent 生图结果固定出现在回复正文（缩略图 + 大图 + 保存到相册），不依赖展开「执行过程」；图片文件芯片也会预览。回归测试覆盖「工具结果 + 助手文字提到文件名」、JSON 持久化往返（重启/重开旧会话）。
+- 启动封面最短停留改为 2 秒，从封面第一帧起算（避开系统启动画面吃掉时间）；图标和状态淡入后与界面交叉淡出；内核未就绪则保持封面并显示进度。Kotlin 单测覆盖计时。
+- 应用内文档查看器：修复 Android 上 PDF 预览（根因是服务端未注册 `proma-file://` 协议，所有 `/proma-file/<token>` 返回 404，界面被误报成「文件过大」）。PdfViewer 支持连续滚动、双指缩放、页码与跳转、懒渲染；内核打包 pdfjs-dist 及 cmaps/字体。docx/xlsx/pptx 以及 doc/xls/ppt/rtf/odt/epub/csv 纯 JS 预览；txt/md/code/html/图片也可打开。每个预览页提供「用其它应用打开 / 分享 / 保存到手机」（Kotlin FileProvider / MediaStore）。
+- 单元测试（bun）：469 项中 467 通过；失败的 2 项是既有的 planning-database 交叉污染，单独跑通过，与本版改动无关。`tsc`：本版改动文件无新增产品代码报错；既有 `model-logo.ts` TS2353（`ark-coding-plan`）及若干测试文件 TS2532 仍在。Gradle `testArm64ReleaseUnitTest`：通过。
+- 宿主端到端（`android/test/v7-verify.mjs`，内核 :28907 + mock LLM :18087 + mock 生图/模型列表 :18088）：26 项全部通过（拉取模型、保存默认、复用已存 Key、测试连接成功与精确错误、Chat 默认/指定/停用模型、停用配置不被使用、Agent 写出文件、doc/xls/ppt/rtf/odt/ods/epub/csv/docx/xlsx/pptx 预览、越权拒绝、PDF 字节可读、内核 pdfjs 运行时存在）。
+- 宿主截图（`android/test/mobile-shots.mjs` + `v7-scenes.mjs`，视口 360×800 与 412×915）：生图设置列表/表单/拉取/模型开关/测试连接（360px 无横向溢出）；Agent 与 Chat 回复正文内联生图及大图「保存到相册」；PDF 渲染、跳页与缩放；docx/xlsx/pptx/doc/xls/ppt/odt/ods/rtf/epub/csv/md/txt/html/png/code 预览及三个文档操作按钮。联系表：`/workspace/proma-android-shots/mobile-ui-v7/contact-sheet.png`。
+- 签名：`apksigner verify` 通过（v2）；证书 SHA-256 `c984ec9a030b9e553d1cd6a017e09ea79ec8f6fc3e13cb3211c59ce6f27e4de3`（与 android.1–6 相同）。APK versionCode=7、versionName=0.19.58-android.7、abi arm64-v8a、minSdk 29。大小 122,064,436 字节；SHA-256 `e40916a8fd6be2bfbe7cc3a653f2ed984930bc401ea0a95ba3c683d07f8bfc86`。
+- **未在真机或模拟器上安装本版。** 未对真实生图服务商发过请求（无 Key；仅 mock）。启动封面只做了计时单测。打开方式 / 分享 / 保存到手机的 Kotlin 路径未在设备上跑过。超大 PDF 性能未在真机验证。
+
 ## 2026-12-03 13:23 (UTC+8) v0.19.58-android.6（宿主渲染 + 单元测试 + mock 端到端）
 - `apps/mobile` tsc：通过（忽略既有 model-logo 报错）。
 - JVM 单测 `testArm64DebugUnitTest`：通过。
