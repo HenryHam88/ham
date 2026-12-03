@@ -60,15 +60,20 @@ export function ResearchSettingsPanel(): React.ReactElement {
       </SettingsSection>
       <SettingsSection title="预算与安全" description="超过预算时暂停并询问，不会悄悄继续花钱">
         <SettingsCard>
-          <SettingsSelect label="每个项目的 token 上限" value={String(s.budget.maxTokens)} onValueChange={(v) => void save({ budget: { maxTokens: Number(v) } })} options={[500_000, 1_000_000, 2_000_000, 5_000_000, 10_000_000, 0].map((n) => ({ value: String(n), label: n ? `${n / 1e6} M` : '不限' }))} />
-          <SettingsSelect label="最多纳入文献" value={String(s.budget.maxPapers)} onValueChange={(v) => void save({ budget: { maxPapers: Number(v) } })} options={[20, 40, 60, 100, 200].map((n) => ({ value: String(n), label: `${n} 篇` }))} />
-          <SettingsSelect label="同时运行的子代理" value={String(s.budget.maxSubagents)} onValueChange={(v) => void save({ budget: { maxSubagents: Number(v) } })} options={[4, 8, 16, 32].map((n) => ({ value: String(n), label: `${n} 个` }))} />
-          <SettingsSelect label="每阶段自动修改轮数" description="质检不通过（REFINE）时最多重做几次" value={String(s.maxRefineRounds)} onValueChange={(v) => void save({ maxRefineRounds: Number(v) })} options={[0, 1, 2, 3].map((n) => ({ value: String(n), label: n ? `${n} 轮` : '不自动重做' }))} />
+          <SettingsSelect label="每个项目的 token 上限" value={String(s.budget.maxTokens)} onValueChange={(v) => void save({ budget: { maxTokens: Number(v) } })} options={withCurrent([0, 500_000, 1_000_000, 2_000_000, 5_000_000, 10_000_000], s.budget.maxTokens).map((n) => ({ value: String(n), label: n ? `${Number((n / 1e6).toFixed(2))} M` : '不限' }))} />
+          <SettingsSelect label="最多纳入文献" value={String(s.budget.maxPapers)} onValueChange={(v) => void save({ budget: { maxPapers: Number(v) } })} options={withCurrent([20, 40, 60, 100, 200], s.budget.maxPapers).map((n) => ({ value: String(n), label: `${n} 篇` }))} />
+          <SettingsSelect label="同时运行的子代理" value={String(s.budget.maxSubagents)} onValueChange={(v) => void save({ budget: { maxSubagents: Number(v) } })} options={withCurrent([4, 8, 16, 32], s.budget.maxSubagents).map((n) => ({ value: String(n), label: `${n} 个` }))} />
+          <SettingsSelect label="每阶段自动修改轮数" description="质检不通过（REFINE）时最多重做几次" value={String(s.maxRefineRounds)} onValueChange={(v) => void save({ maxRefineRounds: Number(v) })} options={withCurrent([0, 1, 2, 3], s.maxRefineRounds).map((n) => ({ value: String(n), label: n ? `${n} 轮` : '不自动重做' }))} />
         </SettingsCard>
       </SettingsSection>
       <PythonSection />
     </div>
   )
+}
+
+/** 选项里补上当前值（例如手改过配置文件），否则下拉框会显示空白 */
+function withCurrent(opts: number[], cur: number): number[] {
+  return opts.includes(cur) ? opts : [...opts, cur].sort((a, b) => a - b)
 }
 
 function PythonSection(): React.ReactElement {

@@ -17,7 +17,7 @@ import { sidebarCollapsedAtom } from '@/atoms/tab-atoms'
 import { agentSessionsAtom, currentAgentSessionIdAtom, currentSessionSidePanelOpenAtom } from '@/atoms/agent-atoms'
 import { currentConversationIdAtom, conversationsAtom } from '@/atoms/chat-atoms'
 import { automationFormAtom } from '@/atoms/automation-atoms'
-import { researchTitleAtom } from '@/atoms/research-atoms'
+import { researchProjectIdAtom, researchTabAtom, researchTitleAtom, type ResearchTab } from '@/atoms/research-atoms'
 import { useProjectActions } from '@/hooks/useProjectActions'
 import { useOpenSession } from '@/hooks/useOpenSession'
 import { useCreateSession } from '@/hooks/useCreateSession'
@@ -61,6 +61,8 @@ export function MobileAppShell({ layout }: { layout: Layout }): React.ReactEleme
   const setAppModeAtom = useSetAtom(appModeAtom)
   const [screen, setScreen] = React.useState<Screen>('list')
   const researchTitle = useAtomValue(researchTitleAtom)
+  const setResearchProject = useSetAtom(researchProjectIdAtom)
+  const setResearchTab = useSetAtom(researchTabAtom)
   const [drawerOpen, setDrawerOpen] = React.useState(false)
   const selectedId = appMode === 'agent' ? currentSessionId : currentConversationId
 
@@ -129,6 +131,13 @@ export function MobileAppShell({ layout }: { layout: Layout }): React.ReactEleme
       }
       setSettingsOpen(false)
       setActiveView('conversations')
+      if (route === 'research' || route.startsWith('research:')) {
+        // research | research:<项目ID>[:<子页>]（科研流程的通知 / 截图测试）
+        const [, id, tab] = route.split(':')
+        setActiveView('research'); setResearchProject(id || null)
+        if (tab) setResearchTab(tab as ResearchTab)
+        setScreen('detail'); return
+      }
       if (route.startsWith('session:')) {
         const id = route.slice(8)
         const sess = sessions.find((x) => x.id === id)
@@ -150,6 +159,7 @@ export function MobileAppShell({ layout }: { layout: Layout }): React.ReactEleme
     }
     return () => { delete w.__promaOpenRoute }
   }, [setActiveView, setSettingsOpen, sessions, conversations, openSession, createAgent, createChat, setAppModeAtom, jotaiStore])
+  }, [setActiveView, setSettingsOpen, sessions, conversations, openSession, createAgent, createChat, setAppModeAtom, setResearchProject, setResearchTab])
 
   const title = React.useMemo(() => {
     if (activeView === 'planning') return '计划'
