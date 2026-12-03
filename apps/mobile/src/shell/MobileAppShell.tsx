@@ -172,24 +172,24 @@ export function MobileAppShell({ layout }: { layout: Layout }): React.ReactEleme
           </div>
         )}
         <div className="relative z-[60] flex min-w-0 flex-1 flex-col">
-          {/* 手机会话页：☰ / ⋯ 浮在会话标题行两端（标题行本身为顶栏，只占一行） */}
-          {isPhoneChat ? (
-            <>
-              <button type="button" aria-label="打开侧栏" data-drawer-handle data-testid="pm-menu" className="pm-icon-btn pm-float-btn absolute left-1 top-1 z-[56]" onClick={() => { haptic(); setDrawerOpen(true) }}><Menu className="size-5" /></button>
-              <button type="button" aria-label="更多操作" data-testid="pm-more" className="pm-icon-btn pm-float-btn absolute right-1 top-1 z-[56]" onClick={() => { haptic(); setSheetOpen(true) }}><MoreHorizontal className="size-5" /></button>
-            </>
+          {/* 手机：统一顶栏（含欢迎页 / 空会话），避免 ☰ ⋯ 浮在内容上；会话标题在此显示，内层 ChatHeader 隐藏 */}
+          {layout === 'phone' ? (
+            <header className="pm-topbar flex h-12 flex-shrink-0 items-center gap-1 border-b border-border/70 bg-background/95 px-1 backdrop-blur">
+              <button type="button" aria-label="打开侧栏" data-drawer-handle data-testid="pm-menu" className="pm-icon-btn pm-float-btn" onClick={() => { haptic(); setDrawerOpen(true) }}><Menu className="size-5" /></button>
+              <div className="min-w-0 flex-1 truncate px-1 text-[15px] font-medium" data-testid="pm-title" data-title={title}>{title}</div>
+              {activeView === 'conversations' && (
+                <button type="button" aria-label="更多操作" data-testid="pm-more" className="pm-icon-btn pm-float-btn" onClick={() => { haptic(); setSheetOpen(true) }}><MoreHorizontal className="size-5" /></button>
+              )}
+            </header>
           ) : (
             <header className="pm-topbar flex h-12 flex-shrink-0 items-center gap-1 border-b border-border/70 bg-background/95 px-1 backdrop-blur">
-              {layout === 'phone' && (
-                <button type="button" aria-label="打开侧栏" data-drawer-handle data-testid="pm-menu" className="pm-icon-btn" onClick={() => { haptic(); setDrawerOpen(true) }}><Menu className="size-5" /></button>
-              )}
               <div className="min-w-0 flex-1 truncate px-1 text-[15px] font-medium" data-testid="pm-title" data-title={title}>{activeView === 'conversations' ? '' : title}</div>
               {activeView === 'conversations' && (
                 <button type="button" aria-label="更多操作" data-testid="pm-more" className="pm-icon-btn" onClick={() => { haptic(); setSheetOpen(true) }}><MoreHorizontal className="size-5" /></button>
               )}
             </header>
           )}
-          <div className={cn('pm-main relative min-h-0 flex-1', isPhoneChat && 'pm-main-chat')}>
+          <div className="pm-main relative min-h-0 flex-1">
             <MainArea />
           </div>
         </div>
