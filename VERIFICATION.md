@@ -133,8 +133,9 @@ APK：`/workspace/proma-android-apks/proma-arm64-release-20261203-0913.apk`（11
   `node android/test/research-e2e.mjs` → **22/22 通过**。共同研究模式 17 s、21,549 tokens、12 个子代理；核查：5 条引用 3 条通过 2 条删除、3 句标红；
   数据分析 engine=python（3 个检验、3 张图）；导出 md 10 KB / tex zip 1.8 KB / docx 77 KB / pdf 368 KB；全自动模式在 arXiv 宕机时降级完成；停止 → 继续跑完。
 - **Python 包实测**：真实 Termux aarch64 包在宿主解包 → 42 包，下载 52.5 MB，安装 171.3 MiB，无 `__pycache__`/tests，ELF aarch64、路径已等长改写。设备上 import 自检**未验证**（无真机）。
-- **截图**：`/workspace/proma-android-shots/mobile-ui-v9/{360,412}-{dark,light}/r01–r20.png`，联系表 `contact-*.jpg`；20 个场景 × 4 组无横向溢出。
+- **截图**：`/workspace/proma-android-shots/mobile-ui-v9/{360,412}-{dark,light}/r01–r20.png`，联系表 `contact-{360,412}-{dark,light}-{0..3}.jpg`（16 张）；20 个场景 × 4 组无横向溢出。截图跑在 android.8 子代理内核上（分节写作无误判失败）。
 - **阶段 2（已变基到 android.8 发布提交 7d5dcc71）**：`hive-android8.test.ts` 7 项（并发上限与闸门、429 退避、质检打回重做与上限、看门狗重新分配→停止、进度登记与全部停止、整条流水线跑在内核上、SubagentManager 外部工作）；
   研究 + 子代理单测合计 114 pass / 0 fail；宿主端到端重跑 **23/23**（新增「子代理内核（android.8）」：所有批次 engine = 子代理内核）。
 - **仅 mock 验证**：学术接口与模型（mock）；安卓 PDF（Kotlin）未编译未上机；Python 在设备上的安装与运行。
-- **已知小项**：抽屉底部「用户 / 打开设置」28 px 与密码框眼睛按钮 24 px 来自共享组件，未改动。
+- **触控目标**：科研页面内的筛选片、导出栏、重新核查、关闭按钮已放大到 ≥32 px；正文里的引用角标是行内文字，用透明扩展热区（after: 伪元素）放大点击范围。
+  剩余 < 30 px 的只有共享组件：抽屉底部「用户 / 打开设置」28 px、密码框眼睛按钮 24×36，未改动。
