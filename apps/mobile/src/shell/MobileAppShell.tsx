@@ -2,7 +2,8 @@
  * 移动端外壳（复用桌面版 LeftSidebar / MainArea / RightSidePanel / SettingsPanel 组件，只重排布局）。
  */
 import * as React from 'react'
-import { useAtom, useAtomValue, useSetAtom } from 'jotai'
+import { useAtom, useAtomValue, useSetAtom, useStore } from 'jotai'
+import { openPreviewInStore } from '@/components/diff/preview-opener'
 import { LeftSidebar } from '@/components/app-shell/LeftSidebar'
 import { RightSidePanel } from '@/components/app-shell/RightSidePanel'
 import { MainArea } from '@/components/tabs/MainArea'
@@ -42,6 +43,7 @@ function haptic(): void {
 
 export function MobileAppShell({ layout }: { layout: Layout }): React.ReactElement {
   const appMode = useAtomValue(appModeAtom)
+  const jotaiStore = useStore()
   const [activeView, setActiveView] = useAtom(activeViewAtom)
   const [settingsOpen, setSettingsOpen] = useAtom(settingsOpenAtom)
   const [sidebarCollapsed, setSidebarCollapsed] = useAtom(sidebarCollapsedAtom)
@@ -111,10 +113,18 @@ export function MobileAppShell({ layout }: { layout: Layout }): React.ReactEleme
     return () => { delete w.__promaMobileBack }
   }, [settingsOpen, panelOpen, drawerOpen, sheetOpen, screen, activeView, layout, setSettingsOpen, setPanelOpen, setActiveView])
 
-  // 通知 / 快捷方式 / 磁贴的路由：session:<id>、new:agent、new:chat
+  // 通知 / 快捷方式 / 磁贴的路由：session:<id>、new:agent、new:chat、preview:<id>|<path>
   React.useEffect(() => {
     const w = window as unknown as { __promaOpenRoute?: (r: string) => void }
     w.__promaOpenRoute = (route: string) => {
+      // preview:<agentSessionId>|<绝对路径>：打开 Agent 会话并预览其中的文件（分享进来的文件 / 宿主截图自查用）
+      if (route.startsWith('preview:')) {
+        const [sid, filePath] = route.slice(8).split('|')
+        if (!sid || !filePath) return
+        w.__promaOpenRoute?.(`session:${sid}`)
+        setTimeout(() => openPreviewInStore(jotaiStore, sid, { filePath, previewOnly: true, readOnly: true }), 300)
+        return
+      }
       setSettingsOpen(false)
       setActiveView('conversations')
       if (route.startsWith('session:')) {
@@ -137,7 +147,7 @@ export function MobileAppShell({ layout }: { layout: Layout }): React.ReactEleme
       }
     }
     return () => { delete w.__promaOpenRoute }
-  }, [setActiveView, setSettingsOpen, sessions, conversations, openSession, createAgent, createChat, setAppModeAtom])
+  }, [setActiveView, setSettingsOpen, sessions, conversations, openSession, createAgent, createChat, setAppModeAtom, jotaiStore])
 
   const title = React.useMemo(() => {
     if (activeView === 'planning') return '计划'

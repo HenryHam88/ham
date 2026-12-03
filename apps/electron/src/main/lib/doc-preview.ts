@@ -296,7 +296,9 @@ function convertEpub(path: string): OfficePreviewResult {
   }
   const spine = [...opf.matchAll(/<itemref\b[^>]*\bidref="([^"]*)"/g)].map((m) => m[1]!).filter((id) => manifest.has(id))
   if (spine.length === 0) throw new DocPreviewError('EPUB 里没有可阅读的章节')
-  const title = opf.match(/<dc:title[^>]*>([\s\S]*?)<\/dc:title>/)?.[1]?.trim() ?? basename(path)
+  const rawTitle = opf.match(/<dc:title[^>]*>([\s\S]*?)<\/dc:title>/)?.[1]?.trim()
+  // 转换工具常写入占位标题（Unknown Title / Untitled），这时用文件名更有用
+  const title = rawTitle && !/^(unknown title|untitled|unknown)$/i.test(rawTitle) ? rawTitle : basename(path)
   let imageBudget = MAX_EPUB_IMAGES_TOTAL
   let total = 0
   const chapters: string[] = []

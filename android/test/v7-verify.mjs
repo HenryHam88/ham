@@ -31,6 +31,7 @@ const imgServer = http.createServer((req, res) => {
   })
 }).listen(18088)
 
+if (process.env.V7_SERVE_ONLY === '1') { console.log('mock image server :18088'); await new Promise(() => {}) }
 const results = {}
 const check = (name, ok, detail) => { results[name] = { ok: !!ok, detail }; console.log(ok ? 'PASS' : 'FAIL', name, detail ? JSON.stringify(detail).slice(0, 300) : '') }
 const c = await connectProma(url, token, 'v7-verify')

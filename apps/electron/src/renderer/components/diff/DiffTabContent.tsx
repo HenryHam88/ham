@@ -377,7 +377,11 @@ export function DiffTabContent({ filePath, dirPath, sessionId, gitRoot, previewO
   const previewContentVersion = previewOnly ? contentRefreshVersion : 0
   const theme = useAtomValue(resolvedThemeAtom)
   const [codeWrap, setCodeWrap] = useAtom(previewCodeWrapAtom)
-  const [tocOpen, setTocOpen] = useAtom(markdownTocOpenAtom)
+  const [desktopTocOpen, setDesktopTocOpen] = useAtom(markdownTocOpenAtom)
+  // 手机：目录默认收起，展开时浮在正文上方（并排会把正文挤成半屏宽）
+  const [mobileTocOpen, setMobileTocOpen] = React.useState(false)
+  const tocOpen = IS_ANDROID_LOCAL ? mobileTocOpen : desktopTocOpen
+  const setTocOpen = IS_ANDROID_LOCAL ? setMobileTocOpen : setDesktopTocOpen
   const tocContent = React.useDeferredValue(activeMarkdownEditing ? markdownDraft : newContent)
 
   const canTogglePreviewWrap =
@@ -1864,15 +1868,21 @@ export function DiffTabContent({ filePath, dirPath, sessionId, gitRoot, previewO
           markdownEditorRef={isMarkdown ? markdownEditorRef : undefined}
           onOpenChange={setFindOpen}
         />
-        <MarkdownToc
-          containerRef={scrollContainerRef}
-          content={tocContent}
-          editorRef={markdownEditorRef}
-          editorReady={liveMarkdownReadyKey === scrollKey}
-          enabled={Boolean(isMarkdown && tocOpen)}
-          onBeforeNavigate={cancelPendingPreviewScrollRestore}
-          onOpenChange={setTocOpen}
-        />
+        {(() => {
+          const toc = (
+            <MarkdownToc
+              containerRef={scrollContainerRef}
+              content={tocContent}
+              editorRef={markdownEditorRef}
+              editorReady={liveMarkdownReadyKey === scrollKey}
+              enabled={Boolean(isMarkdown && tocOpen)}
+              onBeforeNavigate={cancelPendingPreviewScrollRestore}
+              onOpenChange={setTocOpen}
+            />
+          )
+          if (!IS_ANDROID_LOCAL || !(isMarkdown && tocOpen)) return toc
+          return <div className="absolute inset-y-0 left-0 z-20 max-w-[80%] bg-background shadow-xl">{toc}</div>
+        })()}
         {isMarkdown && !tocOpen && (
           <Tooltip>
             <TooltipTrigger asChild>
