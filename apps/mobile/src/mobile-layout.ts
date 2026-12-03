@@ -57,6 +57,7 @@ export function installMobileLayout(): void {
   let lastW = window.innerWidth
   const update = (): void => {
     html.classList.toggle('pm-narrow', window.innerWidth < 768)
+    html.classList.toggle('pm-touch', window.matchMedia?.('(pointer: coarse)').matches ?? false)
     // 旋转屏幕 / 分屏改变宽度时重置基准高度
     if (window.innerWidth !== lastW) { lastW = window.innerWidth; maxH = window.innerHeight }
     maxH = Math.max(maxH, window.innerHeight)

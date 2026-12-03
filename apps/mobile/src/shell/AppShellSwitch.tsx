@@ -21,5 +21,5 @@ function useViewportWidth(): number {
 export function AppShell(): React.ReactElement {
   const w = useViewportWidth()
   if (w >= 1024) return <DesktopAppShell />
-  return <MobileAppShell layout={w < 600 ? 'phone' : 'tablet'} />
+  return <MobileAppShell layout={w < 768 ? 'phone' : 'tablet'} />
 }

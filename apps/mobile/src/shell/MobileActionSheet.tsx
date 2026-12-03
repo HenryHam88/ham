@@ -3,14 +3,16 @@
  * 分屏 / 多窗格布局在手机上没有意义，这里不提供。
  */
 import * as React from 'react'
-import { useAtomValue, useSetAtom } from 'jotai'
+import { useAtom, useAtomValue, useSetAtom } from 'jotai'
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from '@/components/ui/sheet'
 import { faqDialogOpenAtom } from '@/atoms/faq-dialog'
 import { onboardingReplayRequestedAtom } from '@/atoms/onboarding'
 import { browserPanelMinimizedMapAtom, browserPanelOpenMapAtom, browserStateMapAtom } from '@/atoms/browser-atoms'
 import { agentDiffPanelTabAtom, currentSessionSidePanelOpenAtom, getBrowserSidePanelTab } from '@/atoms/agent-atoms'
 import { cn } from '@/lib/utils'
-import { FolderOpen, Globe, GraduationCap, HelpCircle, MessageSquarePlus, Bot } from 'lucide-react'
+import { FolderOpen, Globe, GraduationCap, HelpCircle, MessageSquarePlus, Bot, Pin, Columns2 } from 'lucide-react'
+import { conversationsAtom, currentConversationIdAtom } from '@/atoms/chat-atoms'
+import { useConversationParallelMode } from '@/hooks/useConversationSettings'
 
 interface Action { key: string; label: string; hint?: string; icon: React.ComponentType<{ className?: string }>; run: () => void | Promise<void> }
 
@@ -31,6 +33,11 @@ export function MobileActionSheet({ open, onOpenChange, agentSessionId, appMode,
   const setSidePanelTabMap = useSetAtom(agentDiffPanelTabAtom)
   const browserStateMap = useAtomValue(browserStateMapAtom)
   const hasBrowser = !!agentSessionId && browserStateMap.has(agentSessionId)
+  // Chat：置顶 / 并排模式（手机顶栏只保留系统提示词图标，其余收进这里）
+  const [conversations, setConversations] = useAtom(conversationsAtom)
+  const conversationId = useAtomValue(currentConversationIdAtom)
+  const conversation = appMode === 'chat' ? conversations.find((c) => c.id === conversationId) : undefined
+  const [parallelMode, setParallelMode] = useConversationParallelMode()
 
   const openBrowser = async (): Promise<void> => {
     if (!agentSessionId) return
@@ -48,6 +55,13 @@ export function MobileActionSheet({ open, onOpenChange, agentSessionId, appMode,
     ...(agentSessionId ? [
       { key: 'panel', label: '工作区面板', hint: '会话文件、项目文件、终端', icon: FolderOpen, run: () => setPanelOpen(true) },
       { key: 'browser', label: hasBrowser ? '回到 Agent 浏览器' : '打开 Agent 浏览器', hint: 'Agent 可以操作的内置浏览器', icon: Globe, run: openBrowser },
+    ] : []),
+    ...(conversation ? [
+      { key: 'pin', label: conversation.pinned ? '取消置顶' : '置顶对话', icon: Pin, run: async () => {
+        const updated = await window.electronAPI.togglePinConversation(conversation.id)
+        setConversations((prev) => prev.map((c) => (c.id === updated.id ? updated : c)))
+      } },
+      { key: 'parallel', label: parallelMode ? '关闭并排模式' : '并排模式', hint: '用户消息与助手回复分栏对照', icon: Columns2, run: () => setParallelMode(!parallelMode) },
     ] : []),
     { key: 'new', label: appMode === 'agent' ? '新建 Agent 会话' : '新建对话', icon: appMode === 'agent' ? Bot : MessageSquarePlus, run: onNewSession },
     { key: 'faq', label: '常见问题', icon: HelpCircle, run: () => setFaqOpen(true) },

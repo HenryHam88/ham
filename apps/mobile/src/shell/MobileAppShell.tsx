@@ -22,6 +22,7 @@ import { useCreateSession } from '@/hooks/useCreateSession'
 import { cn } from '@/lib/utils'
 import { ArrowLeft, CalendarDays, MessageSquare, Settings, Sparkles, Menu, MoreHorizontal } from 'lucide-react'
 import { MobileActionSheet } from './MobileActionSheet'
+import { MobileDrawer, setDrawerProgressForTest } from './MobileDrawer'
 import { runMobileBackHandlers } from '../mobile-back'
 
 type Layout = 'phone' | 'tablet'
@@ -83,7 +84,13 @@ export function MobileAppShell({ layout }: { layout: Layout }): React.ReactEleme
     prevSelected.current = selectedId
   }, [selectedId, appMode])
   React.useEffect(() => { if (automationForm.open) { setScreen('detail'); setDrawerOpen(false) } }, [automationForm.open])
-  React.useEffect(() => { if (activeView !== 'conversations') setDrawerOpen(false) }, [activeView])
+  React.useEffect(() => { setDrawerOpen(false) }, [activeView, settingsOpen])
+  // 测试 / 截图钩子
+  React.useEffect(() => {
+    const w = window as unknown as { __promaDrawer?: unknown }
+    w.__promaDrawer = { open: () => setDrawerOpen(true), close: () => setDrawerOpen(false), progress: setDrawerProgressForTest }
+    return () => { delete w.__promaDrawer }
+  }, [])
 
   // 返回键：设置 → 右侧面板 → 抽屉 → 详情回列表 → 非会话视图回会话
   React.useEffect(() => {
@@ -91,11 +98,13 @@ export function MobileAppShell({ layout }: { layout: Layout }): React.ReactEleme
     w.__promaMobileBack = () => {
       // 页面内部注册的返回处理（如设置详情页 → 设置列表）优先
       if (runMobileBackHandlers()) return true
+      // 打开中的浮动菜单 / Popover（手机上显示为底部弹层）：返回键关闭
+      const popper = document.querySelector('[data-radix-popper-content-wrapper]:not(:has([role="tooltip"]))')
+      if (popper) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); (popper.firstElementChild as HTMLElement | null)?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return true }
       if (sheetOpen) { setSheetOpen(false); return true }
       if (settingsOpen) { setSettingsOpen(false); return true }
       if (panelOpen) { setPanelOpen(false); return true }
       if (drawerOpen) { setDrawerOpen(false); return true }
-      if (layout === 'phone' && activeView === 'conversations' && screen === 'detail') { setScreen('list'); return true }
       if (activeView !== 'conversations') { setActiveView('conversations'); return true }
       return false
     }
@@ -142,15 +151,16 @@ export function MobileAppShell({ layout }: { layout: Layout }): React.ReactEleme
     haptic()
     if (key === 'settings') { setSettingsOpen(true); return }
     setSettingsOpen(false)
-    if (key === 'conversations' && activeView === 'conversations' && screen === 'detail' && layout === 'phone') { setScreen('list'); return }
     setActiveView(key as ActiveView)
     // 从其他页面回到「会话」时保持离开前的列表 / 详情状态
   }
 
-  const showList = layout === 'phone' && activeView === 'conversations' && screen === 'list'
-  const showBottomNav = layout === 'tablet' || (layout === 'phone' && (showList || activeView !== 'conversations'))
+  // 手机：会话页即主视图（不再有列表页），侧栏收进左侧抽屉；底部导航只在平板保留
+  const showBottomNav = layout === 'tablet'
   const canOpenPanel = appMode === 'agent' && !!currentSessionId && activeView === 'conversations'
   const navActive: NavItem['key'] = settingsOpen ? 'settings' : (activeView === 'vault' ? 'conversations' : activeView)
+  const isPhoneChat = layout === 'phone' && activeView === 'conversations'
+  void screen
 
   return (
     <div className={cn('pm-mobile-shell shell-bg flex h-full w-full flex-col overflow-hidden bg-background', `pm-layout-${layout}`)} style={{ height: 'var(--pm-vh, 100dvh)' }}>
@@ -161,35 +171,31 @@ export function MobileAppShell({ layout }: { layout: Layout }): React.ReactEleme
             <LeftSidebar width={300} noTransition />
           </div>
         )}
-        {/* 手机列表页 */}
-        {showList && (
-          <div className="pm-list-screen relative z-[60] min-w-0 flex-1">
-            <LeftSidebar width={window.innerWidth} noTransition />
-          </div>
-        )}
-        {/* 详情 */}
-        {!showList && (
-          <div className="relative z-[60] flex min-w-0 flex-1 flex-col">
-            <header className="pm-topbar flex h-12 flex-shrink-0 items-center gap-1 border-b border-border/70 bg-background/95 px-1.5 backdrop-blur">
-              {layout === 'phone' && activeView === 'conversations' ? (
-                <button type="button" aria-label="返回会话列表" className="pm-icon-btn" onClick={() => { haptic(); setScreen('list') }}><ArrowLeft className="size-5" /></button>
-              ) : layout === 'phone' ? (
-                <button type="button" aria-label="打开侧栏" className="pm-icon-btn" onClick={() => setDrawerOpen(true)}><Menu className="size-5" /></button>
-              ) : null}
+        <div className="relative z-[60] flex min-w-0 flex-1 flex-col">
+          {/* 手机会话页：☰ / ⋯ 浮在会话标题行两端（标题行本身为顶栏，只占一行） */}
+          {isPhoneChat ? (
+            <>
+              <button type="button" aria-label="打开侧栏" data-drawer-handle data-testid="pm-menu" className="pm-icon-btn pm-float-btn absolute left-1 top-1 z-[56]" onClick={() => { haptic(); setDrawerOpen(true) }}><Menu className="size-5" /></button>
+              <button type="button" aria-label="更多操作" data-testid="pm-more" className="pm-icon-btn pm-float-btn absolute right-1 top-1 z-[56]" onClick={() => { haptic(); setSheetOpen(true) }}><MoreHorizontal className="size-5" /></button>
+            </>
+          ) : (
+            <header className="pm-topbar flex h-12 flex-shrink-0 items-center gap-1 border-b border-border/70 bg-background/95 px-1 backdrop-blur">
+              {layout === 'phone' && (
+                <button type="button" aria-label="打开侧栏" data-drawer-handle data-testid="pm-menu" className="pm-icon-btn" onClick={() => { haptic(); setDrawerOpen(true) }}><Menu className="size-5" /></button>
+              )}
               <div className="min-w-0 flex-1 truncate px-1 text-[15px] font-medium" data-testid="pm-title" data-title={title}>{activeView === 'conversations' ? '' : title}</div>
-              {/* 工作区面板按钮由 Agent 会话标题行提供（与此处重复），也可从「⋯」菜单打开 */}
               {activeView === 'conversations' && (
                 <button type="button" aria-label="更多操作" data-testid="pm-more" className="pm-icon-btn" onClick={() => { haptic(); setSheetOpen(true) }}><MoreHorizontal className="size-5" /></button>
               )}
             </header>
-            <div className="pm-main relative min-h-0 flex-1">
-              <MainArea />
-            </div>
+          )}
+          <div className={cn('pm-main relative min-h-0 flex-1', isPhoneChat && 'pm-main-chat')}>
+            <MainArea />
           </div>
-        )}
+        </div>
 
         {/* 右侧工作区面板 → 全屏页（手机）/ 右侧覆盖层（平板） */}
-        {canOpenPanel && panelOpen && !showList && (
+        {canOpenPanel && panelOpen && (
           <div className={cn('pm-panel-sheet fixed top-0 bottom-0 right-0 z-[80] flex flex-col bg-background shadow-2xl', layout === 'phone' ? 'left-0' : 'w-[min(560px,75vw)] border-l border-border')}>
             <div className="flex h-12 flex-shrink-0 items-center gap-1 border-b border-border/70 px-1.5">
               <button type="button" aria-label="关闭工作区面板" className="pm-icon-btn" onClick={() => setPanelOpen(false)}><ArrowLeft className="size-5" /></button>
@@ -201,14 +207,11 @@ export function MobileAppShell({ layout }: { layout: Layout }): React.ReactEleme
           </div>
         )}
 
-        {/* 手机抽屉（非会话视图下访问完整侧栏：项目、定时任务等） */}
-        {layout === 'phone' && drawerOpen && (
-          <div className="absolute inset-0 z-[90]">
-            <div className="absolute inset-0 bg-black/40" onClick={() => setDrawerOpen(false)} />
-            <div className="pm-drawer absolute inset-y-0 left-0 bg-background shadow-2xl" style={{ width: Math.min(320, window.innerWidth * 0.86) }}>
-              <LeftSidebar width={Math.min(320, window.innerWidth * 0.86)} noTransition />
-            </div>
-          </div>
+        {/* 手机侧滑抽屉：会话、项目、计划（Todo / 日程 / 定时任务）、技能（MCP/Skills）、设置（左下角） */}
+        {layout === 'phone' && (
+          <MobileDrawer open={drawerOpen} onOpenChange={setDrawerOpen}>
+            <LeftSidebar width={Math.min(360, Math.round(window.innerWidth * 0.84))} noTransition />
+          </MobileDrawer>
         )}
         <Toaster position="top-center" offset={{ top: 56 }} />
       </div>
@@ -219,7 +222,7 @@ export function MobileAppShell({ layout }: { layout: Layout }): React.ReactEleme
         </div>
       )}
 
-      {showBottomNav || settingsOpen ? (
+      {showBottomNav ? (
         <nav className="pm-bottom-nav flex h-14 flex-shrink-0 items-stretch border-t border-border/70 bg-background/95 backdrop-blur" aria-label="主导航">
           {NAV.map((n) => {
             const Icon = n.icon
@@ -237,7 +240,7 @@ export function MobileAppShell({ layout }: { layout: Layout }): React.ReactEleme
       ) : null}
       <MobileActionSheet open={sheetOpen} onOpenChange={setSheetOpen} appMode={appMode}
         agentSessionId={appMode === 'agent' && currentSessionId ? currentSessionId : null}
-        onNewSession={() => { void (appMode === 'agent' ? createAgent() : createChat()).then(() => setScreen('detail')) }} />
+        onNewSession={() => { void (appMode === 'agent' ? createAgent() : createChat()) }} />
       {currentWorkspace && <WorkspaceMemoryChangeObserver workspaceSlug={currentWorkspace.slug} />}
     </div>
   )

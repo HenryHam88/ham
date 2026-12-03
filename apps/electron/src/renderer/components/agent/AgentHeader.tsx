@@ -97,7 +97,7 @@ export function AgentHeader({ sessionId }: AgentHeaderProps): React.ReactElement
   }
 
   return (
-    <div className="relative z-[51] flex items-center gap-2 px-3 h-[48px]">
+    <div className="pm-chat-header relative z-[51] flex items-center gap-2 px-3 h-[48px]">
       {/* 页面标题栏仍可拖动；系统控制按钮由窗口顶部的统一标题栏承载。 */}
       <div className="absolute inset-0 titlebar-drag-region pointer-events-none" />
       {editing ? (

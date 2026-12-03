@@ -65,7 +65,7 @@ export function ChatHeader({ conversation }: ChatHeaderProps): React.ReactElemen
   }
 
   return (
-    <div className="relative z-[51] flex items-center gap-2 px-4 h-[48px]">
+    <div className="pm-chat-header relative z-[51] flex items-center gap-2 px-4 h-[48px]">
       {/* 系统控制按钮由窗口顶部的统一标题栏承载。 */}
       <div className="absolute inset-0 titlebar-drag-region pointer-events-none" />
       {editing ? (
@@ -122,7 +122,7 @@ export function ChatHeader({ conversation }: ChatHeaderProps): React.ReactElemen
               type="button"
               variant="ghost"
               size="icon"
-              className={cn('h-7 w-7', conversation.pinned && 'bg-accent text-accent-foreground')}
+              className={cn('pm-hide-phone h-7 w-7', conversation.pinned && 'bg-accent text-accent-foreground')}
               onClick={async () => {
                 const updated = await window.electronAPI.togglePinConversation(conversation.id)
                 setConversations((prev) => prev.map((c) => (c.id === updated.id ? updated : c)))
@@ -139,7 +139,7 @@ export function ChatHeader({ conversation }: ChatHeaderProps): React.ReactElemen
               type="button"
               variant="ghost"
               size="icon"
-              className={cn('h-7 w-7', parallelMode && 'bg-accent text-accent-foreground')}
+              className={cn('pm-hide-phone h-7 w-7', parallelMode && 'bg-accent text-accent-foreground')}
               onClick={() => setParallelMode(!parallelMode)}
             >
               <Columns2 className="size-3.5" />

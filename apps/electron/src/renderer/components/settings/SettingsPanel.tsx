@@ -318,7 +318,14 @@ export function SettingsPanel({
         {showList && <div className={cn("flex h-full min-h-0 flex-shrink-0 flex-col bg-[hsl(var(--sidebar-surface))]", isNarrow ? "w-full" : "w-[277px] border-r border-border/80 dark:border-border/70")}>
           {isNarrow ? (
             <nav className="flex flex-1 flex-col overflow-y-auto px-4 pb-6 scrollbar-thin" aria-label="设置">
-              <h1 className="pb-2 pt-5 text-[26px] font-semibold tracking-tight">设置</h1>
+              <div className="flex items-center gap-1 pb-2 pt-3">
+                {onClose && (
+                  <button type="button" aria-label="关闭设置" data-testid="pm-settings-close" onClick={handleClose} className="-ml-2 inline-flex size-11 items-center justify-center rounded-xl active:bg-muted">
+                    <ArrowLeft className="size-5" />
+                  </button>
+                )}
+                <h1 className="text-[26px] font-semibold tracking-tight">设置</h1>
+              </div>
               {narrowGroups.map((g) => (
                 <section key={g.title} className="mt-4">
                   <h2 className="px-1 pb-1.5 text-xs font-medium text-muted-foreground">{g.title}</h2>
