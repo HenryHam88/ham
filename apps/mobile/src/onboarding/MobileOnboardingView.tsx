@@ -20,13 +20,13 @@ interface StepDef {
 }
 
 const STEPS: StepDef[] = [
-  { id: 'guide', title: 'Agent 与 Chat', paragraphs: ['顶部切换 Agent / Chat。Chat 适合快速问答；Agent 能多步规划、调用工具、读写文件。', '点左上角 ☰ 或底部「会话」回到会话列表，点会话进入详情。'] },
-  { id: 'project', title: '工作区', paragraphs: ['每个工作区是一个独立项目：有自己的文件、技能和记忆。', '会话列表按工作区分组，点工作区名可展开 / 收起。'] },
+  { id: 'guide', title: 'Agent 与 Chat', paragraphs: ['打开应用就进入会话。顶栏中间是当前会话名，点它可以切换 Agent / Chat。', 'Chat 适合快速问答；Agent 能多步规划、调用工具、读写文件。'] },
+  { id: 'project', title: '工作区', paragraphs: ['点左上角 ☰，或按住 ☰ 向右拖，或从屏幕左边缘向右滑，即可拉开侧栏。', '每个工作区是一个独立项目，有自己的文件、技能和记忆。会话按工作区分组。'] },
   { id: 'files', title: '工作区文件', paragraphs: ['Agent 生成的报告、代码都保存在工作区文件里。', '在会话里点右上角 ⋯ →「工作区面板」查看和打开文件。'] },
   { id: 'subagent', title: '子会话并行', paragraphs: ['让 Agent 把大任务拆给多个子会话同时进行，最后汇总结果。', '直接说「开 3 个子会话分别研究…」即可。'] },
-  { id: 'automation', title: '定时任务', paragraphs: ['底部「计划」里创建定时任务：每天、每周或每隔几分钟自动运行一次 Agent。', '适合日报、资讯整理、定期检查。'] },
-  { id: 'memory', title: '技能与记忆', paragraphs: ['底部「技能」管理 Skills、MCP 和记忆文件（AGENTS.md）。', 'Agent 会记住你的偏好，下次对话自动带上。'] },
-  { id: 'tools', title: '更多工具', paragraphs: ['会话右上角 ⋯ 打开菜单：工作区面板、Agent 浏览器、新建会话、常见问题。', '长按消息可复制或进行更多操作。'] },
+  { id: 'automation', title: '定时任务', paragraphs: ['在 ☰ 侧栏里点「定时任务」，可以创建每天、每周或每隔几分钟自动运行的 Agent。', '侧栏里的 Todo、日程也在这里。适合日报、资讯整理、定期检查。'] },
+  { id: 'memory', title: '技能与记忆', paragraphs: ['在 ☰ 侧栏里点「MCP/Skills」管理 Skills 和 MCP，点项目下的记忆文件（AGENTS.md）查看偏好。', 'Agent 会记住你的偏好，下次对话自动带上。'] },
+  { id: 'tools', title: '更多工具', paragraphs: ['会话占满全屏，消息和输入框都是全宽。右上角 ⋯ 打开菜单：工作区面板、新建会话、置顶、并排模式、常见问题。', '点遮罩、向左滑或按返回键可收起侧栏；长按消息可复制。'] },
   { id: 'faq', title: '常见问题', paragraphs: [] },
 ]
 
