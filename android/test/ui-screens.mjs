@@ -4,7 +4,7 @@ export const screens = (ids) => [
   ['02-chat', `window.__promaOpenRoute && window.__promaOpenRoute('session:${ids.conv}'); true`],
   ['03-agent-tools', `window.__promaOpenRoute && window.__promaOpenRoute('session:${ids.session}'); true`],
   ['04-workspace-panel', `document.querySelector('[aria-label^="打开工作区面板"]')?.click(); true`],
-  ['05-planning', `document.querySelector('[aria-label="关闭工作区面板"]')?.click(); document.querySelector('[aria-label="返回会话列表"]')?.click(); document.querySelector('[data-testid="pm-nav-planning"]')?.click(); true`],
+  ['05-planning', `(async () => { const w = (ms) => new Promise((r) => setTimeout(r, ms)); document.querySelector('[aria-label="关闭工作区面板"]')?.click(); await w(800); document.querySelector('[aria-label="返回会话列表"]')?.click(); await w(1500); document.querySelector('[data-testid="pm-nav-planning"]')?.click(); return true })()`],
   ['06-skills', `document.querySelector('[data-testid="pm-nav-agent-skills"]')?.click(); true`],
   ['07-settings', `document.querySelector('[data-testid="pm-nav-settings"]')?.click(); true`],
 ]
