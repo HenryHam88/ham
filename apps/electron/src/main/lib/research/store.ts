@@ -13,7 +13,7 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSyn
 import { join, resolve, sep } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import type {
-  ArtifactKind, ArtifactVersionMeta, KbCategory, KbEntry, Paper, ResearchAttachment, ResearchMessage, ResearchProject, ResearchProjectSummary, ResearchStageId, StageState,
+  ArtifactKind, ArtifactVersionMeta, KbCategory, KbEntry, Paper, ResearchAttachment, ResearchMessage, ResearchProject, ResearchProjectSummary, ResearchStageId, StageState, SubagentRunView,
 } from '@proma/shared'
 import { RESEARCH_STAGES } from '@proma/shared'
 import { writeJsonFileAtomic } from '../safe-file'
@@ -97,6 +97,10 @@ export class ResearchStore {
     }
     return out
   }
+
+  // ---------- 子 Agent 运行记录 ----------
+  getRuns(id: string): SubagentRunView[] { return this.readJson<SubagentRunView[]>(join(this.dir(id), 'subagents.json'), []) }
+  saveRuns(id: string, runs: SubagentRunView[]): void { writeJsonFileAtomic(join(this.dir(id), 'subagents.json'), runs as unknown as object, true) }
 
   // ---------- 知识库 ----------
   getKb(id: string): KbEntry[] { return this.readJson<KbEntry[]>(join(this.dir(id), 'kb.json'), []) }
