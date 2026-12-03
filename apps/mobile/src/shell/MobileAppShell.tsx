@@ -20,7 +20,9 @@ import { useProjectActions } from '@/hooks/useProjectActions'
 import { useOpenSession } from '@/hooks/useOpenSession'
 import { useCreateSession } from '@/hooks/useCreateSession'
 import { cn } from '@/lib/utils'
-import { ArrowLeft, CalendarDays, MessageSquare, PanelRight, Settings, Sparkles, Menu } from 'lucide-react'
+import { ArrowLeft, CalendarDays, MessageSquare, PanelRight, Settings, Sparkles, Menu, MoreHorizontal } from 'lucide-react'
+import { MobileActionSheet } from './MobileActionSheet'
+import { runMobileBackHandlers } from '../mobile-back'
 
 type Layout = 'phone' | 'tablet'
 type Screen = 'list' | 'detail'
@@ -41,7 +43,7 @@ export function MobileAppShell({ layout }: { layout: Layout }): React.ReactEleme
   const appMode = useAtomValue(appModeAtom)
   const [activeView, setActiveView] = useAtom(activeViewAtom)
   const [settingsOpen, setSettingsOpen] = useAtom(settingsOpenAtom)
-  const setSidebarCollapsed = useSetAtom(sidebarCollapsedAtom)
+  const [sidebarCollapsed, setSidebarCollapsed] = useAtom(sidebarCollapsedAtom)
   const currentSessionId = useAtomValue(currentAgentSessionIdAtom)
   const currentConversationId = useAtomValue(currentConversationIdAtom)
   const [panelOpen, setPanelOpen] = useAtom(currentSessionSidePanelOpenAtom)
@@ -57,8 +59,10 @@ export function MobileAppShell({ layout }: { layout: Layout }): React.ReactEleme
   const [drawerOpen, setDrawerOpen] = React.useState(false)
   const selectedId = appMode === 'agent' ? currentSessionId : currentConversationId
 
-  // 移动端侧栏不折叠（列表页 / 抽屉中完整显示）
-  React.useEffect(() => { setSidebarCollapsed(false) }, [setSidebarCollapsed])
+  const [sheetOpen, setSheetOpen] = React.useState(false)
+  // 移动端侧栏永不折叠（列表页 / 抽屉中完整显示）：折叠后的桌面图标条在手机上会铺满整屏。
+  // 外接键盘的「切换侧边栏」快捷键或旧版本保存的折叠状态都会在这里被立即还原。
+  React.useEffect(() => { if (sidebarCollapsed) setSidebarCollapsed(false) }, [sidebarCollapsed, setSidebarCollapsed])
 
   // 选中会话 / 打开定时任务表单 → 进入详情页；抽屉自动收起
   const prevSelected = React.useRef(selectedId)
@@ -73,6 +77,9 @@ export function MobileAppShell({ layout }: { layout: Layout }): React.ReactEleme
   React.useEffect(() => {
     const w = window as unknown as { __promaMobileBack?: () => boolean }
     w.__promaMobileBack = () => {
+      // 页面内部注册的返回处理（如设置详情页 → 设置列表）优先
+      if (runMobileBackHandlers()) return true
+      if (sheetOpen) { setSheetOpen(false); return true }
       if (settingsOpen) { setSettingsOpen(false); return true }
       if (panelOpen) { setPanelOpen(false); return true }
       if (drawerOpen) { setDrawerOpen(false); return true }
@@ -81,7 +88,7 @@ export function MobileAppShell({ layout }: { layout: Layout }): React.ReactEleme
       return false
     }
     return () => { delete w.__promaMobileBack }
-  }, [settingsOpen, panelOpen, drawerOpen, screen, activeView, layout, setSettingsOpen, setPanelOpen, setActiveView])
+  }, [settingsOpen, panelOpen, drawerOpen, sheetOpen, screen, activeView, layout, setSettingsOpen, setPanelOpen, setActiveView])
 
   // 通知 / 快捷方式 / 磁贴的路由：session:<id>、new:agent、new:chat
   React.useEffect(() => {
@@ -161,6 +168,9 @@ export function MobileAppShell({ layout }: { layout: Layout }): React.ReactEleme
               {canOpenPanel && (
                 <button type="button" aria-label="打开工作区面板（文件、浏览器、终端）" className={cn('pm-icon-btn', panelOpen && 'text-primary')} onClick={() => { haptic(); setPanelOpen(!panelOpen) }}><PanelRight className="size-5" /></button>
               )}
+              {activeView === 'conversations' && (
+                <button type="button" aria-label="更多操作" data-testid="pm-more" className="pm-icon-btn" onClick={() => { haptic(); setSheetOpen(true) }}><MoreHorizontal className="size-5" /></button>
+              )}
             </header>
             <div className="pm-main relative min-h-0 flex-1">
               <MainArea />
@@ -215,6 +225,9 @@ export function MobileAppShell({ layout }: { layout: Layout }): React.ReactEleme
           })}
         </nav>
       ) : null}
+      <MobileActionSheet open={sheetOpen} onOpenChange={setSheetOpen} appMode={appMode}
+        agentSessionId={appMode === 'agent' && currentSessionId ? currentSessionId : null}
+        onNewSession={() => { void (appMode === 'agent' ? createAgent() : createChat()).then(() => setScreen('detail')) }} />
       {currentWorkspace && <WorkspaceMemoryChangeObserver workspaceSlug={currentWorkspace.slug} />}
     </div>
   )

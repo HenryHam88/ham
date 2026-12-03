@@ -19,3 +19,8 @@ html.pm-keyboard .pm-bottom-nav { display: none; }
   .pm-mobile-shell table { display: block; overflow-x: auto; }
   .pm-mobile-shell pre { max-width: 100%; overflow-x: auto; }
 }
+/* 手机：不显示桌面标签栏（会话由列表页切换，帮助/浏览器入口在顶栏「⋯」菜单）与侧栏折叠按钮 */
+.pm-layout-phone .main-tabbar { display: none !important; }
+.pm-mobile-shell .sidebar-collapse-button { display: none !important; }
+/* 底部操作菜单避开手势条 */
+.pm-action-sheet { padding-bottom: calc(var(--pm-inset-bottom, 0px) + env(safe-area-inset-bottom, 0px) + 8px); }
