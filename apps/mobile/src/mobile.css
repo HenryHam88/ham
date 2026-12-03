@@ -94,18 +94,20 @@ html.pm-narrow .model-selector-trigger { min-width: 0; max-width: 46vw; flex-shr
 /* 代码块、表格、工具卡片只在自身内部横向滚动，页面不出现横向滚动 */
 .pm-layout-phone .message-item, .pm-layout-phone .message-item * { min-width: 0; }
 .pm-layout-phone .message-item pre { max-width: 100%; overflow-x: auto; }
-.pm-layout-phone .message-item table { display: block; max-width: 100%; overflow-x: auto; }
 .pm-layout-phone .message-item .prose { max-width: 100%; overflow-wrap: anywhere; }
 .pm-layout-phone .message-item .prose pre code { overflow-wrap: normal; white-space: pre; }
+/* 表格保持 table 布局并在自身内部横向滚动，避免 CJK 被挤成一字一行 */
+.pm-layout-phone .message-item :has(> table) { overflow-x: auto; max-width: 100%; }
+.pm-layout-phone .message-item table { display: table !important; width: max-content; max-width: none; border-collapse: collapse; }
+.pm-layout-phone .message-item th, .pm-layout-phone .message-item td { min-width: 4.5em; white-space: nowrap; word-break: keep-all; overflow-wrap: normal; }
 /* 输入区同样全宽 */
 .pm-layout-phone [class*="md:px-[18px]"] { padding-left: 12px !important; padding-right: 12px !important; }
 
 /* ===== 手机顶栏（v3）：会话标题行即顶栏，☰ 与 ⋯ 浮在两端；最多两个图标 + ⋯，触控 44px ===== */
 .pm-float-btn { width: 44px; height: 44px; }
-.pm-layout-phone .pm-main-chat .pm-chat-header { padding-left: 52px !important; padding-right: 52px !important; height: 52px; }
+/* 手机顶栏已显示标题与 ☰/⋯，隐藏内层会话标题行，避免双顶栏；欢迎页也走同一顶栏 */
+.pm-layout-phone .pm-chat-header { display: none !important; }
 .pm-layout-phone .pm-hide-phone { display: none !important; }
-.pm-layout-phone .pm-chat-header button { min-width: 40px; min-height: 40px; }
-.pm-layout-phone .pm-chat-header .ml-auto { gap: 4px; }
 /* 抽屉内侧栏铺满 */
 .pm-drawer > * { width: 100% !important; max-width: none !important; }
 @media (prefers-reduced-motion: reduce) { .pm-drawer, .pm-drawer-root > div { transition: none !important; } }
@@ -125,5 +127,3 @@ html.pm-narrow.pm-touch [data-radix-popper-content-wrapper] [role="menuitem"], h
 html.pm-narrow.pm-touch [data-radix-popper-content-wrapper] [role="menuitemradio"] { min-height: 44px; font-size: 15px; }
 @keyframes pm-sheet-up { from { transform: translateY(100%); } to { transform: none; } }
 @media (prefers-reduced-motion: reduce) { html.pm-narrow.pm-touch [data-radix-popper-content-wrapper] > * { animation: none; } }
-/* 表格单元格不被压成一字一行：保持最小宽度，超出时在表格内部横向滚动 */
-.pm-layout-phone .message-item th, .pm-layout-phone .message-item td { min-width: 4.5em; }
