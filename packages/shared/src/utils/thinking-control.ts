@@ -641,6 +641,39 @@ export function resolveEffectiveThinking(
   return { level, ...(budgetTokens !== undefined && { budgetTokens }) }
 }
 
+// ===== 检测（模型编辑页「检测」按钮） =====
+
+export interface ThinkingProbeInput {
+  /** 已保存的渠道；编辑中未保存的渠道可直接传 provider/baseUrl/apiKey（apiKey 为空时用已保存的） */
+  channelId?: string
+  provider?: ProviderType
+  baseUrl?: string
+  apiKey?: string
+  modelId: string
+  /** 编辑页尚未保存的思考声明；缺省用已保存的 */
+  config?: ModelThinkingConfig
+  /** 要检测的档位；缺省用模型默认档 */
+  level?: AgentThinkingLevel
+  budgetTokens?: number
+}
+
+export interface ThinkingProbeResult {
+  /** supported = 服务端接受；rejected = 服务端明确拒绝思考参数；error = 其它失败（鉴权、网络等）；unavailable = 无法检测 */
+  status: 'supported' | 'rejected' | 'error' | 'unavailable'
+  /** 中文原因，可直接展示 */
+  reason: string
+  /** 服务端原始错误（截断） */
+  detail?: string
+  httpStatus?: number
+  /** 返回流里是否出现了思考内容 */
+  thinkingObserved?: boolean
+  /** 实际检测的档位 */
+  level?: AgentThinkingLevel
+  /** 本次请求体里与思考相关的字段 */
+  sentFields: Record<string, unknown>
+  latencyMs: number
+}
+
 // ===== 迁移 =====
 
 export interface LegacyThinkingSettings {
@@ -653,12 +686,13 @@ export interface LegacyThinkingSettings {
 /**
  * Agent 新会话的全局默认档位（从旧字段迁移）。
  * 新字段优先；否则沿用最后一次的 OpenAI 默认；再否则按旧的开关 + 推理深度推导。
+ * 什么都没设置时返回 undefined —— 交给各模型自己的默认档（如 GLM-5.3 默认最大）。
  */
-export function migrateAgentDefaultThinkingLevel(settings: LegacyThinkingSettings): AgentThinkingLevel {
+export function migrateAgentDefaultThinkingLevel(settings: LegacyThinkingSettings): AgentThinkingLevel | undefined {
   if (isThinkingLevel(settings.defaultThinkingLevel)) return settings.defaultThinkingLevel
   if (isThinkingLevel(settings.defaultOpenAIThinkingLevel)) return settings.defaultOpenAIThinkingLevel
   if (settings.agentThinking?.type === 'disabled') return 'off'
-  return settings.agentEffort ?? 'high'
+  return settings.agentEffort
 }
 
 /** Chat 新对话的全局默认档位（从旧的 localStorage 开关 + Gemini 深度迁移） */

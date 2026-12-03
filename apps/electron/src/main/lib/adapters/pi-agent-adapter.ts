@@ -64,6 +64,7 @@ import type { ProjectInstructionSource } from '../project-instruction-resolver'
 import { createCodexFastModeExtension, withCodexFastModeServiceTier } from './pi-codex-request-settings'
 import { createDeepSeekReasoningRequestExtension } from './pi-deepseek-reasoning-request-settings'
 import { createOpenAIReasoningRequestExtension } from './pi-openai-reasoning-request-settings'
+import { createPromaThinkingRequestExtension } from './pi-proma-thinking-request-settings'
 import { mergeRuntimeEnv, type AgentRuntimeEnv } from '../agent-runtime-env'
 import { sanitizePiMessageImageContent, sanitizeToolResultImageContent } from '../image-content-validation'
 import {
@@ -186,6 +187,8 @@ export interface PiAgentQueryOptions extends AgentQueryInput {
   onXaiOAuthCredentialsRefreshed?: (credentials: XaiOAuthCredentials) => void | Promise<void>
   /** 会话级 OpenAI（Codex OAuth / Responses API）思考深度。 */
   openAIThinkingLevel?: AgentThinkingLevel
+  /** Pi 不认识该模型的思考方式（或用户手动声明）时，由 Proma 扩展写入思考参数。 */
+  promaThinking?: import('./pi-proma-thinking-request-settings').PromaThinkingRequestSettings
 }
 
 interface ActivePiSession {
@@ -1511,6 +1514,8 @@ export class PiAgentAdapter implements AgentProviderAdapter {
         ...(input.provider === 'openai-codex' && input.codexFastMode
           ? [createCodexFastModeExtension({ fastMode: true })]
           : []),
+        // 放在最后：覆盖 Pi 自己按通用协议写入的思考字段
+        ...(input.promaThinking ? [createPromaThinkingRequestExtension(input.promaThinking)] : []),
       ]
       const resourceLoader = new sdk.DefaultResourceLoader({
         cwd,

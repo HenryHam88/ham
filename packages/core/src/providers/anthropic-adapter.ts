@@ -37,6 +37,7 @@ import type {
 } from './types.ts'
 import { resolveAnthropicMessagesUrl } from './url-utils.ts'
 import { applyChatThinking, resolveChatThinking } from './thinking-request.ts'
+import { detectThinkingCapability } from './thinking-capability.ts'
 import { getPromaUserAgent } from './user-agent.ts'
 
 // ===== Anthropic 特有类型 =====

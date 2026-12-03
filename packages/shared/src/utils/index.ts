@@ -127,4 +127,6 @@ export {
   type ResolveThinkingControlInput,
   type LegacyThinkingSettings,
   type ApplyThinkingOptions,
+  type ThinkingProbeInput,
+  type ThinkingProbeResult,
 } from './thinking-control'

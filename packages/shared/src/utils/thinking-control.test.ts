@@ -112,7 +112,8 @@ describe('档位归一化', () => {
 
 describe('迁移', () => {
   test('Agent 旧设置', () => {
-    expect(migrateAgentDefaultThinkingLevel({})).toBe('high')
+    expect(migrateAgentDefaultThinkingLevel({})).toBeUndefined()
+    expect(migrateAgentDefaultThinkingLevel({ agentThinking: { type: 'adaptive' } })).toBeUndefined()
     expect(migrateAgentDefaultThinkingLevel({ agentThinking: { type: 'disabled' }, agentEffort: 'max' })).toBe('off')
     expect(migrateAgentDefaultThinkingLevel({ agentThinking: { type: 'adaptive' }, agentEffort: 'medium' })).toBe('medium')
     expect(migrateAgentDefaultThinkingLevel({ defaultOpenAIThinkingLevel: 'xhigh', agentEffort: 'low' })).toBe('xhigh')

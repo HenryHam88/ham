@@ -196,6 +196,9 @@ import { loginCodexOAuth, cancelCodexOAuthLogin } from './lib/codex-oauth-servic
 import { loginGithubCopilotOAuth, cancelGithubCopilotOAuthLogin } from './lib/github-copilot-oauth-service'
 import { loginXaiOAuth, cancelXaiOAuthLogin } from './lib/xai-oauth-service'
 import { resolvePiReasoningCapability } from './lib/adapters/pi-model-registry'
+import { probeThinking } from './lib/thinking-probe-service'
+import { isThinkingLevel, NO_THINKING_CONTROL, resolveThinkingControl } from '@proma/shared'
+import type { ThinkingControl, ThinkingProbeInput, ThinkingProbeResult } from '@proma/shared'
 import { serializeCodexCredentials, serializeGithubCopilotCredentials, serializeXaiCredentials } from '@proma/shared'
 import type { CodexOAuthDeviceCode, CodexOAuthLoginMethod, GithubCopilotOAuthDeviceCode, XaiOAuthDeviceCode } from '@proma/shared'
 import {
@@ -1783,6 +1786,14 @@ export function registerIpcHandlers(): void {
     }
   )
 
+  // 思考参数检测：发一个极小的真实请求，报告服务端接受 / 拒绝及原因
+  ipcMain.handle(
+    CHANNEL_IPC_CHANNELS.PROBE_THINKING,
+    async (_, input: ThinkingProbeInput): Promise<ThinkingProbeResult> => {
+      return probeThinking(input)
+    }
+  )
+
   // 从供应商拉取可用模型列表（直接传入凭证，无需已保存渠道）
   ipcMain.handle(
     CHANNEL_IPC_CHANNELS.FETCH_MODELS,
@@ -1953,6 +1964,19 @@ export function registerIpcHandlers(): void {
     CHAT_IPC_CHANNELS.UPDATE_MODEL,
     async (_, id: string, modelId: string, channelId: string): Promise<ConversationMeta> => {
       return updateConversationMeta(id, { modelId, channelId })
+    }
+  )
+
+  // 更新对话的思考档位 / 预算（level 为 null = 清除显式选择，跟随默认）
+  ipcMain.handle(
+    CHAT_IPC_CHANNELS.UPDATE_THINKING,
+    async (_, id: string, update: { level: AgentThinkingLevel | null; budgetTokens?: number }): Promise<ConversationMeta> => {
+      if (update.level !== null && !isThinkingLevel(update.level)) {
+        throw new Error(`无效的思考深度: ${String(update.level)}`)
+      }
+      return updateConversationMeta(id, update.level === null
+        ? { thinkingLevel: undefined, thinkingBudget: undefined }
+        : { thinkingLevel: update.level, thinkingBudget: typeof update.budgetTokens === 'number' && Number.isFinite(update.budgetTokens) ? Math.round(update.budgetTokens) : undefined })
     }
   )
 
@@ -3701,16 +3725,37 @@ export function registerIpcHandlers(): void {
 
   ipcMain.handle(
     AGENT_IPC_CHANNELS.UPDATE_SESSION_REASONING_LEVEL,
-    async (_, sessionId: string, thinkingLevel: AgentThinkingLevel): Promise<AgentSessionMeta> => {
-      const validThinkingLevels: AgentThinkingLevel[] = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']
-      if (!validThinkingLevels.includes(thinkingLevel)) {
-        throw new Error(`无效的 Codex 思考深度: ${String(thinkingLevel)}`)
+    async (_, sessionId: string, thinkingLevel: AgentThinkingLevel | null, budgetTokens?: number): Promise<AgentSessionMeta> => {
+      if (thinkingLevel !== null && !isThinkingLevel(thinkingLevel)) {
+        throw new Error(`无效的思考深度: ${String(thinkingLevel)}`)
+      }
+      if (budgetTokens !== undefined && budgetTokens !== null && (!Number.isFinite(budgetTokens) || budgetTokens < 0)) {
+        throw new Error(`无效的思考预算: ${String(budgetTokens)}`)
       }
       if (!getAgentSessionMeta(sessionId)) {
         throw new Error(`Agent 会话不存在: ${sessionId}`)
       }
-      // 当前运行已在启动时读取推理深度；此处只更新会话的下一轮配置。
-      return updateAgentSessionMeta(sessionId, { reasoningLevel: thinkingLevel })
+      // 只写本会话（不再改全局默认）；当前运行已在启动时读取推理深度，这里只影响下一轮。
+      // null = 清除显式选择，回到模型默认 / 全局默认。
+      return updateAgentSessionMeta(sessionId, thinkingLevel === null
+        ? { reasoningLevel: undefined, openAIThinkingLevel: undefined, reasoningBudget: undefined }
+        : { reasoningLevel: thinkingLevel, openAIThinkingLevel: undefined, reasoningBudget: typeof budgetTokens === 'number' ? Math.round(budgetTokens) : undefined })
+    }
+  )
+
+  ipcMain.handle(
+    AGENT_IPC_CHANNELS.GET_THINKING_CONTROL,
+    async (_, channelId: string, modelId: string): Promise<ThinkingControl> => {
+      if (!channelId || !modelId) return NO_THINKING_CONTROL
+      const channel = getChannelById(channelId)
+      if (!channel) return NO_THINKING_CONTROL
+      const piCapability = await resolvePiReasoningCapability(channel.provider, modelId).catch(() => undefined)
+      return resolveThinkingControl({
+        provider: channel.provider,
+        modelId,
+        config: channel.models.find((m) => m.id === modelId)?.thinking,
+        piCapability,
+      })
     }
   )
 

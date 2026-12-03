@@ -75,7 +75,7 @@ import { getAgentVaultRoots, getVaultUserContext } from './vault-service'
 import { buildPiMcpTools } from './adapters/pi-mcp-tools'
 import { buildAgentRuntimeEnv, type AgentRuntimeEnv } from './agent-runtime-env'
 import { isVisibleRunMessage } from './agent-run-message-visibility'
-import { resolvePiThinkingLevel } from './agent-thinking-level'
+import { resolveAgentThinking } from './agent-thinking-level'
 import { resolvePiReasoningCapability } from './adapters/pi-model-registry'
 import { generateCodexTitle } from './adapters/pi-codex-title-generator'
 import { createFallbackTitle, sanitizeGeneratedTitle, TITLE_PROMPT } from './title-generation'
@@ -1501,7 +1501,15 @@ export class AgentOrchestrator {
         ? appSettings.agentMaxTurns
         : undefined
       const piReasoningCapability = await resolvePiReasoningCapability(channel.provider, selectedModelId)
-      const piThinkingLevel = resolvePiThinkingLevel(appSettings, sessionMeta, channel.provider, selectedModelId, piReasoningCapability)
+      const agentThinking = resolveAgentThinking({
+        settings: appSettings,
+        sessionMeta,
+        provider: channel.provider,
+        modelId: selectedModelId,
+        piCapability: piReasoningCapability,
+        modelConfig: channel.models.find((model) => model.id === selectedModelId)?.thinking,
+      })
+      const piThinkingLevel = agentThinking.piThinkingLevel
       const projectInstructions = workspaceSlug
         ? (() => {
             try {
@@ -1684,6 +1692,9 @@ export class AgentOrchestrator {
             openAIThinkingLevel: piThinkingLevel!,
           }),
         thinkingLevel: piThinkingLevel!,
+        ...(agentThinking.promaEncoded && {
+          promaThinking: { control: agentThinking.control, selection: agentThinking.selection },
+        }),
         ...(appSettings.agentMaxBudgetUsd != null && appSettings.agentMaxBudgetUsd > 0 && {
           maxBudgetUsd: appSettings.agentMaxBudgetUsd,
         }),

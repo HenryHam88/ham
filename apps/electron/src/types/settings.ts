@@ -331,8 +331,12 @@ export interface AppSettings {
   agentThinking?: ThinkingConfig
   /** Agent 推理深度 */
   agentEffort?: AgentEffort
-  /** OpenAI 新会话默认思考深度 */
+  /** @deprecated 旧版「最后一次选择即默认」；读取时迁移到 defaultThinkingLevel */
   defaultOpenAIThinkingLevel?: AgentThinkingLevel
+  /** Agent 新会话的全局默认思考档位（缺省 = 各模型自己的默认档） */
+  defaultThinkingLevel?: AgentThinkingLevel
+  /** Chat 新对话的全局默认思考档位（缺省 = 关闭；渲染进程从旧 localStorage 迁移后写入） */
+  defaultChatThinkingLevel?: AgentThinkingLevel
   /** Agent 最大预算（美元/次） */
   agentMaxBudgetUsd?: number
   /** Agent 最大轮次（0 或 undefined = SDK 默认） */

@@ -161,7 +161,7 @@ describe('Agent 会话 JSONL 读取', () => {
 })
 
 describe('Agent 会话 runtime 元数据', () => {
-  test('Given 已保存 OpenAI medium 默认值 When 新建会话 Then 始终创建并持久化 Pi 会话', () => {
+  test('Given 已保存 OpenAI medium 默认值 When 新建会话 Then 始终创建并持久化 Pi 会话', async () => {
     const settingsPath = join(tempHome, '.proma', 'settings.json')
     mkdirSync(join(tempHome, '.proma'), { recursive: true })
     writeFileSync(settingsPath, JSON.stringify({
@@ -173,8 +173,11 @@ describe('Agent 会话 runtime 元数据', () => {
     try {
       const session = manager.createAgentSession('默认内核会话')
 
-      expect(session.reasoningLevel).toBe('medium')
-      expect(manager.getAgentSessionMeta(session.id)?.reasoningLevel).toBe('medium')
+      // 新会话不冻结档位：未显式选择前按全局默认（迁移自 defaultOpenAIThinkingLevel）解析
+      expect(session.reasoningLevel).toBeUndefined()
+      const { getSettings } = await import('./settings-service')
+      const { resolveAgentThinking } = await import('./agent-thinking-level')
+      expect(resolveAgentThinking({ settings: getSettings(), sessionMeta: manager.getAgentSessionMeta(session.id), provider: 'openai', modelId: 'gpt-5.5' }).piThinkingLevel).toBe('medium')
     } finally {
       rmSync(settingsPath, { force: true })
     }
@@ -244,7 +247,7 @@ describe('Agent 会话 runtime 元数据', () => {
     expect(existsSync(join(tempHome, '.proma', 'agent-workspaces', 'workspace-b', 'pi-session-to-move'))).toBe(true)
   })
 
-  test('Given 新安装用户保存关闭思考 When 连续新建会话 Then 不被旧版迁移改回 high', () => {
+  test('Given 新安装用户保存关闭思考 When 连续新建会话 Then 不被旧版迁移改回 high', async () => {
     const settingsPath = join(tempHome, '.proma', 'settings.json')
     const indexPath = join(tempHome, '.proma', 'agent-sessions.json')
     const indexBackupPath = `${indexPath}.bak`
@@ -261,8 +264,12 @@ describe('Agent 会话 runtime 元数据', () => {
       const firstSession = manager.createAgentSession('关闭思考会话一')
       const secondSession = manager.createAgentSession('关闭思考会话二')
 
-      expect(manager.getAgentSessionMeta(firstSession.id)?.reasoningLevel).toBe('off')
-      expect(manager.getAgentSessionMeta(secondSession.id)?.reasoningLevel).toBe('off')
+      const { getSettings } = await import('./settings-service')
+      const { resolveAgentThinking } = await import('./agent-thinking-level')
+      for (const s of [firstSession, secondSession]) {
+        expect(manager.getAgentSessionMeta(s.id)?.reasoningLevel).toBeUndefined()
+        expect(resolveAgentThinking({ settings: getSettings(), sessionMeta: manager.getAgentSessionMeta(s.id), provider: 'openai', modelId: 'gpt-5.5' }).piThinkingLevel).toBe('off')
+      }
     } finally {
       rmSync(settingsPath, { force: true })
       rmSync(indexPath, { force: true })

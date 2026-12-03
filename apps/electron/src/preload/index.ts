@@ -321,6 +321,8 @@ export interface ElectronAPI {
 
   /** 直接测试连接（无需已保存渠道，传入明文凭证） */
   testChannelDirect: (input: ChannelDirectTestInput) => Promise<ChannelTestResult>
+  /** 思考参数检测（模型编辑页「检测」按钮）：极小的真实请求，返回接受 / 拒绝及原因 */
+  probeThinking: (input: import('@proma/shared').ThinkingProbeInput) => Promise<import('@proma/shared').ThinkingProbeResult>
 
   /** 从供应商拉取可用模型列表（直接传入凭证，无需已保存渠道） */
   fetchModels: (input: FetchModelsInput) => Promise<FetchModelsResult>
@@ -377,6 +379,8 @@ export interface ElectronAPI {
 
   /** 更新对话使用的模型/渠道 */
   updateConversationModel: (id: string, modelId: string, channelId: string) => Promise<ConversationMeta>
+  /** 按对话持久化思考档位 / 预算；level 为 null 时清除（跟随默认） */
+  updateConversationThinking: (id: string, update: { level: AgentThinkingLevel | null; budgetTokens?: number }) => Promise<ConversationMeta>
 
   /** 删除对话 */
   deleteConversation: (id: string) => Promise<void>
@@ -602,7 +606,10 @@ export interface ElectronAPI {
   getPiReasoningCapability: (channelId: string, modelId: string) => Promise<import('@proma/shared').ReasoningCapability | undefined>
 
   /** 更新当前会话的推理深度 */
-  updateSessionReasoningLevel: (sessionId: string, thinkingLevel: AgentThinkingLevel) => Promise<AgentSessionMeta>
+  /** 只写本会话；thinkingLevel 为 null 时清除显式选择（跟随默认） */
+  updateSessionReasoningLevel: (sessionId: string, thinkingLevel: AgentThinkingLevel | null, budgetTokens?: number) => Promise<AgentSessionMeta>
+  /** Agent 下某渠道/模型的思考控件（合并 Pi catalog、模型编辑页声明与内置规则） */
+  getThinkingControl: (channelId: string, modelId: string) => Promise<import('@proma/shared').ThinkingControl>
 
   /** 更新 Agent 会话模型选择 */
   updateAgentSessionModel: (id: string, channelId?: string, modelId?: string) => Promise<AgentSessionMeta>
@@ -1557,6 +1564,10 @@ const electronAPI: ElectronAPI = {
     return ipcRenderer.invoke(CHANNEL_IPC_CHANNELS.TEST_DIRECT, input)
   },
 
+  probeThinking: (input: import('@proma/shared').ThinkingProbeInput) => {
+    return ipcRenderer.invoke(CHANNEL_IPC_CHANNELS.PROBE_THINKING, input)
+  },
+
   fetchModels: (input: FetchModelsInput) => {
     return ipcRenderer.invoke(CHANNEL_IPC_CHANNELS.FETCH_MODELS, input)
   },
@@ -1634,6 +1645,10 @@ const electronAPI: ElectronAPI = {
 
   updateConversationModel: (id: string, modelId: string, channelId: string) => {
     return ipcRenderer.invoke(CHAT_IPC_CHANNELS.UPDATE_MODEL, id, modelId, channelId)
+  },
+
+  updateConversationThinking: (id: string, update: { level: AgentThinkingLevel | null; budgetTokens?: number }) => {
+    return ipcRenderer.invoke(CHAT_IPC_CHANNELS.UPDATE_THINKING, id, update)
   },
 
   deleteConversation: (id: string) => {
@@ -1921,8 +1936,12 @@ const electronAPI: ElectronAPI = {
     return ipcRenderer.invoke(AGENT_IPC_CHANNELS.GET_PI_REASONING_CAPABILITY, channelId, modelId)
   },
 
-  updateSessionReasoningLevel: (sessionId: string, thinkingLevel: AgentThinkingLevel) => {
-    return ipcRenderer.invoke(AGENT_IPC_CHANNELS.UPDATE_SESSION_REASONING_LEVEL, sessionId, thinkingLevel)
+  getThinkingControl: (channelId: string, modelId: string) => {
+    return ipcRenderer.invoke(AGENT_IPC_CHANNELS.GET_THINKING_CONTROL, channelId, modelId)
+  },
+
+  updateSessionReasoningLevel: (sessionId: string, thinkingLevel: AgentThinkingLevel | null, budgetTokens?: number) => {
+    return ipcRenderer.invoke(AGENT_IPC_CHANNELS.UPDATE_SESSION_REASONING_LEVEL, sessionId, thinkingLevel, budgetTokens)
   },
 
   updateAgentSessionModel: (id: string, channelId?: string, modelId?: string) => {
