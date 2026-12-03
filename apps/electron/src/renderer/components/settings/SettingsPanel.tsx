@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { detectIsAndroidLocal, detectIsTouchPrimary, detectIsWindows } from "@/lib/platform";
 import { useMobileBackHandler } from "@/lib/mobile-back";
 import { AndroidAboutSettings } from "./AndroidAboutSettings";
+import { ResearchSettingsPanel } from "./ResearchSettingsPanel";
 import { ChevronRight } from "lucide-react";
 import { getWindowTitlebarDragInsetStyle } from "@/lib/window-titlebar-layout";
 import {
@@ -22,6 +23,7 @@ import {
   Globe,
   ImagePlus,
   Network,
+  FlaskConical,
   BookOpen,
   Bot,
   GraduationCap,
@@ -123,6 +125,7 @@ const WEB_SEARCH_TAB: TabItem = { id: "web-search", label: "联网搜索", icon:
 const IMAGE_GEN_TAB: TabItem = { id: "image-gen", label: "生图模型", icon: <ImagePlus size={16} /> };
 /** 子代理（Agent 并行派活） */
 const SUBAGENTS_TAB: TabItem = { id: "subagents", label: "子代理", icon: <Network size={16} /> };
+const RESEARCH_TAB: TabItem = { id: "research", label: "科研", icon: <FlaskConical size={16} /> };
 /** 尾部 Tabs */
 const TAIL_TABS: TabItem[] = [
   { id: "migration", label: "数据迁移", icon: <HardDriveDownload size={16} /> },
@@ -169,6 +172,8 @@ function renderTabContent(tab: SettingsTab): React.ReactElement {
       return <ImageGenSettings />;
     case "subagents":
       return <SubagentSettings />;
+    case "research":
+      return <ResearchSettingsPanel />;
     default:
       return <GeneralSettings />;
   }
@@ -283,6 +288,7 @@ export function SettingsPanel({
       ...BASE_TABS,
       ...(android ? [] : [VOICE_INPUT_TAB]),
       BOTS_TAB,
+      RESEARCH_TAB,
       ...(touch ? [] : [SHORTCUTS_TAB]),
       ...TAIL_TABS,
     ];
@@ -295,6 +301,8 @@ export function SettingsPanel({
       { title: "常用", items: pick(["general", "channels", "appearance"]) },
       ...(detectIsAndroidLocal() ? [{ title: "本机", items: [ANDROID_LOCAL_TAB, WEB_SEARCH_TAB, IMAGE_GEN_TAB, SUBAGENTS_TAB] }] : []),
       { title: "Agent 与模型", items: pick(["prompts", "vision-relay", "proxy", "voice-input", "bots"]) },
+      ...(detectIsAndroidLocal() ? [{ title: "本机", items: [ANDROID_LOCAL_TAB, WEB_SEARCH_TAB, IMAGE_GEN_TAB] }] : []),
+      { title: "Agent 与模型", items: pick(["research", "prompts", "vision-relay", "proxy", "voice-input", "bots"]) },
       { title: "数据", items: pick(["migration", "storage"]) },
       { title: "帮助", items: pick(["shortcuts", "onboarding", "about"]) },
     ].filter((g) => g.items.length > 0);

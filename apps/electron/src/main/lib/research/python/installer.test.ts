@@ -54,7 +54,7 @@ function fixture() {
     if (path.endsWith('/Packages')) return new Response(state.index)
     if (state.gone.has(path)) return new Response('nf', { status: 404 })
     let body = debs[path]; if (!body) return new Response('nf', { status: 404 })
-    if (state.corrupt.has(path)) { body = Buffer.from(body); body[body.length - 1] ^= 0xff }
+    if (state.corrupt.has(path)) { body = Buffer.from(body); body[body.length - 1] = (body[body.length - 1] ?? 0) ^ 0xff }
     const range = (init?.headers as Record<string, string> | undefined)?.Range
     let start = 0
     if (range) { state.ranges.push(range); start = Number(/bytes=(\d+)-/.exec(range)![1]) }

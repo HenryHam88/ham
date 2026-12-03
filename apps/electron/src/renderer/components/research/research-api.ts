@@ -110,3 +110,16 @@ export function relTime(ts: number): string {
 }
 export function fmtTokens(n: number): string { return n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : String(n) }
 export function fmtSize(n: number): string { return n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : n >= 1024 ? `${Math.round(n / 1024)} KB` : `${n} B` }
+
+/** 订阅任意 research 相关事件通道（如 research:python） */
+export function useResearchEventsChannel(channel: string, handler: (v: unknown) => void): void {
+  const ref = React.useRef(handler)
+  ref.current = handler
+  React.useEffect(() => {
+    const t = transport()
+    if (!t?.on) return
+    const l = (...a: unknown[]): void => { ref.current(a.length > 1 ? a[1] : a[0]) }
+    t.on(channel, l)
+    return () => t.off?.(channel, l)
+  }, [channel])
+}
