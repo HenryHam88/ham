@@ -7,6 +7,7 @@
 import { ipcMain, nativeTheme, shell, dialog, BrowserWindow, app, clipboard, nativeImage } from 'electron'
 import { registerWebServicesIpc } from './lib/web-tools/ipc'
 import { registerSubagentIpc } from './lib/subagents/ipc'
+import { registerResearchIpc } from './lib/research/ipc'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { existsSync, realpathSync, readFileSync, writeFileSync, mkdirSync, statSync } from 'node:fs'
 import { realpath, stat, writeFile } from 'node:fs/promises'
@@ -1402,6 +1403,7 @@ export function registerIpcHandlers(): void {
   registerWebServicesIpc()
   // 子代理设置与运行面板
   registerSubagentIpc()
+  registerResearchIpc()
   // ===== 本地终端（仅主 renderer 可操作，不能指定可执行文件） =====
   const assertMainTerminalRenderer = (senderId: number): void => {
     const mainWindow = getMainWindow()

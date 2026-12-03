@@ -11,28 +11,8 @@ import { createMockState, MOCK_BASE, mockScholarResponse } from './__mocks__/moc
 import { mockResearchReply } from './__mocks__/mock-research-llm'
 import { estimateTokens } from './text'
 
-export const TEST_SETTINGS: ResearchSettings = {
-  defaultRunMode: 'auto', defaultManuscriptType: 'review', citationStyle: 'gbt7714', stageModels: {},
-  sources: { openalex: true, semanticscholar: true, arxiv: true, crossref: true, web: false },
-  budget: { maxTokens: 0, maxPapers: 12, maxSubagents: 8 }, maxRefineRounds: 1,
-}
-
-function setup(over: Partial<ResearchSettings> = {}, scholarState = createMockState()) {
-  const store = new ResearchStore(mkdtempSync(join(tmpdir(), 'research-e2e-')))
-  const http = new ResearchHttp({ fetchFn: async (u) => mockScholarResponse(u, scholarState), sleep: async () => {}, maxRetries: 0, intervals: { openalex: 0, semanticscholar: 0, arxiv: 0, crossref: 0, datacite: 0 } })
-  const clients = createLiteratureClients(http, { base: MOCK_BASE('http://mock') })
-  const events: ResearchEvent[] = []
-  const llm = { complete: async (r: { system?: string; prompt: string }) => { const text = mockResearchReply(r.system ?? '', r.prompt); return { text, tokens: estimateTokens(r.prompt) + estimateTokens(text) } } }
-  const settings = { ...TEST_SETTINGS, ...over }
-  const engine = new ResearchEngine({ store, llm, clients, settings: () => settings, emit: (e) => events.push(e), extractText: async () => 'Uncertainty quantification for agricultural yield models. Maria Garcia. 2021.' })
-  return { store, engine, events, scholarState }
-}
-
-async function waitIdle(engine: ResearchEngine, id: string, ms = 20000): Promise<void> {
-  const t0 = Date.now()
-  await new Promise((r) => setTimeout(r, 20))
-  while (engine.isRunning(id)) { if (Date.now() - t0 > ms) throw new Error('超时'); await new Promise((r) => setTimeout(r, 20)) }
-}
+import { setup, waitIdle, TEST_SETTINGS } from './__mocks__/harness'
+void TEST_SETTINGS
 
 describe('科研流水线（mock 文献接口 + mock 模型）', () => {
   test('全自动：六个阶段跑完，编造的引用与数字被抓住', async () => {

@@ -20,6 +20,7 @@ class PromaApplication : Application() {
         // 调试开关由 Agent 浏览器首次使用时（browser.devtoolsSocket）或 Debug 包的 MainActivity 打开。
         SystemHandlers.register(this)
         ai.proma.android.host.MediaHandlers.register(this)
+        ai.proma.android.host.PdfExportHandlers.register(this)
         CalendarHandlers.register(this)
         PlanningSyncHandlers.register(this)
         SchedulerHandlers.register(this)

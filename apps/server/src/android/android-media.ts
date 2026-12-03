@@ -13,6 +13,7 @@ import type { FileDialogResult } from '@proma/shared'
 import { host, isAndroid } from './host-client'
 import { setDocActionHandler } from '../../../electron/src/main/lib/doc-actions'
 import { readAttachmentAsBase64 } from '../../../electron/src/main/lib/attachment-service'
+import { setResearchPdfRenderer } from '../../../electron/src/main/lib/research/export'
 
 interface HostMediaFile { path: string; filename: string; mediaType: string; size: number }
 
@@ -35,6 +36,15 @@ export function toDialogResult(files: HostMediaFile[]): FileDialogResult {
 
 export function registerAndroidMediaIpc(): void {
   if (!isAndroid) return
+  // 科研文稿导出 PDF：Kotlin 宿主用离屏 WebView 排版打印（PdfExportHandlers.kt）
+  setResearchPdfRenderer(async (html, outPath) => {
+    const htmlPath = outPath.replace(/\.pdf$/, '') + '.src.html'
+    writeFileSync(htmlPath, html)
+    try {
+      const r = await host.call<{ path: string; pages: number }>('pdf.fromHtml', { htmlPath, outPath }, 3 * 60_000)
+      if (!r?.path || !statSync(outPath).size) throw new Error('PDF 生成失败')
+    } finally { rmSync(htmlPath, { force: true }) }
+  })
   // 预览页「用其它应用打开 / 分享 / 保存到手机」→ Kotlin 宿主（FileProvider ACTION_VIEW / ACTION_SEND、MediaStore Downloads）
   setDocActionHandler(async (action, path) => {
     try {
