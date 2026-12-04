@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { assertPublicHttpUrl, clampQuery, fetchPage, searchWeb, WebToolError, type FetchFn } from './search-core'
+import { assertPublicHttpUrl, clampQuery, fetchPage, isOfficialDeepSeekToolsBase, normalizeDeepSeekBase, resolveDeepSeekServiceKey, searchWeb, WebToolError, type FetchFn } from './search-core'
 import { htmlToText, extractTitle } from './html-to-text'
 import { formatServerToolResult, isBadRequest, mapServerToolName, serverBlockToActivity } from './deepseek-native'
 
@@ -22,6 +22,19 @@ describe('searchWeb', () => {
     expect((m.calls[0].body as { query: string }).query).toBe('q')
     expect(r[0].url).toBe('https://a.com')
     expect(r[0].title).toBe('A')
+    expect(r[0].snippet).toBe('s')
+    expect(r[0].content).toBe('sum')
+  })
+  test('deepseek uses summary as snippet when snippet is missing, and respects a custom base', async () => {
+    const long = 'hello  ' + 'word '.repeat(80)
+    const m = mockFetch(() => json({ results: [{ title: 'A', url: 'https://a.com', summary: long, site_name: 'S', date: '2026' }] }))
+    const r = await searchWeb('deepseek', 'k', 'q', 5, m.fn, undefined, 'https://www.hejuapi.com')
+    expect(m.calls[0].url).toBe('https://www.hejuapi.com/v1/tools/search')
+    expect(r[0].snippet.startsWith('hello word')).toBe(true)
+    expect(r[0].snippet.endsWith('…')).toBe(true)
+    expect(r[0].snippet.length).toBeLessThanOrEqual(201)
+    expect(r[0].content).toContain('hello')
+    expect(r[0].site).toBe('S')
   })
   test('bocha maps webPages', async () => {
     const m = mockFetch(() => json({ data: { webPages: { value: [{ name: 'B', url: 'https://b.cn', snippet: 'x', siteName: 'b' }] } } }))
@@ -101,5 +114,33 @@ describe('deepseek native mapping', () => {
     expect(isBadRequest(Object.assign(new Error('x'), { status: 400 }))).toBe(true)
     expect(isBadRequest(new Error('deepseek API 错误 (400): other tools cannot be used together'))).toBe(true)
     expect(isBadRequest(Object.assign(new Error('x'), { status: 500 }))).toBe(false)
+  })
+})
+
+describe('DeepSeek 工具地址规范化与 Key 回退', () => {
+  test('trim、去尾斜杠、缺版本路径时补 /v1；空则官方默认', () => {
+    expect(normalizeDeepSeekBase()).toBe('https://api.deepseek.com/v1')
+    expect(normalizeDeepSeekBase('')).toBe('https://api.deepseek.com/v1')
+    expect(normalizeDeepSeekBase('  https://www.hejuapi.com  ')).toBe('https://www.hejuapi.com/v1')
+    expect(normalizeDeepSeekBase('https://www.hejuapi.com/')).toBe('https://www.hejuapi.com/v1')
+    expect(normalizeDeepSeekBase('https://www.hejuapi.com/v1')).toBe('https://www.hejuapi.com/v1')
+    expect(normalizeDeepSeekBase('https://www.hejuapi.com/v1/')).toBe('https://www.hejuapi.com/v1')
+    expect(normalizeDeepSeekBase('https://api.deepseek.com')).toBe('https://api.deepseek.com/v1')
+    expect(normalizeDeepSeekBase('https://api.deepseek.com/v1')).toBe('https://api.deepseek.com/v1')
+    expect(normalizeDeepSeekBase('https://relay.example/compatible-mode/v1')).toBe('https://relay.example/compatible-mode/v1')
+  })
+  test('拒绝非 http(s)', () => {
+    expect(() => normalizeDeepSeekBase('ftp://x.com')).toThrow(WebToolError)
+    expect(() => normalizeDeepSeekBase('not a url')).toThrow(WebToolError)
+  })
+  test('官方地址才允许复用渠道 Key；中转站不会泄露官方 Key', () => {
+    expect(isOfficialDeepSeekToolsBase(undefined)).toBe(true)
+    expect(isOfficialDeepSeekToolsBase('')).toBe(true)
+    expect(isOfficialDeepSeekToolsBase('https://api.deepseek.com/v1')).toBe(true)
+    expect(isOfficialDeepSeekToolsBase('https://www.hejuapi.com/v1')).toBe(false)
+    expect(resolveDeepSeekServiceKey('', '', 'sk-official')).toBe('sk-official')
+    expect(resolveDeepSeekServiceKey('', 'https://api.deepseek.com/v1', 'sk-official')).toBe('sk-official')
+    expect(resolveDeepSeekServiceKey('', 'https://www.hejuapi.com/v1', 'sk-official')).toBe('')
+    expect(resolveDeepSeekServiceKey('sk-relay', 'https://www.hejuapi.com/v1', 'sk-official')).toBe('sk-relay')
   })
 })

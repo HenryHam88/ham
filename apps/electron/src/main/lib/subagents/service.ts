@@ -9,7 +9,7 @@ import { buildAgentRuntimeEnv } from '../agent-runtime-env'
 import { getEffectiveProxyUrl } from '../proxy-settings-service'
 import { getRuntimeStatus } from '../runtime-init'
 import { getSettings } from '../settings-service'
-import { isOfficialDeepSeekUrl, resolveDeepSeekToolsKey } from '../web-tools/config'
+import { isOfficialDeepSeekUrl, resolveDeepSeekFetchChain } from '../web-tools/config'
 import { DEEPSEEK_SERVER_TOOLS } from '../web-tools/deepseek-native'
 import { getWebFetchFn } from '../web-tools/service'
 import { resolveSearchChain } from '../web-tools/config'
@@ -63,7 +63,7 @@ export function getSubagentManager(): SubagentManager {
     webDeps: {
       resolveProvider: resolveSearchChain,
       fetchFn: getWebFetchFn,
-      deepseekFetchKey: () => resolveDeepSeekToolsKey() || undefined,
+      deepseekFetch: () => resolveDeepSeekFetchChain(),
     },
     piTools: async () => (await import('@earendil-works/pi-coding-agent')) as unknown as PiToolFactory,
     runtimeEnv: async () => {

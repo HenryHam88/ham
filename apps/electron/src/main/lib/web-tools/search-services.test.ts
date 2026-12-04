@@ -3,7 +3,7 @@ import {
   buildCustomRequest, getPath, mapCustomResults, migrateSearchServices, parseModelAnswer, pullModelList, pullSearxngConfig,
   searchChain, searchWithService, testSearchService, type ResolvedSearchService, type SearchServiceStored,
 } from './search-services'
-import { WebToolError, type FetchFn } from './search-core'
+import { fetchPage, WebToolError, type FetchFn } from './search-core'
 
 // ---- 本地 mock 搜索服务：同一个 Bun.serve，按路径前缀区分各家 ----
 let server: ReturnType<typeof Bun.serve>
@@ -39,6 +39,15 @@ beforeAll(() => {
           ? { choices: [{ message: { content: 'Qwen answer' } }], search_info: { search_results: [{ title: 'Q src', url: 'https://a.example/q', site_name: 'qsite' }] } }
           : { choices: [{ message: { content: 'Sonar says hi [1]' } }], citations: ['https://a.example/p1', 'https://a.example/p2'], search_results: [{ title: 'P1', url: 'https://a.example/p1', snippet: 'p1s', date: '2026' }] })
       }
+      if (p === '/relay/v1/tools/search' || p === '/relay2/v1/tools/search') {
+        if ((hdr.authorization || '') !== 'Bearer relay-key' && p.startsWith('/relay/')) return j({ error: 'bad key' }, 401)
+        return j({ results: E ? [] : [{ title: 'Relay A', url: 'https://a.example/r', summary: '## Hello\n\nThis is a long markdown summary from the relay. ' + 'more '.repeat(40), date: '2026-01-01', site_name: 'Relay' }] })
+      }
+      if (p === '/relay/v1/tools/fetch' || p === '/relay2/v1/tools/fetch') {
+        if ((hdr.authorization || '') !== 'Bearer relay-key' && p.startsWith('/relay/')) return j({ error: 'bad key' }, 401)
+        return j({ title: 'Example Domain', content: 'Example Domain is a reserved page used as an example. ' + 'text '.repeat(80) })
+      }
+      if (p.startsWith('/official-ds/')) return j({ error: 'official should not be called' }, 500)
       return j({ error: 'unknown' }, 404)
     },
   })
@@ -50,6 +59,7 @@ afterAll(() => server.stop(true))
 const REWRITE: Array<[string, string]> = [
   ['https://api.search.brave.com/', '/brave/'], ['https://api.exa.ai/', '/exa/'], ['https://google.serper.dev/', '/serper/'],
   ['https://s.jina.ai/', '/jina/'], ['https://www.googleapis.com/customsearch/', '/google/'],
+  ['https://api.deepseek.com/', '/official-ds/'],
 ]
 const fetchFn: FetchFn = (async (input: string | URL | Request, init?: RequestInit) => {
   let url = String(input instanceof Request ? input.url : input)
@@ -324,5 +334,57 @@ describe('子代理 / Agent 入口也走搜索链', () => {
     expect(out[0]!.title).toBe('Brave A')
     expect(waits.some((w) => w.includes('改用下一个搜索服务'))).toBe(true)
     expect(waits.some((w) => w.includes('秒后重试'))).toBe(false)
+  })
+})
+
+describe('DeepSeek 中转站', () => {
+  test('搜索走自定义 base，summary 作为 snippet；不打官方地址', async () => {
+    hits.length = 0
+    const r = await searchWithService(svc({ kind: 'deepseek', key: 'relay-key', baseUrl: `${base}/relay` }), 'q', 5, fetchFn)
+    expect(last().path).toBe('/relay/v1/tools/search')
+    expect(last().headers.authorization).toBe('Bearer relay-key')
+    expect(last().body).toMatchObject({ query: 'q', count: 5, need_content: false })
+    expect(hits.some((h) => h.path.startsWith('/official-ds/'))).toBe(false)
+    expect(r[0]).toMatchObject({ title: 'Relay A', url: 'https://a.example/r', site: 'Relay' })
+    expect(r[0]!.snippet.length).toBeGreaterThan(20)
+    expect(r[0]!.snippet.endsWith('…') || r[0]!.snippet.startsWith('Hello')).toBe(true)
+    expect(r[0]!.content).toContain('Hello')
+  })
+  test('没有自己的 Key 时不发请求（不会把官方 Key 发到中转站）', async () => {
+    hits.length = 0
+    await expect(searchWithService(svc({ kind: 'deepseek', key: '', baseUrl: `${base}/relay` }), 'q', 5, fetchFn)).rejects.toMatchObject({ code: 'not_configured' })
+    expect(hits).toHaveLength(0)
+  })
+  test('检测同时报告搜索和抓取 example.com', async () => {
+    hits.length = 0
+    const r = await testSearchService(svc({ kind: 'deepseek', key: 'relay-key', baseUrl: `${base}/relay` }), fetchFn)
+    expect(r.ok).toBe(true)
+    expect(r.search?.ok).toBe(true)
+    expect(r.search?.count).toBe(1)
+    expect(r.fetch?.ok).toBe(true)
+    expect(r.fetch?.title).toBe('Example Domain')
+    expect(hits.map((h) => h.path).sort()).toEqual(['/relay/v1/tools/fetch', '/relay/v1/tools/search'])
+  })
+  test('网页抓取：第一个 DeepSeek 失败则改用下一个中转', async () => {
+    hits.length = 0
+    state.status = 200
+    state.mode = 'ok'
+    const page = await fetchPage('https://spa.example.com/', {
+      fetchFn: (async (input: string | URL | Request, init?: RequestInit) => {
+        const url = String(input instanceof Request ? input.url : input)
+        if (!url.includes('/tools/fetch')) return new Response('<html><body><div id="root"></div></body></html>', { status: 200, headers: { 'content-type': 'text/html' } })
+        return fetchFn(input, init)
+      }) as unknown as FetchFn,
+      deepseekFetch: [
+        { key: 'official-k', baseUrl: 'https://api.deepseek.com/v1', label: '官方' },
+        { key: 'relay-key', baseUrl: `${base}/relay`, label: '中转' },
+      ],
+    })
+    expect(page.via).toBe('deepseek')
+    expect(page.title).toBe('Example Domain')
+    expect(hits.some((h) => h.path.startsWith('/official-ds/'))).toBe(true)
+    expect(hits.some((h) => h.path === '/relay/v1/tools/fetch')).toBe(true)
+    expect(hits.find((h) => h.path === '/relay/v1/tools/fetch')?.headers.authorization).toBe('Bearer relay-key')
+    expect(hits.find((h) => h.path.startsWith('/official-ds/'))?.headers.authorization).toBe('Bearer official-k')
   })
 })

@@ -8,7 +8,7 @@ import {
   listSearchServices, resolveSearchChain, resolveService, serviceLabel, type SearchServiceStored,
 } from './config'
 import { getWebFetchFn, getWebStatus } from './service'
-import { WebToolError } from './search-core'
+import { WebToolError, isOfficialDeepSeekToolsBase, normalizeDeepSeekBase } from './search-core'
 import {
   pullModelList, pullSearxngConfig, SEARCH_KIND_LABEL, testSearchService, type SearchServiceKind,
 } from './search-services'
@@ -40,7 +40,7 @@ function view(s: SearchServiceStored): SearchServiceView {
   const hasKey = !!s.key
   return {
     id: s.id, kind: s.kind, name: serviceLabel(s), kindLabel: SEARCH_KIND_LABEL[s.kind], enabled: s.enabled,
-    hasKey, keyFromChannel: s.kind === 'deepseek' && !hasKey && !!findDeepSeekChannelKey(), ready: !!resolveService(s),
+    hasKey, keyFromChannel: s.kind === 'deepseek' && !hasKey && isOfficialDeepSeekToolsBase(s.baseUrl) && !!findDeepSeekChannelKey(), ready: !!resolveService(s),
     baseUrl: s.baseUrl, cx: s.cx, engines: s.engines, categories: s.categories, available: s.available, custom: s.custom, model: s.model,
   }
 }
@@ -71,6 +71,9 @@ function validateDraft(d: SearchServiceDraft): string | null {
     if (!u) return '请填写接口地址'
     try { const p = new URL(u); if (p.protocol !== 'http:' && p.protocol !== 'https:') return '接口地址只能是 http / https' } catch { return '接口地址不是有效的网址（需要以 http:// 或 https:// 开头）' }
   }
+  if (d.kind === 'deepseek' && (d.baseUrl ?? '').trim()) {
+    try { normalizeDeepSeekBase(d.baseUrl) } catch (e) { return e instanceof Error ? e.message : '接口地址不是有效的网址（需要以 http:// 或 https:// 开头）' }
+  }
   if (d.kind === 'custom') {
     const c = d.custom
     if (!c) return '请配置请求方式与结果映射'
@@ -93,7 +96,12 @@ function applyDraft(base: SearchServiceStored | undefined, d: SearchServiceDraft
   if (d.name !== undefined) { const n = d.name.trim(); if (n) next.name = n; else delete next.name }
   if (d.enabled !== undefined) next.enabled = !!d.enabled
   if (d.key !== undefined) { const k = d.key.trim(); if (k) next.key = encryptSecret(k); else delete next.key }
-  if (d.baseUrl !== undefined) next.baseUrl = d.baseUrl.trim().replace(/\/+$/, '') || undefined
+  if (d.baseUrl !== undefined) {
+    const t = d.baseUrl.trim()
+    if (!t) delete next.baseUrl
+    else if ((d.kind ?? next.kind) === 'deepseek') next.baseUrl = normalizeDeepSeekBase(t)
+    else next.baseUrl = t.replace(/\/+$/, '') || undefined
+  }
   if (d.cx !== undefined) next.cx = d.cx.trim() || undefined
   if (d.engines !== undefined) next.engines = d.engines.filter(Boolean)
   if (d.categories !== undefined) next.categories = d.categories.filter(Boolean)
@@ -162,7 +170,12 @@ export function registerWebServicesIpc(): void {
     const err = validateDraft(d)
     if (err) return { ok: false, code: 'bad_request', reason: '配置不完整', error: err }
     const svc = resolveService(effective(d))
-    if (!svc) return { ok: false, code: 'not_configured', reason: '配置不完整', error: '还没有填写这个搜索服务必需的 Key / 地址' }
+    if (!svc) {
+      const needRelayKey = d.kind === 'deepseek' && !isOfficialDeepSeekToolsBase(d.baseUrl)
+      return { ok: false, code: 'not_configured', reason: '配置不完整', error: needRelayKey
+        ? '填写了中转站地址后，必须使用该中转站自己的 Key，不能复用官方 DeepSeek 渠道的 Key'
+        : '还没有填写这个搜索服务必需的 Key / 地址' }
+    }
     return testSearchService(svc, await getWebFetchFn())
   })
 

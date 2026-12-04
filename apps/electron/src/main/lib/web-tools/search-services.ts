@@ -8,7 +8,7 @@
  * 多个服务按顺序组成「搜索链」：前一个失败（Key 无效 / 余额不足 / 限流 / 网络 / 映射错误 / 无结果）自动换下一个。
  */
 import {
-  clampQuery, clip, requestJson, searchWeb, SEARCH_TIMEOUT_MS, WebToolError,
+  clampQuery, clip, fetchPageDeepSeek, requestJson, searchWeb, SEARCH_TIMEOUT_MS, WebToolError,
   type FetchFn, type WebSearchResult,
 } from './search-core'
 
@@ -254,7 +254,7 @@ export async function searchWithService(svc: ResolvedSearchService, query: strin
   switch (svc.kind) {
     case 'deepseek': case 'bocha': case 'tavily':
       needKey()
-      return searchWeb(svc.kind, svc.key, q, n, fetchFn, signal)
+      return searchWeb(svc.kind, svc.key, q, n, fetchFn, signal, svc.kind === 'deepseek' ? svc.baseUrl : undefined)
     case 'brave': {
       needKey()
       const d = await requestJson(fetchFn, L, `https://api.search.brave.com/res/v1/web/search?${new URLSearchParams({ q, count: String(n) })}`, { method: 'GET', headers: { 'X-Subscription-Token': svc.key } }, SEARCH_TIMEOUT_MS, signal)
@@ -364,6 +364,17 @@ export const NO_SEARCH_SERVICE_MESSAGE = '尚未配置可用的搜索服务：�
 
 // ===== 检测 =====
 
+export interface ServiceTestPart {
+  ok: boolean
+  count?: number
+  ms?: number
+  sample?: string
+  title?: string
+  error?: string
+  code?: string
+  reason?: string
+}
+
 export interface ServiceTestResult {
   ok: boolean
   count?: number
@@ -375,6 +386,9 @@ export interface ServiceTestResult {
   code?: string
   /** 一句话原因分类（界面直接显示） */
   reason?: string
+  /** DeepSeek：分别报告搜索与网页抓取（抓取检测用 https://example.com） */
+  search?: ServiceTestPart
+  fetch?: ServiceTestPart
 }
 
 const REASON: Record<string, string> = {
@@ -384,13 +398,41 @@ const REASON: Record<string, string> = {
 
 export async function testSearchService(svc: ResolvedSearchService, fetchFn: FetchFn, query = 'Proma AI', signal?: AbortSignal): Promise<ServiceTestResult> {
   const t0 = Date.now()
+  let search: ServiceTestResult
   try {
     const results = usable(await searchWithService(svc, query, 5, fetchFn, signal))
     const ms = Date.now() - t0
-    if (results.length === 0) return { ok: false, ms, code: 'empty', reason: REASON.empty, error: `${svc.label} 响应正常，但「${query}」没有返回结果` + (svc.kind === 'custom' ? '（若接口确有结果，请检查结果数组路径）' : '') }
-    return { ok: true, count: results.length, ms, sample: results[0]!.title, results: results.slice(0, 5).map((r) => ({ title: r.title, url: r.url, snippet: r.snippet })) }
+    if (results.length === 0) {
+      search = { ok: false, ms, code: 'empty', reason: REASON.empty, error: `${svc.label} 响应正常，但「${query}」没有返回结果` + (svc.kind === 'custom' ? '（若接口确有结果，请检查结果数组路径）' : '') }
+    } else {
+      search = { ok: true, count: results.length, ms, sample: results[0]!.title, results: results.slice(0, 5).map((r) => ({ title: r.title, url: r.url, snippet: r.snippet })) }
+    }
   } catch (error) {
     const e = error instanceof WebToolError ? error : new WebToolError(error instanceof Error ? error.message : String(error), 'http')
-    return { ok: false, ms: Date.now() - t0, code: e.code, reason: REASON[e.code] ?? '失败', error: e.message }
+    search = { ok: false, ms: Date.now() - t0, code: e.code, reason: REASON[e.code] ?? '失败', error: e.message }
+  }
+  if (svc.kind !== 'deepseek') return search
+
+  const t1 = Date.now()
+  let fetchPart: ServiceTestPart
+  try {
+    const page = await fetchPageDeepSeek('https://example.com', svc.key, fetchFn, signal, svc.baseUrl)
+    const body = page.content.replace(/\s+/g, ' ').trim()
+    fetchPart = { ok: true, ms: Date.now() - t1, title: page.title || page.url, sample: body ? (body.length > 80 ? `${body.slice(0, 80)}…` : body) : undefined }
+  } catch (error) {
+    const e = error instanceof WebToolError ? error : new WebToolError(error instanceof Error ? error.message : String(error), 'http')
+    fetchPart = { ok: false, ms: Date.now() - t1, code: e.code, reason: REASON[e.code] ?? '失败', error: e.message }
+  }
+  const searchPart: ServiceTestPart = { ok: search.ok, count: search.count, ms: search.ms, sample: search.sample, error: search.error, code: search.code, reason: search.reason }
+  const ok = search.ok && fetchPart.ok
+  const bits = [!search.ok ? `搜索：${search.error}` : '', !fetchPart.ok ? `抓取：${fetchPart.error}` : ''].filter(Boolean)
+  return {
+    ...search,
+    ok,
+    error: bits.length ? bits.join('；') : search.error,
+    code: ok ? search.code : (!search.ok ? search.code : fetchPart.code),
+    reason: ok ? search.reason : (!search.ok ? search.reason : fetchPart.reason),
+    search: searchPart,
+    fetch: fetchPart,
   }
 }

@@ -10,7 +10,7 @@
  */
 import {
   fetchPage, formatFetchedPage, formatSearchResults, WebToolError,
-  type FetchFn, type WebSearchResult,
+  type DeepSeekFetchEndpoint, type FetchFn, type WebSearchResult,
 } from '../web-tools/search-core'
 import { searchChain, searchWithService, type ResolvedSearchService } from '../web-tools/search-services'
 import { KeyedRateLimiter, type KeyLimits } from './keyed-limiter'
@@ -53,7 +53,10 @@ export interface WebAccessDeps {
   /** 当前生效的搜索链（按顺序；失败 / 限流自动换下一个） */
   resolveProvider: () => ResolvedSearchService[]
   fetchFn: () => Promise<FetchFn>
-  deepseekFetchKey: () => string | undefined
+  /** @deprecated 仅兼容旧测试；优先使用 deepseekFetch */
+  deepseekFetchKey?: () => string | undefined
+  /** 已启用的 DeepSeek 类服务（含中转），网页抓取按此顺序失败换下一个 */
+  deepseekFetch?: () => DeepSeekFetchEndpoint[]
   limiter?: KeyedRateLimiter
 }
 
@@ -139,12 +142,12 @@ export class RunWebAccess {
     let host = 'unknown'
     try { host = new URL(url).hostname.toLowerCase() } catch { /* 交给 fetchPage 报错 */ }
     const fetchFn = rateLimitAwareFetch(await this.deps.fetchFn(), host)
-    const deepseekKey = this.deps.deepseekFetchKey()
+    const deepseekFetch = this.deps.deepseekFetch?.() ?? (this.deps.deepseekFetchKey?.() ? [{ key: this.deps.deepseekFetchKey()! }] : [])
     const run = async (): Promise<string> => {
       try {
         return await this.limiter.run(`host:${host}`, async () => {
           try {
-            return formatFetchedPage(await fetchPage(url, { fetchFn, deepseekKey, signal }))
+            return formatFetchedPage(await fetchPage(url, { fetchFn, deepseekFetch, signal }))
           } catch (error) {
             if (error instanceof SearchRateLimitError) throw new RateLimitedError(error.message, error.retryAfterMs)
             throw error

@@ -2,11 +2,11 @@
  * 联网搜索 / 网页抓取的纯逻辑（不依赖 Electron，便于单元测试，fetch 由调用方注入）。
  *
  * 搜索服务：
- *   - DeepSeek Search  POST https://api.deepseek.com/v1/tools/search  {query(1-128), count(1-50), need_content}
+ *   - DeepSeek Search  POST {base}/tools/search  {query(1-128), count(1-50), need_content}（默认 base = https://api.deepseek.com/v1，可改为中转站）
  *   - 博查 Bocha       POST https://api.bocha.cn/v1/web-search         {query, count, summary, freshness}
  *   - Tavily           POST https://api.tavily.com/search              {query, max_results}
  * 网页抓取：本地抓取（超时 / 跳转 / 大小上限 / 编码 / HTML→文本 / 截断），失败或需 JS 渲染时退回
- *   DeepSeek Fetch    POST https://api.deepseek.com/v1/tools/fetch   {url} → {title, content(markdown)}
+ *   DeepSeek Fetch    POST {base}/tools/fetch   {url} → {title, content(markdown)}（与搜索共用同一套地址和 Key）
  */
 import { extractTitle, htmlToText } from './html-to-text'
 
@@ -28,6 +28,38 @@ export const FETCH_TIMEOUT_MS = 20_000
 export const FETCH_MAX_BYTES = 3 * 1024 * 1024
 export const FETCH_MAX_CHARS = 20_000
 const SEARCH_CONTENT_CHARS = 900
+export const DEFAULT_DEEPSEEK_TOOLS_BASE = 'https://api.deepseek.com/v1'
+
+/** 规范化 DeepSeek 工具接口地址：去空白和尾斜杠；路径里没有 /vN 时补上 /v1；空则用官方默认。非 http(s) 会抛错。 */
+export function normalizeDeepSeekBase(raw?: string): string {
+  const src = (raw ?? '').trim() || DEFAULT_DEEPSEEK_TOOLS_BASE
+  let u: URL
+  try { u = new URL(src) } catch { throw new WebToolError('接口地址不是有效的网址（需要以 http:// 或 https:// 开头）', 'bad_request') }
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new WebToolError('接口地址只能是 http / https', 'bad_request')
+  let path = u.pathname.replace(/\/+$/, '')
+  if (!/\/v\d+$/i.test(path)) path += '/v1'
+  return `${u.origin}${path}`
+}
+
+/** 空地址或主机为 *.deepseek.com 视为官方接口（才允许复用官方模型渠道的 Key） */
+export function isOfficialDeepSeekToolsBase(baseUrl?: string): boolean {
+  if (!(baseUrl ?? '').trim()) return true
+  try { return new URL(normalizeDeepSeekBase(baseUrl)).hostname.toLowerCase().endsWith('deepseek.com') } catch { return false }
+}
+
+/** 自定义中转地址不得复用官方 DeepSeek 渠道 Key，避免把官方 Key 发到第三方 */
+export function resolveDeepSeekServiceKey(ownKey: string, baseUrl: string | undefined, officialChannelKey: string): string {
+  const own = (ownKey ?? '').trim()
+  if (own) return own
+  if (isOfficialDeepSeekToolsBase(baseUrl)) return (officialChannelKey ?? '').trim()
+  return ''
+}
+
+export function deepseekToolsUrl(baseUrl: string | undefined, kind: 'search' | 'fetch'): string {
+  return `${normalizeDeepSeekBase(baseUrl)}/tools/${kind}`
+}
+
+export interface DeepSeekFetchEndpoint { key: string; baseUrl?: string; label?: string; id?: string }
 
 export class WebToolError extends Error {
   constructor(message: string, readonly code: 'offline' | 'auth' | 'quota' | 'bad_request' | 'blocked' | 'http' | 'timeout' | 'not_configured' | 'empty' | 'bad_mapping') {
@@ -103,17 +135,23 @@ export async function searchWeb(
   count: number,
   fetchFn: FetchFn,
   signal?: AbortSignal,
+  baseUrl?: string,
 ): Promise<WebSearchResult[]> {
   const q = clampQuery(query)
   if (!q) throw new WebToolError('搜索词不能为空', 'bad_request')
   const n = Math.min(Math.max(Math.round(count) || 8, 1), 20)
   if (provider === 'deepseek') {
-    const data = await postJson(fetchFn, 'DeepSeek 搜索', 'https://api.deepseek.com/v1/tools/search', { Authorization: `Bearer ${apiKey}` }, { query: q, count: n, need_content: false }, SEARCH_TIMEOUT_MS, signal) as { results?: Array<Record<string, unknown>> }
-    return (data.results ?? []).map((r) => ({
-      title: String(r.title ?? ''), url: String(r.url ?? ''), snippet: String(r.snippet ?? ''),
-      content: clip(String(r.summary ?? r.content ?? ''), SEARCH_CONTENT_CHARS) || undefined,
-      site: (r.site_name as string | null) ?? undefined, date: (r.date as string | null) ?? undefined,
-    }))
+    const data = await postJson(fetchFn, 'DeepSeek 搜索', deepseekToolsUrl(baseUrl, 'search'), { Authorization: `Bearer ${apiKey}` }, { query: q, count: n, need_content: false }, SEARCH_TIMEOUT_MS, signal) as { results?: Array<Record<string, unknown>> }
+    return (data.results ?? []).map((r) => {
+      const summary = String(r.summary ?? r.content ?? '')
+      const snippetSrc = String(r.snippet ?? '').trim() || summary
+      return {
+        title: String(r.title ?? ''), url: String(r.url ?? ''),
+        snippet: clip(snippetSrc.replace(/\s+/g, ' ').trim(), 200),
+        content: clip(summary, SEARCH_CONTENT_CHARS) || undefined,
+        site: (r.site_name as string | null) ?? undefined, date: (r.date as string | null) ?? undefined,
+      }
+    })
   }
   if (provider === 'bocha') {
     const data = await postJson(fetchFn, '博查搜索', 'https://api.bocha.cn/v1/web-search', { Authorization: `Bearer ${apiKey}` }, { query: q, count: n, summary: true, freshness: 'noLimit' }, SEARCH_TIMEOUT_MS, signal) as { code?: number; msg?: string; message?: string; data?: { webPages?: { value?: Array<Record<string, unknown>> } } }
@@ -223,9 +261,9 @@ export async function fetchPageLocal(rawUrl: string, fetchFn: FetchFn, signal?: 
   }
 }
 
-export async function fetchPageDeepSeek(rawUrl: string, apiKey: string, fetchFn: FetchFn, signal?: AbortSignal): Promise<FetchedPage> {
+export async function fetchPageDeepSeek(rawUrl: string, apiKey: string, fetchFn: FetchFn, signal?: AbortSignal, baseUrl?: string): Promise<FetchedPage> {
   const url = assertPublicHttpUrl(rawUrl)
-  const data = await postJson(fetchFn, 'DeepSeek 网页抓取', 'https://api.deepseek.com/v1/tools/fetch', { Authorization: `Bearer ${apiKey}` }, { url: url.toString() }, 45_000, signal) as { title?: string; content?: string }
+  const data = await postJson(fetchFn, 'DeepSeek 网页抓取', deepseekToolsUrl(baseUrl, 'fetch'), { Authorization: `Bearer ${apiKey}` }, { url: url.toString() }, 45_000, signal) as { title?: string; content?: string }
   const { text, truncated } = truncateText(String(data.content ?? '').trim())
   return { url: url.toString(), title: String(data.title ?? ''), content: text, truncated, via: 'deepseek' }
 }
@@ -235,29 +273,43 @@ export function looksEmpty(page: FetchedPage): boolean {
   return page.content.replace(/\s+/g, '').length < 200
 }
 
-/** 先本地抓取；失败（非网络离线 / 非地址被拒）或正文过短时，有 DeepSeek Key 就退回 DeepSeek 抓取 */
-export async function fetchPage(rawUrl: string, opts: { fetchFn: FetchFn; deepseekKey?: string; signal?: AbortSignal }): Promise<FetchedPage> {
+/** 先本地抓取；失败（非网络离线 / 非地址被拒）或正文过短时，按顺序尝试 DeepSeek 类服务的抓取接口（失败换下一个） */
+export async function fetchPage(rawUrl: string, opts: { fetchFn: FetchFn; deepseekKey?: string; deepseekFetch?: DeepSeekFetchEndpoint[]; signal?: AbortSignal }): Promise<FetchedPage> {
+  const endpoints: DeepSeekFetchEndpoint[] = (opts.deepseekFetch && opts.deepseekFetch.length > 0)
+    ? opts.deepseekFetch
+    : (opts.deepseekKey ? [{ key: opts.deepseekKey }] : [])
   let local: FetchedPage | undefined
   let localError: WebToolError | undefined
   try {
     local = await fetchPageLocal(rawUrl, opts.fetchFn, opts.signal)
-    if (!looksEmpty(local) || !opts.deepseekKey) return local
+    if (!looksEmpty(local) || endpoints.length === 0) return local
   } catch (error) {
     localError = describeNetworkError(error, (() => { try { return new URL(rawUrl).hostname } catch { return rawUrl } })())
     const fatal = localError.code === 'offline'
       || (localError.code === 'blocked' && !localError.message.startsWith('网页返回'))
       || (localError.code === 'bad_request' && localError.message.startsWith('不是有效的网址'))
     if (fatal) throw localError
-    if (!opts.deepseekKey) throw localError
+    if (endpoints.length === 0) throw localError
   }
-  try {
-    const remote = await fetchPageDeepSeek(rawUrl, opts.deepseekKey!, opts.fetchFn, opts.signal)
-    if (local && looksEmpty(remote)) return local
-    return remote
-  } catch (error) {
-    if (local) return local
-    throw localError ?? describeNetworkError(error, 'DeepSeek 网页抓取')
+  const attempts: string[] = []
+  let lastError: WebToolError | undefined
+  for (const ep of endpoints) {
+    const label = ep.label || 'DeepSeek 网页抓取'
+    try {
+      const remote = await fetchPageDeepSeek(rawUrl, ep.key, opts.fetchFn, opts.signal, ep.baseUrl)
+      if (local && looksEmpty(remote)) { attempts.push(`${label}：正文过短`); continue }
+      return remote
+    } catch (error) {
+      lastError = describeNetworkError(error, label)
+      attempts.push(`${label}：${lastError.message}`)
+    }
   }
+  if (local) return local
+  if (attempts.length > 1) {
+    const code = lastError?.code ?? 'http'
+    throw new WebToolError(`DeepSeek 网页抓取全部失败（共 ${attempts.length} 个）——${attempts.join('；')}`, code)
+  }
+  throw lastError ?? localError ?? new WebToolError('DeepSeek 网页抓取失败', 'http')
 }
 
 // ===== 给模型的结果格式 =====

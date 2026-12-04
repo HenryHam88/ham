@@ -12,6 +12,7 @@ import { getConfigDir } from '../config-paths'
 import { writeJsonFileAtomic } from '../safe-file'
 import { listChannels, decryptApiKey } from '../channel-manager'
 import { migrateSearchServices, SEARCH_KIND_LABEL, type ResolvedSearchService, type SearchServiceStored } from './search-services'
+import { resolveDeepSeekServiceKey, type DeepSeekFetchEndpoint } from './search-core'
 
 export type { SearchServiceStored }
 import { migrateImageConfig, type ImageConfigStored } from '../image-gen/config-core'
@@ -134,7 +135,7 @@ export function serviceLabel(s: SearchServiceStored): string {
 /** 解密并判断是否具备发请求的条件；不可用的返回 null（链里直接跳过） */
 export function resolveService(s: SearchServiceStored): ResolvedSearchService | null {
   let key = decryptSecret(s.key)
-  if (!key && s.kind === 'deepseek') key = findDeepSeekChannelKey()
+  if (s.kind === 'deepseek') key = resolveDeepSeekServiceKey(key, s.baseUrl, findDeepSeekChannelKey())
   const label = serviceLabel(s)
   const base: ResolvedSearchService = { id: s.id, kind: s.kind, label, key, baseUrl: s.baseUrl, cx: s.cx, engines: s.engines, categories: s.categories, custom: s.custom, model: s.model }
   switch (s.kind) {
@@ -153,6 +154,17 @@ export function resolveSearchChain(): ResolvedSearchService[] {
     if (!s.enabled) continue
     const r = resolveService(s)
     if (r) out.push(r)
+  }
+  return out
+}
+
+/** 已启用且配置完整的 DeepSeek 类服务（用于网页抓取，按设置顺序，失败换下一个） */
+export function resolveDeepSeekFetchChain(): DeepSeekFetchEndpoint[] {
+  const out: DeepSeekFetchEndpoint[] = []
+  for (const s of listSearchServices()) {
+    if (!s.enabled || s.kind !== 'deepseek') continue
+    const r = resolveService(s)
+    if (r) out.push({ id: r.id, key: r.key, baseUrl: r.baseUrl, label: r.label })
   }
   return out
 }

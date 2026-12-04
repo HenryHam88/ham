@@ -6,7 +6,7 @@ import type { ToolDefinition } from '@proma/core'
 import { getFetchFn } from '../proxy-fetch'
 import { getEffectiveProxyUrl } from '../proxy-settings-service'
 import { listChannels } from '../channel-manager'
-import { isOfficialDeepSeekUrl, resolveDeepSeekToolsKey, resolveSearchChain } from './config'
+import { isOfficialDeepSeekUrl, resolveDeepSeekFetchChain, resolveSearchChain } from './config'
 import { fetchPage, formatFetchedPage, formatSearchResults, type FetchFn } from './search-core'
 import { NO_SEARCH_SERVICE_MESSAGE, searchChain } from './search-services'
 
@@ -73,7 +73,7 @@ export async function runWebSearch(query: string, count: number | undefined, sig
 }
 
 export async function runWebFetch(url: string, signal?: AbortSignal): Promise<string> {
-  const page = await fetchPage(url, { fetchFn: await getWebFetchFn(), deepseekKey: resolveDeepSeekToolsKey() || undefined, signal })
+  const page = await fetchPage(url, { fetchFn: await getWebFetchFn(), deepseekFetch: resolveDeepSeekFetchChain(), signal })
   return formatFetchedPage(page)
 }
 

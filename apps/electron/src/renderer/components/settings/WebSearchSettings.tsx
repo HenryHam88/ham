@@ -36,7 +36,8 @@ interface ServiceView {
   baseUrl?: string; cx?: string; engines?: string[]; categories?: string[]; available?: Available; custom?: CustomCfg; model?: { modelId: string; extraBody?: string }
 }
 interface ListView { services: ServiceView[]; chain: Array<{ id: string; label: string }> }
-interface TestResult { ok: boolean; count?: number; ms?: number; sample?: string; results?: Array<{ title: string; url: string; snippet: string }>; error?: string; code?: string; reason?: string }
+interface TestPart { ok: boolean; count?: number; ms?: number; sample?: string; title?: string; error?: string; code?: string; reason?: string }
+interface TestResult { ok: boolean; count?: number; ms?: number; sample?: string; results?: Array<{ title: string; url: string; snippet: string }>; error?: string; code?: string; reason?: string; search?: TestPart; fetch?: TestPart }
 
 interface Draft {
   id?: string; kind: Kind; name: string; enabled: boolean
@@ -51,7 +52,7 @@ interface Draft {
 
 interface KindMeta { label: string; desc: string; keyLabel?: string; keyHint?: string; needKey: boolean; url?: boolean; urlHint?: string }
 const META: Record<Kind, KindMeta> = {
-  deepseek: { label: 'DeepSeek 搜索', desc: '约 5 元 / 千次。留空 Key 时自动复用官方 DeepSeek 模型渠道的 Key。', keyLabel: 'DeepSeek API Key', keyHint: 'platform.deepseek.com 获取', needKey: true },
+  deepseek: { label: 'DeepSeek 搜索', desc: '约 5 元 / 千次。可用官方接口或兼容的中转站；官方接口在未单独填 Key 时会复用官方 DeepSeek 模型渠道的 Key。中转站必须填写它自己的 Key。', keyLabel: 'DeepSeek API Key', keyHint: 'platform.deepseek.com 或你的中转站获取', needKey: true, url: true, urlHint: 'https://api.deepseek.com/v1' },
   bocha: { label: '博查搜索', desc: '国内结果好，新用户有免费额度。', keyLabel: '博查 API Key', keyHint: 'open.bochaai.com 获取', needKey: true },
   tavily: { label: 'Tavily', desc: '面向 AI 的搜索，海外。', keyLabel: 'Tavily API Key', keyHint: 'tavily.com 获取', needKey: true },
   brave: { label: 'Brave Search', desc: '独立索引，隐私友好，有免费档。', keyLabel: 'Brave API Key', keyHint: 'brave.com/search/api 获取（X-Subscription-Token）', needKey: true },
@@ -65,6 +66,11 @@ const META: Record<Kind, KindMeta> = {
 }
 const ORDER_ADD: Kind[] = ['brave', 'exa', 'serper', 'jina', 'google', 'searxng', 'custom', 'model', 'deepseek', 'bocha', 'tavily']
 const REASON_TIP: Record<string, string> = { auth: '检查 Key 是否正确、是否已启用该服务', quota: '稍后重试，或充值 / 换一个服务', offline: '检查网络、代理或接口地址', bad_mapping: '核对「结果映射」里的路径', not_configured: '补全必填项', bad_request: '检查请求参数' }
+
+function looksOfficialDeepSeekBase(u: string): boolean {
+  if (!u.trim()) return true
+  try { return new URL(u.trim()).hostname.toLowerCase().endsWith('deepseek.com') } catch { return false }
+}
 
 const emptyCustom = (): CustomCfg => ({ method: 'GET', queryParam: 'q', countParam: '', keyIn: 'bearer', keyName: '', headers: [], map: { results: 'results', title: 'title', url: 'url', snippet: 'snippet', content: '' } })
 const sec = (ms?: number): string => (ms == null ? '' : ms < 1000 ? `${Math.round(ms)} 毫秒` : `${Math.round(ms / 100) / 10} 秒`)
@@ -201,12 +207,12 @@ export function WebSearchSettings(): React.ReactElement {
           <SettingsCard>
             <SettingsInput label="名称（可选）" value={draft.name} placeholder={m.label} onChange={(v) => upd({ name: v })} description="多个同类服务时用来区分。" />
             {m.url && <SettingsInput label={draft.kind === 'searxng' ? '站点地址' : '接口地址'} value={draft.baseUrl} placeholder={m.urlHint} onChange={(v) => upd({ baseUrl: v })}
-              description={draft.kind === 'model' ? '到 /v1 为止即可（会自动拼上 /chat/completions；也可直接粘贴完整地址）。' : draft.kind === 'custom' ? '完整的搜索接口地址（不含查询参数；可带固定参数）。' : undefined} />}
+              description={draft.kind === 'deepseek' ? '用中转站时填它的地址，如 https://xxx.com/v1，搜索和网页抓取都会走这里。留空则使用官方接口。' : draft.kind === 'model' ? '到 /v1 为止即可（会自动拼上 /chat/completions；也可直接粘贴完整地址）。' : draft.kind === 'custom' ? '完整的搜索接口地址（不含查询参数；可带固定参数）。' : undefined} />}
             {draft.kind === 'google' && <SettingsInput label="搜索引擎 ID（cx）" value={draft.cx} placeholder="例如 0123456789abcdef0" onChange={(v) => upd({ cx: v })} description="programmablesearchengine.google.com 创建搜索引擎后获得。" />}
             {(m.needKey || draft.kind === 'searxng' || draft.kind === 'model' || (draft.kind === 'custom' && draft.custom.keyIn !== 'none')) && (
               <SettingsSecretInput label={(m.keyLabel ?? 'API Key') + (draft.hasKey ? '（已保存）' : '')} value={draft.key}
-                placeholder={draft.hasKey ? '已保存，输入新 Key 可替换' : draft.keyFromChannel ? '留空：复用官方 DeepSeek 渠道的 Key' : '粘贴 Key'}
-                description={m.keyHint} onChange={(v) => upd({ key: v })} />
+                placeholder={draft.hasKey ? '已保存，输入新 Key 可替换' : (draft.kind === 'deepseek' && !looksOfficialDeepSeekBase(draft.baseUrl)) ? '中转站需填写它自己的 Key' : draft.keyFromChannel ? '留空：复用官方 DeepSeek 渠道的 Key' : '粘贴 Key'}
+                description={(draft.kind === 'deepseek' && !looksOfficialDeepSeekBase(draft.baseUrl)) ? '填写了中转地址后必须用该中转站的 Key，不会使用官方 DeepSeek 渠道的 Key。' : m.keyHint} onChange={(v) => upd({ key: v })} />
             )}
             {draft.hasKey && (
               <div className="px-4 pb-3"><Button size="sm" variant="ghost" onClick={() => void call<ListView>('web-services:search-save', { ...payload(draft), key: '' }).then((n) => { if (n) { setList(n); setDraft((d) => d && ({ ...d, hasKey: false })); toast.success('已清除 Key') } })}>清除已保存的 Key</Button></div>
@@ -340,7 +346,7 @@ export function WebSearchSettings(): React.ReactElement {
                     </div>
                     <div className="mt-0.5 truncate pl-[22px] text-xs">
                       <span className="text-muted-foreground">{s.name !== s.kindLabel ? `${s.kindLabel} · ` : ''}</span>
-                      {s.ready ? <span className="text-emerald-600 dark:text-emerald-400">{s.keyFromChannel ? '复用模型渠道 Key' : '已配置'}</span> : <span className="text-amber-600 dark:text-amber-400">{s.hasKey || s.kind === 'searxng' || s.kind === 'custom' || s.kind === 'model' ? '配置不完整' : '未填 Key'}</span>}
+                      {s.ready ? <span className="text-emerald-600 dark:text-emerald-400">{s.keyFromChannel ? '复用模型渠道 Key' : '已配置'}</span> : <span className="text-amber-600 dark:text-amber-400">{s.kind === 'deepseek' && s.baseUrl && !looksOfficialDeepSeekBase(s.baseUrl) && !s.hasKey ? '中转站未填 Key' : s.hasKey || s.kind === 'searxng' || s.kind === 'custom' || s.kind === 'model' ? '配置不完整' : '未填 Key'}</span>}
                     </div>
                   </div>
                   <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
@@ -352,7 +358,7 @@ export function WebSearchSettings(): React.ReactElement {
         </SettingsCard>
       </SettingsSection>
 
-      <SettingsSection title="网页读取" description="WebFetch 在手机上直接抓取网页正文，不另外收费；需要 JS 渲染或抓取失败的网页，有 DeepSeek Key 时会改用 DeepSeek 抓取接口。出于安全考虑，不会抓取本机或局域网地址。">
+      <SettingsSection title="网页读取" description="WebFetch 在手机上直接抓取网页正文，不另外收费；需要 JS 渲染或抓取失败的网页，有已启用的 DeepSeek 搜索服务时会改用它的抓取接口（官方或中转站；多个时按顺序尝试）。出于安全考虑，不会抓取本机或局域网地址。">
         <div />
       </SettingsSection>
     </div>
@@ -391,8 +397,43 @@ function ChipGroup({ title, items, picked, onToggle, single, hint }: { title: st
   )
 }
 
+function TestPartLine({ label, p }: { label: string; p: TestPart }): React.ReactElement {
+  if (p.ok) {
+    const detail = label === '抓取'
+      ? `可用${p.ms != null ? `，用时 ${sec(p.ms)}` : ''}${p.title ? `；标题：${p.title.slice(0, 40)}` : ''}${p.sample ? ` — ${p.sample}` : ''}`
+      : `可用：${p.count ?? ''} 条结果${p.ms != null ? `，用时 ${sec(p.ms)}` : ''}${p.sample ? `；第一条：${p.sample.slice(0, 40)}` : ''}`
+    return <div className="flex items-start gap-1.5 text-xs text-emerald-600 dark:text-emerald-400"><CheckCircle2 className="mt-0.5 size-3.5 shrink-0" /><span>{label}{detail}</span></div>
+  }
+  return (
+    <div className="space-y-1">
+      <div className="flex items-start gap-1.5 text-xs text-destructive"><XCircle className="mt-0.5 size-3.5 shrink-0" /><span className="min-w-0 break-words">{label}{p.reason ? `（${p.reason}）` : ''}：{p.error}</span></div>
+      {p.code && REASON_TIP[p.code] && <div className="pl-5 text-[11px] text-muted-foreground">{REASON_TIP[p.code]}{p.ms != null ? ` · 用时 ${sec(p.ms)}` : ''}</div>}
+    </div>
+  )
+}
+
 function TestPanel({ r }: { r: TestResult | null }): React.ReactElement | null {
   if (!r) return null
+  if (r.search || r.fetch) {
+    return (
+      <div className="mt-3 space-y-2" data-testid="pm-web-test-result">
+        {r.search && <TestPartLine label="搜索" p={r.search} />}
+        {r.fetch && <TestPartLine label="抓取" p={r.fetch} />}
+        {r.ok && r.results && r.results.length > 0 && (
+          <div className="space-y-1.5 rounded-lg bg-foreground/[0.04] p-2.5" data-testid="pm-web-preview">
+            <div className="text-[11px] text-muted-foreground">解析预览</div>
+            {r.results.slice(0, 3).map((x, i) => (
+              <div key={i} className="min-w-0 text-xs">
+                <div className="truncate font-medium">{x.title}</div>
+                <div className="truncate text-[11px] text-primary/80">{x.url || '（无网址，模型回答）'}</div>
+                {x.snippet && <div className="line-clamp-2 text-[11px] text-muted-foreground">{x.snippet}</div>}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    )
+  }
   if (r.ok) {
     return (
       <div className="mt-3 space-y-2" data-testid="pm-web-test-result">
