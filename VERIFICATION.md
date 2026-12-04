@@ -150,3 +150,9 @@ APK：`/workspace/proma-android-apks/proma-arm64-release-20261203-0913.apk`（11
 - 宿主截图（`android/test/mobile-shots.mjs` + `ws-scenes.mjs`，视口 360×800 与 412×915，深色/浅色）：设置「联网搜索」服务列表（多服务、开关、顺序、当前搜索链）、添加类型、自定义接口编辑与「检测」解析预览、SearXNG「拉取」引擎/分类、联网模型检测预览。各场景无横向溢出。联系表：`/workspace/proma-android-shots/mobile-ui-websearch/sheet0.jpg`。
 - 签名证书 SHA-256 c984ec9a030b9e553d1cd6a017e09ea79ec8f6fc3e13cb3211c59ce6f27e4de3；versionCode=10、versionName=0.19.58-android.10、arm64-v8a。大小 122,274,944 字节；APK SHA-256 b6b2bb2cfad499202fad94cd9e996eef0ba47a608c199e3251ac2029e30ce3fc。
 - 未在真机 / 模拟器上测试。根目录 `bun test` 中 document-parser / planning-manager / markdown-rich-text 曾出现失败，在基线 97947921 与本分支单独重跑均 35 pass / 0 fail，判断为全集并发时的偶发失败，非本分支回归。
+
+## 2026-12-04 (UTC+8) v0.19.58-android.11（DeepSeek 中转站地址；宿主 mock 验证）
+- DeepSeek 搜索支持自定义接口地址，搜索与抓取共用；多服务抓取回退；中转站不复用官方渠道 Key。research/subagents/packages + web-tools 单测 303 pass / 0 fail（其中 web-tools 57，含中转站 mock：规范化、不泄露官方 Key、抓取回退、检测分项）；前一组回归：research-e2e 与 thinking 未在本版重跑（本改动限于联网搜索 / 抓取路径，web-tools 与 subagents 单测已覆盖入口）。
+- 宿主截图（360×800 深色）：DeepSeek 编辑页的「接口地址」与中转 Key 提示；「检测」同时显示搜索与抓取结果。无横向溢出。截图：`/workspace/proma-android-shots/mobile-ui-ds-relay/360-dark/d2-deepseek-editor.png`。
+- 真机未测。对用户的中转 `https://www.hejuapi.com/v1` 做过一次真实搜索（5 条，约 643 毫秒）和一次真实抓取 example.com（成功，约 411 毫秒）。
+- 签名证书 SHA-256 c984ec9a030b9e553d1cd6a017e09ea79ec8f6fc3e13cb3211c59ce6f27e4de3；versionCode=11、versionName=0.19.58-android.11、arm64-v8a。大小 122,281,344 字节；APK SHA-256 6a8abc1a37d3f85e991cc336c6345307ba722efa9e04f43c238d33bb6a00e4bd。

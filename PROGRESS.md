@@ -224,3 +224,7 @@ device-ui 截图确认 → curl https → m2p → M4（终端 UI、Agent 浏览�
 - 联网搜索可自定义服务链：保留 DeepSeek / 博查 / Tavily，新增 Brave、Exa、Serper、Jina、Google 自定义搜索、SearXNG（自建）；支持自定义 HTTP 接口（请求方式、Key 位置、请求头、JSON 路径映射 + 解析预览）和联网模型（OpenAI 兼容，如 Perplexity sonar、通义 enable_search）。
 - 多个服务可排序、单独开关，失败 / 限流 / 无结果时自动换下一个；Agent、子代理、科研模式共用这条链。已保存的旧配置升级后会迁移 Key 与当前选择。
 - 每个服务可「检测」（条数 / 耗时 / 首条标题 / 失败原因）；联网模型可「拉取」/models，SearXNG 可「拉取」引擎与分类后勾选。Chat 模式下官方 DeepSeek / 百炼自带联网说明不变。
+
+## v0.19.58-android.11（2026-12-04）
+- DeepSeek 搜索可填可选的「接口地址」（默认官方 `https://api.deepseek.com/v1`，会自动补 /v1）。搜索和网页抓取（WebFetch 退回的 DeepSeek 抓取）都走这个地址；可同时启用官方和中转等多个 DeepSeek 服务，抓取按顺序失败换下一个。
+- 填写中转站地址后必须使用该中转站自己的 Key，不会再复用官方 DeepSeek 模型渠道的 Key，避免把官方 Key 发到第三方。检测会分别测试搜索和抓取（https://example.com）。DeepSeek 结果用 `summary` 作为摘要（过长会截断）。

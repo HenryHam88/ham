@@ -10,16 +10,16 @@ Proma 的**完全本地**安卓移植：对话、Agent、终端、内置浏览�
 
 请到 **[Releases](https://github.com/HenryHam88/proma-android/releases)** 下载预览版 APK：
 
-- 文件：`proma-android-arm64-v0.19.58-android.10.apk`（约 122 MB）
+- 文件：`proma-android-arm64-v0.19.58-android.11.apk`（约 122 MB）
 - 适用：64 位 ARM 手机（目前几乎所有安卓手机）
 - 系统：Android 10 及以上
-- 当前预览版：[v0.19.58-android.10](https://github.com/HenryHam88/proma-android/releases/tag/v0.19.58-android.10)
+- 当前预览版：[v0.19.58-android.11](https://github.com/HenryHam88/proma-android/releases/tag/v0.19.58-android.11)
 
 本仓库不提供 x86_64 模拟器用调试包。
 
 ## 安装说明
 
-1. 已安装 **v0.19.58-android.1 / .2 / .3 / .4 / .5 / .6 / .7 / .8 / .9** 的可直接覆盖安装（签名密钥相同）。若安装失败，请先卸载再装。更早的测试包签名不同，需要先卸载。
+1. 已安装 **v0.19.58-android.1 至 .10** 的可直接覆盖安装（签名密钥相同）。若安装失败，请先卸载再装。更早的测试包签名不同，需要先卸载。
 2. 用手机浏览器打开上面的 Release 页面，下载 APK。
 3. 打开 APK，按系统提示**允许安装未知来源应用**。
 4. 请在**机主空间**安装。应用分身、双开、工作资料、次用户暂不支持。
@@ -58,6 +58,6 @@ Proma 的**完全本地**安卓移植：对话、Agent、终端、内置浏览�
 
 **Proma Android** is a fully local Android port of [Proma](https://github.com/proma-ai/Proma). The agent, terminal, and browser run on the phone. This repository is AGPL-3.0, same as upstream.
 
-**This build has not been tested on a real phone.** Download the preview APK from [Releases](https://github.com/HenryHam88/proma-android/releases) (`proma-android-arm64-v0.19.58-android.10.apk`, Android 10+, 64-bit ARM). If you already have v0.19.58-android.1 through .9, you can upgrade in place (same signing key); if the install fails, uninstall first. Earlier test builds used a different key and must be uninstalled. Allow installation from unknown sources, and keep the app in the foreground while the first launch unpacks for a few minutes.
+**This build has not been tested on a real phone.** Download the preview APK from [Releases](https://github.com/HenryHam88/proma-android/releases) (`proma-android-arm64-v0.19.58-android.11.apk`, Android 10+, 64-bit ARM). If you already have v0.19.58-android.1 through .10, you can upgrade in place (same signing key); if the install fails, uninstall first. Earlier test builds used a different key and must be uninstalled. Allow installation from unknown sources, and keep the app in the foreground while the first launch unpacks for a few minutes.
 
 See [docs/PHONE-TEST.md](docs/PHONE-TEST.md) for a hands-on test list and [VERIFICATION.md](VERIFICATION.md) for what was (and was not) verified. Known untested areas include HTTPS curl, Ubuntu install, OfficeCLI, calendar sync, the terminal shortcut bar, the agent browser, and exact alarms.
