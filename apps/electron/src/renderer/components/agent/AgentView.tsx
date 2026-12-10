@@ -40,7 +40,7 @@ const IS_TOUCH = detectIsTouchPrimary()
 const IS_ANDROID_LOCAL = detectIsAndroidLocal()
 import { InputToolbarOverflow, type ToolbarItem } from '@/components/ai-elements/InputToolbarOverflow'
 import { AttachMenuButton } from '@/components/ai-elements/AttachMenuButton'
-import { WebToggleButton } from '@/components/ai-elements/WebToggleButton'
+import { WebToggleButton, webToggleAvailable } from '@/components/ai-elements/WebToggleButton'
 import {
   inputToolbarActiveButtonClass,
   inputToolbarButtonClass,
@@ -1894,7 +1894,7 @@ export function AgentView({ sessionId, embedded = false }: AgentViewProps): Reac
     const additionalDirectoriesForRun = createBaseAdditionalDirectories()
 
     if (streaming) {
-      // Agent 正在输出时，用户消息默认进入 Proma 托管队列，不打断当前 turn。
+      // Agent 正在输出时，用户消息默认进入 HAM 托管队列，不打断当前 turn。
       const attachmentContext = pendingFilesSnapshot.length > 0
         ? await preparePendingFilesForSend(pendingFilesSnapshot, additionalDirectoriesForRun)
         : null
@@ -2700,7 +2700,7 @@ export function AgentView({ sessionId, embedded = false }: AgentViewProps): Reac
         />
       ),
     },
-    ...(IS_ANDROID_LOCAL ? [{ key: 'web', node: <WebToggleButton id={sessionId} mode="agent" channelId={agentChannelId} /> }] : []),
+    ...(webToggleAvailable() ? [{ key: 'web', node: <WebToggleButton id={sessionId} mode="agent" channelId={agentChannelId} /> }] : []),
     {
       key: 'context-usage',
       node: (

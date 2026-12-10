@@ -54,7 +54,7 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * 主界面：系统 WebView 加载 Proma 渲染层（由本机内核在 127.0.0.1 提供），
+ * 主界面：系统 WebView 加载 HAM 渲染层（由本机内核在 127.0.0.1 提供），
  * 内核未就绪时显示原生启动页（安装进度、错误与修复入口）。
  */
 class MainActivity : ComponentActivity() {
@@ -128,7 +128,7 @@ class MainActivity : ComponentActivity() {
             setPadding(dp(32), 0, dp(32), dp(24))
             alpha = 0f
         }
-        splash.addView(TextView(this).apply { text = "Proma"; textSize = 24f; setTextColor(fg); gravity = Gravity.CENTER; setPadding(0, 0, 0, dp(4)) })
+        splash.addView(TextView(this).apply { text = "HAM"; textSize = 24f; setTextColor(fg); gravity = Gravity.CENTER; setPadding(0, 0, 0, dp(4)) })
         statusText = TextView(this).apply { text = "正在启动…"; textSize = 15f; setTextColor(fg); gravity = Gravity.CENTER }
         splash.addView(statusText)
         progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { isIndeterminate = true; max = 100 }
@@ -212,9 +212,9 @@ class MainActivity : ComponentActivity() {
     private fun render(s: NodeCore.State) {
         when (s) {
             is NodeCore.State.Installing -> showSplash("${s.stage}…", s.detail, s.percent)
-            NodeCore.State.Starting, NodeCore.State.Idle -> if (loadedPort == 0) showSplash("正在启动 Proma 内核…", "", -1)
+            NodeCore.State.Starting, NodeCore.State.Idle -> if (loadedPort == 0) showSplash("正在启动 HAM 内核…", "", -1)
             is NodeCore.State.Restarting -> if (loadedPort == 0) showSplash("内核正在恢复…", s.reason, -1)
-            is NodeCore.State.Failed -> { showSplash("Proma 无法启动", s.message + "\n\n" + s.logTail.takeLast(1500), -1); actions.visibility = View.VISIBLE; progress.visibility = View.GONE; splash.animate().cancel(); splash.alpha = 1f }
+            is NodeCore.State.Failed -> { showSplash("HAM 无法启动", s.message + "\n\n" + s.logTail.takeLast(1500), -1); actions.visibility = View.VISIBLE; progress.visibility = View.GONE; splash.animate().cancel(); splash.alpha = 1f }
             is NodeCore.State.Ready -> loadUi(s.port)
         }
     }
@@ -224,10 +224,10 @@ class MainActivity : ComponentActivity() {
         val info = ai.proma.android.system.AndroidSettingsHandlers.userInfo(this)
         val kind = if (info["isManagedProfile"] == true) "工作资料（Work Profile）" else "第 ${info["userId"]} 号用户（次用户 / 应用分身 / 双开空间）"
         showSplash("暂不支持在此用户下运行",
-            "当前 Proma 运行在$kind。\n\n" +
-                "Proma 安卓版内置的命令行工具与 Node.js 运行时只能在手机的主用户（机主空间）中使用，" +
+            "当前 HAM 运行在$kind。\n\n" +
+                "HAM 安卓版内置的命令行工具与 Node.js 运行时只能在手机的主用户（机主空间）中使用，" +
                 "在次用户、工作资料、应用分身或双开环境下无法启动。\n\n" +
-                "请切换到手机主用户（机主）后安装 Proma；如手机开启了“应用分身”，请打开主应用图标而不是分身图标。", -1)
+                "请切换到手机主用户（机主）后安装 HAM；如手机开启了“应用分身”，请打开主应用图标而不是分身图标。", -1)
         progress.visibility = View.GONE
         actions.visibility = View.GONE
         splash.alpha = 1f
@@ -329,7 +329,7 @@ class MainActivity : ComponentActivity() {
         val (wvPkg, major) = webViewMajor()
         if (major in 1 until minWebViewMajor) {
             statusText.text = "系统 WebView 版本过低（$major），需要 $minWebViewMajor 或更高"
-            detailText.text = "请在应用商店更新「Android System WebView」或「Chrome」后重新打开 Proma。\n当前：$wvPkg"
+            detailText.text = "请在应用商店更新「Android System WebView」或「Chrome」后重新打开 HAM。\n当前：$wvPkg"
             progress.visibility = View.GONE
             actions.visibility = View.VISIBLE
             showCover(); splash.animate().cancel(); splash.alpha = 1f

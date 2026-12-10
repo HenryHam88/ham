@@ -8,7 +8,7 @@ export interface PromaThinkingRequestSettings {
   selection: ThinkingSelection | undefined
 }
 
-/** Pi 可能已经按自己的理解写入的思考字段；由 Proma 编码时先清掉，避免两套参数并存。 */
+/** Pi 可能已经按自己的理解写入的思考字段；由 HAM 编码时先清掉，避免两套参数并存。 */
 const THINKING_KEYS = ['thinking', 'output_config', 'reasoning_effort', 'reasoning', 'enable_thinking', 'thinking_budget'] as const
 
 function isPayload(payload: unknown): payload is ProviderPayload {
@@ -30,7 +30,7 @@ function stripThinkingFields(payload: ProviderPayload): ProviderPayload {
 
 /**
  * 模型没有 Pi reasoning 能力（或用户在模型编辑页手动声明了思考方式）时，
- * 由 Proma 用与 Chat 相同的编码器写入思考参数。
+ * 由 HAM 用与 Chat 相同的编码器写入思考参数。
  */
 export function injectPromaThinking(payload: unknown, settings: PromaThinkingRequestSettings): unknown {
   if (!isPayload(payload)) return payload

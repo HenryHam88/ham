@@ -1,5 +1,5 @@
 /**
- * Proma Server 入口。
+ * HAM Server 入口。
  *
  * 用法：
  *   node server.cjs                 启动服务
@@ -32,7 +32,7 @@ const command = process.argv[2]
 
 function printBanner(token: string | null, url: string): void {
   const line = '═'.repeat(60)
-  console.log(`\n${line}\n  Proma Server 已启动  (Proma ${app.getVersion()} / server ${process.env.PROMA_SERVER_VERSION ?? 'dev'})\n  监听地址：${url}\n  数据目录：~/.proma（会话与配置） ~/.proma-server（服务器配置/上传/日志）`)
+  console.log(`\n${line}\n  HAM Server 已启动  (HAM ${app.getVersion()} / server ${process.env.PROMA_SERVER_VERSION ?? 'dev'})\n  监听地址：${url}\n  数据目录：~/.proma（会话与配置） ~/.proma-server（服务器配置/上传/日志）`)
   if (token) {
     console.log(`\n  ★ 首次启动，已生成访问令牌（只显示这一次，请妥善保存）：\n\n      ${token}\n\n  忘记令牌可执行：node server.cjs reset-token`)
   }

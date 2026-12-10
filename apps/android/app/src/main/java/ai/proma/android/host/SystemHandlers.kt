@@ -102,7 +102,7 @@ object SystemHandlers {
         // ---------- clipboard ----------
         val cm = { app.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager }
         rpc.register("clipboard.writeText") { p ->
-            withContext(Dispatchers.Main) { cm().setPrimaryClip(ClipData.newPlainText("Proma", p.optString("text"))) }; true
+            withContext(Dispatchers.Main) { cm().setPrimaryClip(ClipData.newPlainText("HAM", p.optString("text"))) }; true
         }
         rpc.register("clipboard.readText") {
             withContext(Dispatchers.Main) { cm().primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(app)?.toString() ?: "" }

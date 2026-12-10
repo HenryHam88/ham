@@ -22,7 +22,7 @@ export interface ResolvedAgentThinking {
   selection: ThinkingSelection | undefined
   /** 传给 Pi 的 thinkingLevel */
   piThinkingLevel: AgentThinkingLevel
-  /** 是否需要 Proma 扩展自行写入思考参数（Pi 不认识该模型的思考方式，或用户手动声明） */
+  /** 是否需要 HAM 扩展自行写入思考参数（Pi 不认识该模型的思考方式，或用户手动声明） */
   promaEncoded: boolean
 }
 
@@ -52,7 +52,7 @@ export function resolveAgentThinking(input: {
     globalDefault,
   })
   // profile 模型由 Pi（compilePiReasoningCapabilities + DeepSeek/OpenAI 扩展）编码；
-  // 只有自定义声明与 Pi 不认识的内置规则模型由 Proma 扩展编码。
+  // 只有自定义声明与 Pi 不认识的内置规则模型由 HAM 扩展编码。
   const promaEncoded = isThinkingAdjustable(control)
     && control.encoding !== 'pi'
     && control.encoding !== 'none'

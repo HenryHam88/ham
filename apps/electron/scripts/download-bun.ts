@@ -285,7 +285,7 @@ Bun 二进制下载脚本
  */
 async function main(): Promise<void> {
   console.log('='.repeat(60))
-  console.log('Proma Bun 二进制下载脚本')
+  console.log('HAM Bun 二进制下载脚本')
   console.log('='.repeat(60))
 
   try {

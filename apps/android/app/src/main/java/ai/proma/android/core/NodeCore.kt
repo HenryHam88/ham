@@ -20,7 +20,7 @@ import java.util.ArrayDeque
 import java.util.concurrent.TimeUnit
 
 /**
- * Proma 内核进程（Node 24 运行 server.cjs）的生命周期管理：
+ * HAM 内核进程（Node 24 运行 server.cjs）的生命周期管理：
  * 启动、就绪检测（stdout 中的 PROMA_READY 行）、日志落盘、崩溃后指数退避重启。
  */
 class NodeCore(private val ctx: Context, private val scope: CoroutineScope) {
@@ -90,7 +90,7 @@ class NodeCore(private val ctx: Context, private val scope: CoroutineScope) {
             if (now - windowStart > 120_000) { windowStart = now; attempt = 0 }
             attempt++
             if (attempt > 5) {
-                _state.value = State.Failed("Proma 内核连续崩溃（退出码 $exit）。可在“运行环境”中修复运行时，或导出日志反馈。", tailText())
+                _state.value = State.Failed("HAM 内核连续崩溃（退出码 $exit）。可在“运行环境”中修复运行时，或导出日志反馈。", tailText())
                 return
             }
             val backoff = (1000L shl (attempt - 1)).coerceAtMost(15_000L)

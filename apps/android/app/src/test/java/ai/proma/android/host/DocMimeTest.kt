@@ -23,7 +23,7 @@ class DocMimeTest {
     }
     @Test fun safeFileNameStripsIllegalCharacters() {
         assertEquals("a_b_c.pdf", DocMime.safeFileName("a/b:c.pdf"))
-        assertEquals("Proma-file", DocMime.safeFileName("  ...  "))
+        assertEquals("HAM-file", DocMime.safeFileName("  ...  "))
         assertEquals("中文 名.pdf", DocMime.safeFileName("中文 名.pdf"))
         assertEquals(120, DocMime.safeFileName("x".repeat(300)).length)
     }

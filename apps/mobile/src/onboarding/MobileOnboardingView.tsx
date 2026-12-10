@@ -135,7 +135,7 @@ export function MobileOnboardingView({ onComplete, initialStep }: MobileOnboardi
       onTouchEnd={onTouchEnd}
     >
       <div className="flex h-11 shrink-0 items-center justify-between px-4">
-        <div className="text-xs text-muted-foreground">{firstRun && idx === 0 ? '欢迎使用 Proma' : `${idx + 1} / ${STEPS.length}`}</div>
+        <div className="text-xs text-muted-foreground">{firstRun && idx === 0 ? '欢迎使用 HAM' : `${idx + 1} / ${STEPS.length}`}</div>
         {!last && (
           <button type="button" data-testid="pm-onboarding-skip" onClick={() => void finish()} className="min-h-[44px] px-2 text-sm text-muted-foreground">
             跳过

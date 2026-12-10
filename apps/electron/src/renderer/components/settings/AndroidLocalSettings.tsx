@@ -1,5 +1,5 @@
 /**
- * AndroidLocalSettings —「本机（安卓）」设置（仅 Proma 安卓本地版显示）
+ * AndroidLocalSettings —「本机（安卓）」设置（仅 HAM 安卓本地版显示）
  *
  * Ubuntu（proot）安装 / 删除与镜像选择、OfficeCLI、所有文件访问（Obsidian 仓库等）、
  * 电池优化与精确闹钟（后台 Agent、提醒准时）、通知、Agent 浏览器（WebView 调试）开关、诊断日志导出。
@@ -23,7 +23,7 @@ interface LocalStatus { host: HostState; ubuntu: UbuntuState; job: JobState | nu
 
 function invoke<T>(channel: string, ...args: unknown[]): Promise<T> {
   const t = (window as unknown as { __promaTransport?: { invoke(c: string, a: unknown[]): Promise<unknown> } }).__promaTransport
-  if (!t) return Promise.reject(new Error('未连接 Proma 内核'))
+  if (!t) return Promise.reject(new Error('未连接 HAM 内核'))
   return t.invoke(channel, args) as Promise<T>
 }
 
@@ -86,7 +86,7 @@ export function AndroidLocalSettings(): React.ReactElement {
 
       <SettingsSection title="后台运行与提醒" description="让 Agent 在熄屏 / 切到后台时继续运行，并让提醒、闹钟准时触发" action={<Button size="sm" variant="ghost" onClick={() => void refresh(true)} aria-label="刷新"><RefreshCw size={14} /></Button>}>
         <SettingsCard>
-          <SettingsRow label="忽略电池优化" description="未开启时，系统可能在后台冻结 Proma，导致长任务中断、定时任务延迟">
+          <SettingsRow label="忽略电池优化" description="未开启时，系统可能在后台冻结 HAM，导致长任务中断、定时任务延迟">
             <div className="flex items-center gap-2"><StatusBadge ok={h.ignoringBatteryOptimizations} />{!h.ignoringBatteryOptimizations && <Button size="sm" disabled={busy === 'battery'} onClick={() => void request('battery')}>去开启</Button>}</div>
           </SettingsRow>
           <SettingsRow label="精确闹钟" description={h.exactAlarmNeedsGrant ? '提醒与定时任务按分钟准时触发（Android 12+ 需授权）' : '本系统版本默认允许'}>
@@ -95,7 +95,7 @@ export function AndroidLocalSettings(): React.ReactElement {
           <SettingsRow label="通知" description="Agent 完成、出错、提醒到期时通知你">
             <div className="flex items-center gap-2"><StatusBadge ok={h.notificationsEnabled} okText="已允许" badText="已关闭" />{!h.notificationsEnabled && <Button size="sm" disabled={busy === 'notifications'} onClick={() => void request('notifications')}>去开启</Button>}</div>
           </SettingsRow>
-          <SettingsRow label="部分手机还需要" description="小米 / 华为 / OPPO / vivo 等需在系统设置中把 Proma 设为「允许自启动」「后台无限制」">
+          <SettingsRow label="部分手机还需要" description="小米 / 华为 / OPPO / vivo 等需在系统设置中把 HAM 设为「允许自启动」「后台无限制」">
             <Button size="sm" variant="outline" onClick={() => void request('appSettings')}>打开应用设置</Button>
           </SettingsRow>
         </SettingsCard>
@@ -103,7 +103,7 @@ export function AndroidLocalSettings(): React.ReactElement {
 
       <SettingsSection title="文件访问" description="读写手机存储中的任意目录（如 Obsidian 仓库 /sdcard/Documents/…），可直接作为工作区或附加目录">
         <SettingsCard>
-          <SettingsRow label="所有文件访问权限" description="只用于你在 Proma 中选择的目录；Proma 不会上传你的文件">
+          <SettingsRow label="所有文件访问权限" description="只用于你在 HAM 中选择的目录；HAM 不会上传你的文件">
             <div className="flex items-center gap-2"><StatusBadge ok={h.allFilesAccess} okText="已授权" badText="未授权" />{!h.allFilesAccess && <Button size="sm" disabled={busy === 'allFiles'} onClick={() => void request('allFiles')}>去授权</Button>}</div>
           </SettingsRow>
         </SettingsCard>
@@ -119,7 +119,7 @@ export function AndroidLocalSettings(): React.ReactElement {
           )}
           <SettingsRow label={u.installed ? '管理' : '安装'} description={u.installed ? '在终端中运行 proma-ubuntu run 进入 Ubuntu；Agent 也可调用该命令' : '下载后校验 SHA256；网络中断可重试（断点续传）'}>
             {u.installed
-              ? <Button size="sm" variant="destructive" disabled={running} onClick={() => void act('ub-rm', () => invoke('android:ubuntu-remove'), '删除 Ubuntu 及其中安装的所有软件？（Proma 的会话和工作区文件不受影响）')}>删除</Button>
+              ? <Button size="sm" variant="destructive" disabled={running} onClick={() => void act('ub-rm', () => invoke('android:ubuntu-remove'), '删除 Ubuntu 及其中安装的所有软件？（HAM 的会话和工作区文件不受影响）')}>删除</Button>
               : <Button size="sm" disabled={running} onClick={() => void act('ub-in', () => invoke('android:ubuntu-install', { mirror }))}>安装</Button>}
           </SettingsRow>
           <SettingsRow label="Office 文档预览（OfficeCLI）" description={u.installed ? '高保真预览 docx / xlsx / pptx（约 35 MB，从 GitHub 下载）。未安装或运行失败时自动使用内置解析器' : '需要先安装 Ubuntu；未安装时使用内置解析器预览 Office 文档'}>
@@ -143,7 +143,7 @@ export function AndroidLocalSettings(): React.ReactElement {
         <SettingsCard>
           <SettingsSelect
             label="允许 Agent 控制浏览器（WebView 调试）"
-            description={'开启后，Agent 首次使用浏览器时会打开 WebView 调试接口：手机上的其他应用无法连接，但用 USB 调试连接这台手机的电脑可以用 chrome://inspect 查看 Proma 的页面。关闭后 Agent 浏览器工具不可用。' + (h.webviewDebugActive ? '（当前已打开）' : '')}
+            description={'开启后，Agent 首次使用浏览器时会打开 WebView 调试接口：手机上的其他应用无法连接，但用 USB 调试连接这台手机的电脑可以用 chrome://inspect 查看 HAM 的页面。关闭后 Agent 浏览器工具不可用。' + (h.webviewDebugActive ? '（当前已打开）' : '')}
             value={h.webviewDebugMode ?? 'on-demand'}
             onValueChange={(v) => void act('wv', () => invoke('android:set-webview-debug', v))}
             options={[{ value: 'on-demand', label: '首次使用时开启' }, { value: 'off', label: '关闭' }]}
@@ -153,7 +153,7 @@ export function AndroidLocalSettings(): React.ReactElement {
 
       <SettingsSection title="诊断">
         <SettingsCard>
-          <SettingsRow label="本机信息" description={`${h.device ?? ''} · Android ${h.release ?? ''}（SDK ${h.sdk ?? ''}）· ${h.abi ?? ''} · Proma ${h.appVersion ?? ''}`} />
+          <SettingsRow label="本机信息" description={`${h.device ?? ''} · Android ${h.release ?? ''}（SDK ${h.sdk ?? ''}）· ${h.abi ?? ''} · HAM ${h.appVersion ?? ''}`} />
           <SettingsRow label="导出诊断日志" description="遇到问题时导出并发给开发者（包含设备信息与内核日志，不含 API Key）">
             <Button size="sm" variant="outline" disabled={busy === 'logs'} onClick={() => void act('logs', () => invoke('android:share-logs'))}>导出</Button>
           </SettingsRow>

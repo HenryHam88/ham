@@ -69,7 +69,7 @@ export class ResearchHttp {
   constructor(options: HttpClientOptions = {}) {
     this.fetchFn = options.fetchFn ?? ((u, i) => fetch(u, i))
     this.opts = {
-      userAgent: options.userAgent ?? 'Proma-Research/0.19.58 (+https://github.com/HenryHam88/proma-android)',
+      userAgent: options.userAgent ?? 'HAM-Research/1.0.0 (+https://github.com/HenryHam88/ham)',
       contactEmail: options.contactEmail,
       intervals: { ...DEFAULT_INTERVAL_MS, datacite: 250, ...(options.intervals ?? {}) } as Record<Bucket, number>,
       maxRetries: options.maxRetries ?? 3,

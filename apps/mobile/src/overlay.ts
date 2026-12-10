@@ -1,5 +1,5 @@
 /**
- * 远程客户端浮层（原生 DOM 实现，不依赖 Proma 的 React 树）：
+ * 远程客户端浮层（原生 DOM 实现，不依赖 HAM 的 React 树）：
  * - 首次启动：填写服务器地址 + 访问令牌
  * - 连接状态提示条（断线/重连中）
  * - 服务器发来的"远程对话框"：选择服务器上的文件/文件夹、从手机上传、保存/下载、确认框
@@ -113,7 +113,7 @@ export function showSetup(errorText?: string, prefill?: { serverUrl?: string }):
     btn.textContent = '正在连接…'
     try {
       const health = await fetch(`${serverUrl}/api/health`, { cache: 'no-store' }).then((r) => r.json() as Promise<{ ok?: boolean; name?: string }>)
-      if (!health?.ok || health.name !== 'proma-server') throw new Error('该地址不是 Proma 服务器')
+      if (!health?.ok || health.name !== 'proma-server') throw new Error('该地址不是 HAM 服务器')
       const auth = await fetch(`${serverUrl}/api/auth/check`, { headers: { Authorization: `Bearer ${token}` } })
       if (auth.status === 429) throw new Error('尝试次数过多，请 15 分钟后再试')
       if (!auth.ok) throw new Error('访问令牌不正确')
@@ -411,7 +411,7 @@ export function showAbout(t: Transport): void {
     wrap.append(
       el('h2', { text: `关于 ${BRANDING.appName}` }),
       el('p', { text: `客户端 ${__MOBILE_VERSION__}（界面基于 ${BRANDING.upstreamName} ${__APP_VERSION__}）${isNativeApp() ? ' · 安卓 App' : ' · 网页版'}` }),
-      el('p', { text: `服务器：${t.base}${w ? `（Proma ${w.appVersion} / server ${w.serverVersion}）` : ''}` }),
+      el('p', { text: `服务器：${t.base}${w ? `（HAM ${w.appVersion} / server ${w.serverVersion}）` : ''}` }),
       devices,
       el('p', { text: `本应用是开源项目 ${BRANDING.upstreamName} 的修改版本（非官方），原作者 ErlichLiu 及 Proma 贡献者。原项目：` }), up,
       el('p', { text: `本应用以 ${BRANDING.license} 协议发布，你有权获取完整源代码：` }), src,

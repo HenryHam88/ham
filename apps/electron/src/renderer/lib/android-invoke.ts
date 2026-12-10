@@ -1,7 +1,7 @@
 /** 调用安卓本地版内核专属 IPC（android:* 通道，apps/server/src/android/*） */
 export function androidInvoke<T>(channel: string, ...args: unknown[]): Promise<T> {
   const t = (window as unknown as { __promaTransport?: { invoke(c: string, a: unknown[]): Promise<unknown> } }).__promaTransport
-  if (!t) return Promise.reject(new Error('未连接 Proma 内核'))
+  if (!t) return Promise.reject(new Error('未连接 HAM 内核'))
   return t.invoke(channel, args) as Promise<T>
 }
 

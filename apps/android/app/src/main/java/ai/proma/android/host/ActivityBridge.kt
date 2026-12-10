@@ -35,7 +35,7 @@ object ActivityBridge {
                 delay(300)
             }
             @Suppress("UNREACHABLE_CODE") null
-        } ?: throw IllegalStateException("Proma 界面未打开，无法显示系统对话框")
+        } ?: throw IllegalStateException("HAM 界面未打开，无法显示系统对话框")
     }
 
     @Suppress("DEPRECATION")

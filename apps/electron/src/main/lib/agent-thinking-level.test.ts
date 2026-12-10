@@ -100,7 +100,7 @@ describe('resolveAgentThinking（会话显式 > 模型默认 > 全局默认 > �
     expect(r.selection).toBeUndefined()
     expect(r.promaEncoded).toBe(false)
   })
-  test('自定义声明：由 Proma 扩展编码，并清掉 Pi 自己写的思考字段', () => {
+  test('自定义声明：由 HAM 扩展编码，并清掉 Pi 自己写的思考字段', () => {
     const r = resolveAgentThinking({
       settings: {}, sessionMeta: { reasoningLevel: 'high', reasoningBudget: 6000 },
       provider: 'custom', modelId: 'my-local-qwen', modelConfig: { mode: 'budget', budgetMax: 16384 },
@@ -110,7 +110,7 @@ describe('resolveAgentThinking（会话显式 > 模型默认 > 全局默认 > �
     const payload = injectPromaThinking({ model: 'my-local-qwen', reasoning_effort: 'high', messages: [] }, r)
     expect(payload).toEqual({ model: 'my-local-qwen', messages: [], enable_thinking: true, thinking_budget: 6144 })
   })
-  test('Pi 不认识的内置规则模型（通义 qwen-plus）：Proma 编码 enable_thinking', () => {
+  test('Pi 不认识的内置规则模型（通义 qwen-plus）：HAM 编码 enable_thinking', () => {
     const r = resolveAgentThinking({ settings: {}, sessionMeta: { reasoningLevel: 'medium' }, provider: 'qwen', modelId: 'qwen-plus' })
     expect(r.promaEncoded).toBe(true)
     expect(injectPromaThinking({ model: 'qwen-plus' }, r)).toEqual({ model: 'qwen-plus', enable_thinking: true, thinking_budget: 8192 })

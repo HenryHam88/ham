@@ -84,7 +84,7 @@ export function MobileActionSheet({ open, onOpenChange, agentSessionId, appMode,
     ] : []),
     { key: 'new', label: appMode === 'agent' ? '新建 Agent 会话' : '新建对话', icon: appMode === 'agent' ? Bot : MessageSquarePlus, run: onNewSession },
     { key: 'faq', label: '常见问题', icon: HelpCircle, run: () => setFaqOpen(true) },
-    { key: 'guide', label: 'Proma 新手引导', icon: GraduationCap, run: () => setReplay(true) },
+    { key: 'guide', label: 'HAM 新手引导', icon: GraduationCap, run: () => setReplay(true) },
   ]
 
   return (

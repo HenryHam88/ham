@@ -166,7 +166,7 @@ object BrowserManager {
             builtInZoomControls = true
             displayZoomControls = false
             mediaPlaybackRequiresUserGesture = true
-            // 去掉 WebView 专有标记，让站点按普通 Chromium 提供页面；保留 Chrome token，并诚实追加 Proma 标识
+            // 去掉 WebView 专有标记，让站点按普通 Chromium 提供页面；保留 Chrome token，并诚实追加 HAM 标识
             val base = userAgentString.replace("; wv)", ")").replace(Regex("\\s*Version/\\d+\\.\\d+"), "")
             userAgentString = if (userAgent.isBlank()) base else "$base ${userAgent.trim().substringAfterLast(' ')}".trim()
         }

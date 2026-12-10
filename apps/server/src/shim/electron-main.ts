@@ -1,7 +1,7 @@
 /**
  * 服务器端 `electron` 模块替身（Electron API 兼容层）。
  *
- * Proma 的主进程代码（apps/electron/src/main）大量 import 'electron'。
+ * HAM 的主进程代码（apps/electron/src/main）大量 import 'electron'。
  * 在云服务器上我们不运行 Electron/Chromium，而是用 esbuild 把 'electron'
  * 别名到本文件，让原有 IPC handler、Agent 运行时、定时任务、Bridge 等
  * 代码原封不动地跑在普通 Node.js 里：
@@ -44,7 +44,7 @@ function unsupported(feature: string): Error {
 // ─────────────────────────────── app ───────────────────────────────
 
 const appPaths = new Map<string, string>()
-let appName = 'Proma'
+let appName = 'HAM'
 
 function defaultPath(name: string): string {
   const home = homedir()
@@ -223,7 +223,7 @@ export class WebContents extends EventEmitter {
   isFocused(): boolean { return this.broadcast }
   focus(): void {}
   getURL(): string { return 'proma-server://app' }
-  getTitle(): string { return 'Proma' }
+  getTitle(): string { return 'HAM' }
   async loadURL(): Promise<void> { setImmediate(() => { this.emit('did-finish-load') }) }
   async loadFile(): Promise<void> { setImmediate(() => { this.emit('did-finish-load') }) }
   async executeJavaScript(): Promise<undefined> { return undefined }
@@ -245,7 +245,7 @@ export class WebContents extends EventEmitter {
   getProcessId(): number { return process.pid }
   getOSProcessId(): number { return process.pid }
   setUserAgent(): void {}
-  getUserAgent(): string { return 'Proma-Server' }
+  getUserAgent(): string { return 'HAM-Server' }
   setBackgroundThrottling(): void {}
   setAudioMuted(): void {}
   insertCSS(): Promise<string> { return Promise.resolve('') }
@@ -363,7 +363,7 @@ export class BrowserWindow extends EventEmitter {
   setMenu(): void {}
   removeMenu(): void {}
   setTitle(): void {}
-  getTitle(): string { return 'Proma' }
+  getTitle(): string { return 'HAM' }
   setIcon(): void {}
   setOpacity(): void {}
   setBackgroundColor(): void {}
@@ -635,7 +635,7 @@ export class Notification extends EventEmitter {
   static isSupported(): boolean { return true }
   constructor(private options: { title?: string; body?: string; silent?: boolean } = {}) { super() }
   show(): void {
-    getShimHub().notifyClient(undefined, 'notification', { title: this.options.title ?? 'Proma', body: this.options.body ?? '' })
+    getShimHub().notifyClient(undefined, 'notification', { title: this.options.title ?? 'HAM', body: this.options.body ?? '' })
     this.emit('show')
   }
   close(): void { this.emit('close') }
@@ -813,7 +813,7 @@ function makeSession(partition = ''): Record<string, unknown> {
     setDevicePermissionHandler: (): void => {},
     setDisplayMediaRequestHandler: (): void => {},
     setUserAgent: (ua: string): void => { self.__ua = ua },
-    getUserAgent: (): string => (process.env.PROMA_ANDROID === '1' ? String(self.__ua ?? '') : 'Proma-Server'),
+    getUserAgent: (): string => (process.env.PROMA_ANDROID === '1' ? String(self.__ua ?? '') : 'HAM-Server'),
     setProxy: async (): Promise<void> => {},
     resolveProxy: async (): Promise<string> => 'DIRECT',
     closeAllConnections: async (): Promise<void> => {},

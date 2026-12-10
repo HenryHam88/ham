@@ -123,7 +123,7 @@ describe('ModelThinkingConfig.encoding（手动请求格式）', () => {
     expect(c.encoding).toBe('anthropic-budget')
     expect(applyThinkingToBody(body, c, { level: 'high', budgetTokens: 8192 })).toMatchObject({ thinking: { type: 'enabled', budget_tokens: 8192 } })
   })
-  test('自动识别 + 编码：档位不变，只换方言，改由 Proma 编码', () => {
+  test('自动识别 + 编码：档位不变，只换方言，改由 HAM 编码', () => {
     const auto = ctl('custom', 'qwen3-235b-a22b')
     const c = ctl('custom', 'qwen3-235b-a22b', { mode: 'auto', encoding: 'generic-thinking' })
     expect(c.levels).toEqual(auto.levels)
@@ -143,7 +143,7 @@ describe('ModelThinkingConfig.encoding（手动请求格式）', () => {
 
 describe('Agent：Pi catalog 认识但方言不同的模型（通用端点）', () => {
   const pi = { levels: ['off', 'low', 'medium', 'high'] as const, defaultLevel: 'medium' as const }
-  test('custom 上的 qwen3：Proma 编码 enable_thinking，而不是交给 Pi 写 reasoning_effort', () => {
+  test('custom 上的 qwen3：HAM 编码 enable_thinking，而不是交给 Pi 写 reasoning_effort', () => {
     const c = resolveThinkingControl({ provider: 'custom', modelId: 'qwen3-235b-a22b', piCapability: { source: 'pi-catalog', levels: [...pi.levels], defaultLevel: pi.defaultLevel } })
     expect(c.encoding).toBe('qwen-thinking')
     expect(c.source).toBe('builtin')

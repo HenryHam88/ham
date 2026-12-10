@@ -1,6 +1,6 @@
 /**
  * 安卓版 sharp 替身：sharp 依赖 libvips 预编译件（无 Android 版本），
- * 这里用宿主的 Bitmap 解码 / 缩放 / 重新编码实现 Proma 用到的子集：
+ * 这里用宿主的 Bitmap 解码 / 缩放 / 重新编码实现 HAM 用到的子集：
  *   sharp(buf|path).metadata() / .resize() / .flatten() / .jpeg() / .png() / .webp() / .toBuffer() / .toFile()
  */
 import { mkdtempSync, readFileSync, rmSync, writeFileSync, copyFileSync } from 'node:fs'

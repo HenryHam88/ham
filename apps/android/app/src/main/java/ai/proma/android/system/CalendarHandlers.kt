@@ -13,7 +13,7 @@ import java.util.TimeZone
 
 /**
  * 系统日历同步（替代 macOS EventKit）：通过 CalendarContract 读写系统日历。
- * 安卓没有系统级待办 API，Todo 只保存在 Proma 内。
+ * 安卓没有系统级待办 API，Todo 只保存在 HAM 内。
  */
 object CalendarHandlers {
     private val PERMS = arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)

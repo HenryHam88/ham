@@ -1,5 +1,5 @@
 /**
- * 与 Proma Server 的 WebSocket 连接：断线自动重连、错过事件补发、调用排队。
+ * 与 HAM Server 的 WebSocket 连接：断线自动重连、错过事件补发、调用排队。
  * 协议说明见 apps/server/src/gateway.ts。
  */
 import { getClientId, isNativeApp, type ConnectionSettings } from './settings'

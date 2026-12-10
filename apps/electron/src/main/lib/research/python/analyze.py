@@ -1,4 +1,4 @@
-# Proma 科研模式 · Python 数据分析后端（pandas / scipy / matplotlib）
+# HAM 科研模式 · Python 数据分析后端（pandas / scipy / matplotlib）
 # 输入：argv[1] = 任务 JSON {files:[{name,path}], out_dir}；输出：stdout 一行 JSON（与内置引擎 AnalysisResult 同形，engine = "python"）
 import json, math, os, sys, warnings
 warnings.filterwarnings("ignore")

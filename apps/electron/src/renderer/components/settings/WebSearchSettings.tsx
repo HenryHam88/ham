@@ -289,7 +289,7 @@ export function WebSearchSettings(): React.ReactElement {
           </>
         )}
 
-        <SettingsSection title="检测" description="用「Proma AI」真实搜索一次，当前填写的内容无需先保存。自定义接口会在下方显示解析出的结果预览。">
+        <SettingsSection title="检测" description="用「HAM AI」真实搜索一次，当前填写的内容无需先保存。自定义接口会在下方显示解析出的结果预览。">
           <SettingsCard>
             <div className="px-4 py-3">
               <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => void runTest()} data-testid="pm-web-test">

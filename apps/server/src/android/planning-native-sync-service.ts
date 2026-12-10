@@ -4,7 +4,7 @@
  * 上游在 macOS 上通过 EventKit 原生插件执行 7 个命令；这里把同样的命令经 Host RPC `planning.native`
  * 交给 Kotlin（PlanningSyncHandlers.kt，CalendarContract 实现）。语义差异：
  *  - 日历（calendar）：完整支持（授权、目标列表、读取、写入、删除、变更订阅）。
- *  - 提醒事项（reminder）：安卓没有系统级提醒事项存储 → 始终 unsupported；Todo 提醒由 Proma 自己调度并发系统通知。
+ *  - 提醒事项（reminder）：安卓没有系统级提醒事项存储 → 始终 unsupported；Todo 提醒由 HAM 自己调度并发系统通知。
  * 非安卓（宿主测试）时与上游非 macOS 行为一致：supported=false，不抛错。
  */
 import type {
@@ -128,7 +128,7 @@ export function subscribePlanningNativeSyncChanges(listener: () => void): boolea
 
 export async function upsertPlanningNativeSyncItem(entity: PlanningNativeSyncEntity, item: PlanningNativeSyncItem): Promise<PlanningNativeSyncIdentifiers> {
   if (!isAndroid) throw new Error('当前平台不支持系统日历同步')
-  if (entity !== 'calendar') throw new Error('安卓没有系统提醒事项，Todo 仅保存在 Proma 内（到期提醒以系统通知送达）')
+  if (entity !== 'calendar') throw new Error('安卓没有系统提醒事项，Todo 仅保存在 HAM 内（到期提醒以系统通知送达）')
   if (typeof item.startAt !== 'number') throw new Error('日程缺少开始时间')
   return clean(await command<PlanningNativeSyncIdentifiers>('upsert', entity, item))
 }

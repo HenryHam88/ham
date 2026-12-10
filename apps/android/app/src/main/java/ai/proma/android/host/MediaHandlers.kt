@@ -71,7 +71,7 @@ object MediaHandlers {
         val pm = ctx.packageManager
         if (!pm.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) throw IllegalStateException("这台设备没有可用的相机")
         if (!ActivityBridge.requestPermissions(arrayOf(Manifest.permission.CAMERA))) {
-            throw IllegalStateException("没有相机权限：请在系统设置 → 应用 → Proma → 权限中允许使用相机后重试")
+            throw IllegalStateException("没有相机权限：请在系统设置 → 应用 → HAM → 权限中允许使用相机后重试")
         }
         val dir = File(ctx.cacheDir, "camera").apply { mkdirs() }
         val file = File(dir, "IMG_${System.currentTimeMillis()}.jpg")

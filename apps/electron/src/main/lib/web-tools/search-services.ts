@@ -396,7 +396,7 @@ const REASON: Record<string, string> = {
   bad_request: '请求被拒绝或参数有误', not_configured: '配置不完整', empty: '没有返回结果', http: '服务返回错误',
 }
 
-export async function testSearchService(svc: ResolvedSearchService, fetchFn: FetchFn, query = 'Proma AI', signal?: AbortSignal): Promise<ServiceTestResult> {
+export async function testSearchService(svc: ResolvedSearchService, fetchFn: FetchFn, query = 'HAM AI', signal?: AbortSignal): Promise<ServiceTestResult> {
   const t0 = Date.now()
   let search: ServiceTestResult
   try {

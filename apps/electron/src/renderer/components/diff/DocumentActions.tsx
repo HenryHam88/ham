@@ -1,6 +1,6 @@
 /**
  * DocumentActions — 安卓预览页的「用其它应用打开 / 分享 / 保存到手机」
- * 由 Kotlin 宿主实现（FileProvider ACTION_VIEW / ACTION_SEND，MediaStore 下载/Proma）。
+ * 由 Kotlin 宿主实现（FileProvider ACTION_VIEW / ACTION_SEND，MediaStore 下载/HAM）。
  */
 import * as React from 'react'
 import { Download, ExternalLink, Loader2, Share2 } from 'lucide-react'

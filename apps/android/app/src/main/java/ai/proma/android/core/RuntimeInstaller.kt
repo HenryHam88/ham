@@ -10,7 +10,7 @@ import java.io.File
 /**
  * 运行时安装器：把 APK 内的两个压缩包解压到数据目录。
  *  - bootstrap-<arch>.zip → usr/（bash、coreutils、git、ripgrep、Node 24 …，Termux 格式，含 SYMLINKS.txt）
- *  - proma-core.zip       → core/（Proma 主进程打包产物、Agent 运行时、界面静态文件、默认 Skills）
+ *  - proma-core.zip       → core/（HAM 主进程打包产物、Agent 运行时、界面静态文件、默认 Skills）
  *
  * 安全升级：先解压到 *.staging，完成后原子替换；中途被杀进程下次启动从断点续传（ZipExtractor），不会启用半套运行时。
  */
@@ -35,7 +35,7 @@ class RuntimeInstaller(private val ctx: Context) {
 
     fun install(onProgress: (Progress) -> Unit) {
         if (!Paths.isSupportedUser(ctx)) {
-            throw InstallException("当前是工作资料或多用户环境（数据目录不是 ${Paths.FIXED_DATA_DIR}），内置运行时无法使用。请在手机主用户下安装 Proma。")
+            throw InstallException("当前是工作资料或多用户环境（数据目录不是 ${Paths.FIXED_DATA_DIR}），内置运行时无法使用。请在手机主用户下安装 HAM。")
         }
         ensureFreeSpace(450L * 1024 * 1024)
         val prefixVer = assetVersion(prefixAsset)
@@ -44,7 +44,7 @@ class RuntimeInstaller(private val ctx: Context) {
         }
         val coreVer = assetVersion(coreAsset)
         if (installedVersion(Paths.core(ctx)) != coreVer) {
-            extractTermuxZip(coreAsset, Paths.core(ctx), coreVer, "正在安装 Proma 内核", 70, 98, onProgress)
+            extractTermuxZip(coreAsset, Paths.core(ctx), coreVer, "正在安装 HAM 内核", 70, 98, onProgress)
         }
         finishLayout()
         onProgress(Progress("完成", 100))
@@ -84,7 +84,7 @@ class RuntimeInstaller(private val ctx: Context) {
         if (!profile.exists()) {
             profile.writeText(
                 """
-                # Proma 安卓版默认 shell 配置
+                # HAM 安卓版默认 shell 配置
                 export PS1='\[\e[32m\]\w\[\e[0m\] \$ '
                 alias ll='ls -la'
                 """.trimIndent() + "\n"

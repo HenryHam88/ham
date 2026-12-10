@@ -18,7 +18,7 @@ export function detectIsMac(): boolean {
   return typeof navigator !== 'undefined' && /mac/i.test(navigator.platform || '')
 }
 
-/** Proma 安卓本地版（Kotlin 宿主向界面 WebView 注入 window.PromaAndroid） */
+/** HAM 安卓本地版（Kotlin 宿主向界面 WebView 注入 window.PromaAndroid） */
 export function detectIsAndroidLocal(): boolean {
   return typeof window !== 'undefined' && !!(window as unknown as { PromaAndroid?: unknown }).PromaAndroid
 }

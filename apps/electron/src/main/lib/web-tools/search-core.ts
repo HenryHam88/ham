@@ -219,7 +219,7 @@ export async function fetchPageLocal(rawUrl: string, fetchFn: FetchFn, signal?: 
       try {
         res = await fetchFn(url.toString(), {
           redirect: 'manual', signal: ctl.signal,
-          headers: { 'User-Agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Mobile Safari/537.36 Proma', Accept: 'text/html,application/xhtml+xml,text/plain,application/json;q=0.9,*/*;q=0.5', 'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8' },
+          headers: { 'User-Agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Mobile Safari/537.36 HAM', Accept: 'text/html,application/xhtml+xml,text/plain,application/json;q=0.9,*/*;q=0.5', 'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8' },
         })
       } catch (error) { throw describeNetworkError(error, url.hostname) }
       if (res.status >= 300 && res.status < 400 && res.headers.get('location')) {

@@ -24,7 +24,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 /**
- * 前台服务：持有 Proma 内核（Node 进程）。界面被系统回收时 Agent、远程桥、定时任务继续运行。
+ * 前台服务：持有 HAM 内核（Node 进程）。界面被系统回收时 Agent、远程桥、定时任务继续运行。
  *
  * 后台韧性：
  *  - 运行任务数变化直接更新已运行的服务实例（不从后台调用 startForegroundService，安卓 12+ 会抛异常）
@@ -35,7 +35,7 @@ class CoreService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
-    @Volatile private var coreText = "正在启动 Proma 内核…"
+    @Volatile private var coreText = "正在启动 HAM 内核…"
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -49,11 +49,11 @@ class CoreService : Service() {
             core.state.collectLatest { s ->
                 coreText = when (s) {
                     is NodeCore.State.Installing -> "${s.stage} ${s.percent}%"
-                    NodeCore.State.Starting -> "正在启动 Proma 内核…"
-                    is NodeCore.State.Ready -> "Proma 正在后台待命"
+                    NodeCore.State.Starting -> "正在启动 HAM 内核…"
+                    is NodeCore.State.Ready -> "HAM 正在后台待命"
                     is NodeCore.State.Restarting -> s.reason
                     is NodeCore.State.Failed -> "内核出错：${s.message.take(60)}"
-                    NodeCore.State.Idle -> "Proma 已停止"
+                    NodeCore.State.Idle -> "HAM 已停止"
                 }
                 refresh()
             }
@@ -107,13 +107,13 @@ class CoreService : Service() {
         if (busy()) {
             if (wakeLock?.isHeld != true) {
                 wakeLock = (getSystemService(Context.POWER_SERVICE) as PowerManager)
-                    .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Proma:agent").apply { setReferenceCounted(false); acquire(LOCK_TIMEOUT_MS) }
+                    .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "HAM:agent").apply { setReferenceCounted(false); acquire(LOCK_TIMEOUT_MS) }
             }
             if (wifiLock?.isHeld != true) {
                 try {
                     @Suppress("DEPRECATION")
                     wifiLock = (applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager)
-                        .createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "Proma:agent").apply { setReferenceCounted(false); acquire() }
+                        .createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "HAM:agent").apply { setReferenceCounted(false); acquire() }
                     handler.removeCallbacks(releaseWifi); handler.postDelayed(releaseWifi, LOCK_TIMEOUT_MS)
                 } catch (e: Exception) { Log.w(TAG, "Wi-Fi 锁不可用", e) }
             }
@@ -134,12 +134,12 @@ class CoreService : Service() {
         val ready = core(this).state.value is NodeCore.State.Ready
         val text = when {
             sub.active && ready -> SubagentProgress.describe(sub)
-            tasks > 0 && ready -> "Proma 正在运行任务（$tasks 个）…"
+            tasks > 0 && ready -> "HAM 正在运行任务（$tasks 个）…"
             else -> coreText
         }
         val b = NotificationCompat.Builder(this, Notifications.CH_CORE)
             .setSmallIcon(R.drawable.ic_stat_proma)
-            .setContentTitle("Proma")
+            .setContentTitle("HAM")
             .setContentText(text)
             .setOngoing(true)
             .setShowWhen(false)

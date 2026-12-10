@@ -1,5 +1,5 @@
 /**
- * 保存图片：安卓本地版保存到系统相册（Pictures/Proma），其它平台沿用「另存为」
+ * 保存图片：安卓本地版保存到系统相册（Pictures/HAM），其它平台沿用「另存为」
  */
 import { toast } from 'sonner'
 import { detectIsAndroidLocal } from './platform'
@@ -23,7 +23,7 @@ export function saveImage(localPath: string, filename: string, mimeType?: string
     const id = toast.loading('正在保存到相册…')
     try {
       const r = await androidInvoke<{ album: string; name: string }>('android:save-to-gallery', { localPath, mimeType: mimeType ?? guessMime(filename), name: filename })
-      toast.success(`已保存到相册（${r?.album ?? 'Pictures/Proma'}）`, { id })
+      toast.success(`已保存到相册（${r?.album ?? 'Pictures/HAM'}）`, { id })
     } catch (error) {
       toast.error(`保存失败：${cleanIpcError(error)}`, { id, action: { label: '重试', onClick: () => saveImage(localPath, filename, mimeType) } })
     }
@@ -56,7 +56,7 @@ export function saveImageFromUrl(url: string, filename: string, mimeType: string
       const blob = await res.blob()
       const dataBase64 = await blobToBase64(blob)
       const r = await androidInvoke<{ album: string; name: string }>('android:save-to-gallery', { dataBase64, mimeType: mimeType ?? (blob.type || guessMime(filename)), name: filename })
-      toast.success(`已保存到相册（${r?.album ?? 'Pictures/Proma'}）`, { id })
+      toast.success(`已保存到相册（${r?.album ?? 'Pictures/HAM'}）`, { id })
     } catch (error) {
       toast.error(`保存失败：${cleanIpcError(error)}`, { id, action: { label: '重试', onClick: () => saveImageFromUrl(url, filename, mimeType, fallbackPath) } })
     }

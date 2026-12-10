@@ -69,7 +69,7 @@ export const TIPS: Tip[] = [
   { id: 'touch-attach', text: '点输入框下方的回形针，可以从手机相册或文件中添加附件', platform: 'touch' },
   { id: 'touch-panel', text: 'Agent 会话里点右上角的面板按钮，可以查看文件、终端和浏览器', platform: 'touch' },
   { id: 'touch-back', text: '用系统返回手势可以逐级返回：关闭面板 → 回到会话列表', platform: 'touch' },
-  { id: 'touch-share', text: '在其他 App 里点「分享」选择 Proma，可以把文字或文件直接发给 Agent', platform: 'touch' },
+  { id: 'touch-share', text: '在其他 App 里点「分享」选择 HAM，可以把文字或文件直接发给 Agent', platform: 'touch' },
 ]
 
 /** 获取适用于当前平台的随机 Tip */

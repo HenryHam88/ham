@@ -65,7 +65,7 @@ object StorageAccess {
 
     private fun sanitize(name: String): String = name.replace(Regex("[\\\\/:*?\"<>|\\u0000]"), "_").take(180).ifBlank { "file" }
 
-    /** 外部文件（相册、下载、云盘）先复制到 Proma 的导入目录，返回真实路径 */
+    /** 外部文件（相册、下载、云盘）先复制到 HAM 的导入目录，返回真实路径 */
     fun importToLocal(ctx: Context, uri: Uri): String {
         documentUriToPath(uri)?.let { p -> if (File(p).canRead()) return p }
         val dir = File(Paths.promaHome(ctx), "android-imports/${UUID.randomUUID().toString().take(8)}")

@@ -19,7 +19,7 @@ function transport(): Transport | null {
 
 export function rx<T>(channel: string, ...args: unknown[]): Promise<T> {
   const t = transport()
-  if (!t) return Promise.reject(new Error('未连接 Proma 内核'))
+  if (!t) return Promise.reject(new Error('未连接 HAM 内核'))
   return t.invoke(`research:${channel}`, args) as Promise<T>
 }
 export const errText = cleanIpcError

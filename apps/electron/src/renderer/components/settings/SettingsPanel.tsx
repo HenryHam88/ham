@@ -106,7 +106,7 @@ const SHORTCUTS_TAB: TabItem = {
 };
 const ONBOARDING_TAB: TabItem = {
   id: "onboarding",
-  label: "Proma 新手引导",
+  label: "HAM 新手引导",
   icon: <GraduationCap size={16} />,
 };
 const VOICE_INPUT_TAB: TabItem = {
@@ -120,7 +120,7 @@ const ANDROID_LOCAL_TAB: TabItem = {
   label: "本机（安卓）",
   icon: <Smartphone size={16} />,
 };
-/** 安卓本地版：联网搜索、生图模型 */
+/** 联网搜索、生图模型（安卓在「本机」分组，桌面在模型设置之后） */
 const WEB_SEARCH_TAB: TabItem = { id: "web-search", label: "联网搜索", icon: <Globe size={16} /> };
 const IMAGE_GEN_TAB: TabItem = { id: "image-gen", label: "生图模型", icon: <ImagePlus size={16} /> };
 /** 子代理（Agent 并行派活） */
@@ -286,6 +286,8 @@ export function SettingsPanel({
     const touch = detectIsTouchPrimary();
     return [
       ...BASE_TABS,
+      // 桌面版：联网搜索 / 生图模型 / 子代理放在模型相关设置之后（安卓版在「本机」分组里）
+      ...(android ? [] : [WEB_SEARCH_TAB, IMAGE_GEN_TAB, SUBAGENTS_TAB]),
       ...(android ? [] : [VOICE_INPUT_TAB]),
       BOTS_TAB,
       RESEARCH_TAB,
@@ -300,7 +302,7 @@ export function SettingsPanel({
     return [
       { title: "常用", items: pick(["general", "channels", "appearance"]) },
       ...(detectIsAndroidLocal() ? [{ title: "本机", items: [ANDROID_LOCAL_TAB, WEB_SEARCH_TAB, IMAGE_GEN_TAB, SUBAGENTS_TAB] }] : []),
-      { title: "Agent 与模型", items: pick(["research", "prompts", "vision-relay", "proxy", "voice-input", "bots"]) },
+      { title: "Agent 与模型", items: pick(["web-search", "image-gen", "subagents", "research", "prompts", "vision-relay", "proxy", "voice-input", "bots"]) },
       { title: "数据", items: pick(["migration", "storage"]) },
       { title: "帮助", items: pick(["shortcuts", "onboarding", "about"]) },
     ].filter((g) => g.items.length > 0);

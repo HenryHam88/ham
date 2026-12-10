@@ -5,7 +5,7 @@
  * 而是支持：
  *   - ntfy（开源推送，手机装 ntfy App 订阅主题即可；可用 ntfy.sh 或自建）
  *   - 通用 Webhook（可接 Bark、Server 酱、企业微信机器人等）
- * 另外 Proma 自带的飞书/钉钉/微信/Slack Bridge 本身也能把结果发回聊天软件。
+ * 另外 HAM 自带的飞书/钉钉/微信/Slack Bridge 本身也能把结果发回聊天软件。
  */
 import type { ServerConfig } from './config'
 import { log } from './log'
@@ -61,21 +61,21 @@ export function createPusher(config: ServerConfig) {
       const payload = args[0] as { sessionId?: string; stoppedByUser?: boolean; error?: string; triggeredBy?: unknown } | undefined
       if (channel === 'agent:stream:complete') {
         if (payload?.stoppedByUser) return
-        void push({ title: 'Proma：任务已完成', body: '你的 Agent 任务已运行结束，打开 App 查看结果。', tags: 'white_check_mark' }, `done:${payload?.sessionId}`)
+        void push({ title: 'HAM：任务已完成', body: '你的 Agent 任务已运行结束，打开 App 查看结果。', tags: 'white_check_mark' }, `done:${payload?.sessionId}`)
       } else if (channel === 'agent:stream:error') {
-        void push({ title: 'Proma：任务出错', body: String(payload?.error ?? '').slice(0, 200), tags: 'warning', priority: 4 }, `err:${payload?.sessionId}`)
+        void push({ title: 'HAM：任务出错', body: String(payload?.error ?? '').slice(0, 200), tags: 'warning', priority: 4 }, `err:${payload?.sessionId}`)
       } else if (channel === 'agent:stream:event') {
         const t = findType(payload)
         if (t) {
           const label = t === 'permission_request' ? 'Agent 请求执行权限' : t === 'ask_user_request' ? 'Agent 有问题需要你回答' : 'Agent 计划待你确认'
-          void push({ title: `Proma：${label}`, body: '打开 App 处理，任务正在等待你。', tags: 'raising_hand', priority: 4 }, `${t}:${payload?.sessionId}`)
+          void push({ title: `HAM：${label}`, body: '打开 App 处理，任务正在等待你。', tags: 'raising_hand', priority: 4 }, `${t}:${payload?.sessionId}`)
         }
       }
     },
     onNotice(kind: string, payload: unknown, anyVisible: boolean): void {
       if (!enabled || kind !== 'notification' || (config.push.onlyWhenAway && anyVisible)) return
       const p = payload as { title?: string; body?: string }
-      void push({ title: p.title ?? 'Proma', body: p.body ?? '' })
+      void push({ title: p.title ?? 'HAM', body: p.body ?? '' })
     },
   }
 }

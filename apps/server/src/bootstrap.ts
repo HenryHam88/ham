@@ -1,5 +1,5 @@
 /**
- * 服务器版 Proma 主进程启动流程。
+ * 服务器版 HAM 主进程启动流程。
  *
  * 对应桌面版 apps/electron/src/main/index.ts 的 bootstrap()，
  * 去掉了窗口、托盘、菜单、全局快捷键、灵动岛、自动更新等桌面专属部分，

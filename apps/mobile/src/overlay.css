@@ -1,4 +1,4 @@
-/* 远程客户端浮层：连接状态、远程对话框、关于页。独立于 Proma 主界面样式。 */
+/* 远程客户端浮层：连接状态、远程对话框、关于页。独立于 HAM 主界面样式。 */
 #pm-root { position: fixed; inset: 0; pointer-events: none; z-index: 2147483000; font-family: Inter Variable, -apple-system, "PingFang SC", "Noto Sans CJK SC", sans-serif; }
 #pm-root * { box-sizing: border-box; }
 .pm-banner { position: fixed; left: 50%; transform: translateX(-50%); top: calc(max(var(--pm-inset-top, 0px), env(safe-area-inset-top, 0px)) + 6px); pointer-events: auto; padding: 6px 14px; border-radius: 999px; font-size: 13px; color: #fff; background: #b45309; box-shadow: 0 4px 16px rgba(0,0,0,.25); display: flex; gap: 10px; align-items: center; max-width: 92vw; }

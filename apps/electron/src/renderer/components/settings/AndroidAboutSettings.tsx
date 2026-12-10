@@ -1,5 +1,5 @@
 /**
- * 安卓本地版「关于/更新」：显示 APK 版本、上游 Proma 版本与设备信息；
+ * 安卓本地版「关于/更新」：显示 APK 版本、上游 HAM 版本与设备信息；
  * 检查 GitHub Releases（HenryHam88/proma-android，含预发布版）并引导下载新 APK。
  * 侧载版不能静默安装更新，下载后由系统安装器完成升级。
  */
@@ -8,7 +8,7 @@ import { ExternalLink, Loader2, RefreshCw, Download } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { SettingsCard, SettingsRow, SettingsSection } from './primitives'
 
-const REPO = 'HenryHam88/proma-android'
+const REPO = 'HenryHam88/ham'
 const RELEASES_URL = `https://github.com/${REPO}/releases`
 const API_URL = `https://api.github.com/repos/${REPO}/releases?per_page=10`
 
@@ -70,10 +70,10 @@ export function AndroidAboutSettings(): React.ReactElement {
   const apk = latest?.assets.find((a) => /arm64/.test(a.name) && a.name.endsWith('.apk')) ?? latest?.assets.find((a) => a.name.endsWith('.apk'))
 
   return (
-    <SettingsSection title="关于 Proma 安卓版" description="在手机本机运行的 Proma（内置 Node.js 与命令行工具）">
+    <SettingsSection title="关于 HAM 安卓版" description="在手机本机运行的 HAM（内置 Node.js 与命令行工具）">
       <SettingsCard>
         <SettingsRow label="安卓版版本"><span className="font-mono text-sm text-muted-foreground">{current}</span></SettingsRow>
-        <SettingsRow label="Proma 版本"><span className="font-mono text-sm text-muted-foreground">{info.promaVersion ?? '未知'}</span></SettingsRow>
+        <SettingsRow label="HAM 版本"><span className="font-mono text-sm text-muted-foreground">{info.promaVersion ?? '未知'}</span></SettingsRow>
         <SettingsRow label="设备"><span className="text-sm text-muted-foreground">{info.device ?? '未知'}{info.sdk ? ` · Android API ${info.sdk}` : ''}</span></SettingsRow>
         <SettingsRow label="运行时"><span className="text-sm text-muted-foreground">Node.js + 系统 WebView</span></SettingsRow>
         <SettingsRow label="开源协议" description="基于 Proma 社区版移植，AGPL-3.0 开源">

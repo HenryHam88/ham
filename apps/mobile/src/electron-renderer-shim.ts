@@ -1,6 +1,6 @@
 /**
  * 浏览器/App 端的 `electron` 模块替身：让桌面版 preload（apps/electron/src/preload/index.ts）
- * 原样运行，ipcRenderer 调用全部经由 WebSocket 发往 Proma Server。
+ * 原样运行，ipcRenderer 调用全部经由 WebSocket 发往 HAM Server。
  */
 import type { Transport } from './transport'
 

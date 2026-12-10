@@ -14,7 +14,7 @@ import java.io.File
 import java.io.FileNotFoundException
 
 /**
- * 让系统文件管理器 / 其它应用通过 SAF 访问 Proma 的 HOME（项目、会话文件、工作区）。
+ * 让系统文件管理器 / 其它应用通过 SAF 访问 HAM 的 HOME（项目、会话文件、工作区）。
  * documentId 即文件绝对路径，只允许 HOME 之内。
  */
 class PromaDocumentsProvider : DocumentsProvider() {
@@ -35,7 +35,7 @@ class PromaDocumentsProvider : DocumentsProvider() {
     override fun queryRoots(projection: Array<out String>?): Cursor = MatrixCursor(projection ?: rootCols).apply {
         val h = home(); h.mkdirs()
         newRow().add(Root.COLUMN_ROOT_ID, "proma").add(Root.COLUMN_FLAGS, Root.FLAG_SUPPORTS_CREATE or Root.FLAG_SUPPORTS_IS_CHILD or Root.FLAG_LOCAL_ONLY)
-            .add(Root.COLUMN_ICON, R.mipmap.ic_launcher).add(Root.COLUMN_TITLE, "Proma")
+            .add(Root.COLUMN_ICON, R.mipmap.ic_launcher).add(Root.COLUMN_TITLE, "HAM")
             .add(Root.COLUMN_SUMMARY, "项目与会话文件").add(Root.COLUMN_DOCUMENT_ID, h.absolutePath).add(Root.COLUMN_AVAILABLE_BYTES, h.freeSpace)
     }
 
@@ -45,7 +45,7 @@ class PromaDocumentsProvider : DocumentsProvider() {
         flags = flags or if (dir) Document.FLAG_DIR_SUPPORTS_CREATE else Document.FLAG_SUPPORTS_WRITE
         c.newRow().add(Document.COLUMN_DOCUMENT_ID, f.absolutePath)
             .add(Document.COLUMN_MIME_TYPE, if (dir) Document.MIME_TYPE_DIR else mime(f.name))
-            .add(Document.COLUMN_DISPLAY_NAME, if (f.absolutePath == home().absolutePath) "Proma" else f.name)
+            .add(Document.COLUMN_DISPLAY_NAME, if (f.absolutePath == home().absolutePath) "HAM" else f.name)
             .add(Document.COLUMN_LAST_MODIFIED, f.lastModified()).add(Document.COLUMN_FLAGS, flags).add(Document.COLUMN_SIZE, if (dir) null else f.length())
     }
 

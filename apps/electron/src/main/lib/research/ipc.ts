@@ -180,7 +180,7 @@ export class ResearchService {
     const file = join(this.store.papersDir(id), `${p.id.replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 80)}.pdf`)
     if (!existsSync(file)) {
       const fetchFn = await getWebFetchFn()
-      const res = await fetchFn(src, { headers: { 'User-Agent': 'Proma-Research/0.19.58', Accept: 'application/pdf' }, signal: AbortSignal.timeout(60_000) })
+      const res = await fetchFn(src, { headers: { 'User-Agent': 'HAM-Research/1.0.0', Accept: 'application/pdf' }, signal: AbortSignal.timeout(60_000) })
       if (!res.ok) throw new Error(`下载 PDF 失败（HTTP ${res.status}），可以点「打开原文」在浏览器查看`)
       const buf = Buffer.from(await res.arrayBuffer())
       if (buf.length > 60 * 1024 * 1024) throw new Error('PDF 超过 60 MB，请在浏览器查看')

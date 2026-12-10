@@ -2,7 +2,7 @@
  * 远程客户端入口：
  * 1. 没有保存连接 → 显示设置页（服务器地址 + 访问令牌）
  * 2. 建立 WebSocket 连接，安装 electron 兼容层，执行桌面版 preload（生成 window.electronAPI）
- * 3. 加载桌面版 Proma 界面（apps/electron/src/renderer/main.tsx）
+ * 3. 加载桌面版 HAM 界面（apps/electron/src/renderer/main.tsx）
  */
 import './polyfills'
 import { Transport, setRewriteBase } from './transport'

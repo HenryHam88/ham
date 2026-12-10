@@ -1,7 +1,7 @@
 {
   "name": "@proma/electron",
-  "version": "0.19.58",
-  "description": "Proma，为专业用户设计的 Agent",
+  "version": "1.0.0",
+  "description": "HAM，为专业用户设计的 Agent（基于 Proma 开发）",
   "main": "dist/main.cjs",
   "author": {
     "name": "ErlichLiu",

@@ -1,7 +1,7 @@
 /**
  * 部分模型 / 接口不支持原生函数调用时，会把内部工具调用写成普通文本输出，
  * 例如 "suggest_agent_mode: 你想把上面…" 或 "suggest_agent_mode({...})"、<tool_call>…</tool_call>。
- * 上游 Proma 通过工具结果显示「切换到 Agent 模式」横幅；这里把泄漏的文本剥离，并解析出推荐内容交给同一横幅。
+ * 上游 HAM 通过工具结果显示「切换到 Agent 模式」横幅；这里把泄漏的文本剥离，并解析出推荐内容交给同一横幅。
  */
 export interface LeakedAgentRecommendation { reason: string; suggestedPrompt: string }
 

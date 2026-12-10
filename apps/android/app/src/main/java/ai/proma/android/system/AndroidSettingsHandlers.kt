@@ -137,7 +137,7 @@ object AndroidSettingsHandlers {
         val dir = Paths.logs(ctx).apply { mkdirs() }
         val out = File(dir, "proma-diagnostics.txt")
         val sb = StringBuilder()
-        sb.append("Proma 安卓版诊断信息\n生成时间：").append(java.util.Date()).append('\n')
+        sb.append("HAM 安卓版诊断信息\n生成时间：").append(java.util.Date()).append('\n')
         sb.append("应用版本：").append(BuildConfig.VERSION_NAME).append(if (BuildConfig.DEBUG) " (debug)" else "").append('\n')
         sb.append("设备：").append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append("，Android ").append(Build.VERSION.RELEASE)
             .append(" (SDK ").append(Build.VERSION.SDK_INT).append(")，ABI ").append(Build.SUPPORTED_ABIS.joinToString()).append('\n')

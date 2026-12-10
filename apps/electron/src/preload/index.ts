@@ -205,6 +205,25 @@ import { QUICK_TASK_IPC_CHANNELS, TRAY_IPC_CHANNELS, VOICE_DICTATION_IPC_CHANNEL
 /**
  * 暴露给渲染进程的 API 接口定义
  */
+/** 旧版 Proma 配置导入状态 */
+export interface LegacyImportStatusView {
+  available: boolean
+  handled: boolean
+  state?: 'imported' | 'dismissed'
+  legacyDir: string
+  files: string[]
+}
+
+/** 旧版 Proma 配置导入结果 */
+export interface LegacyImportResultView {
+  copied: string[]
+  backedUp: string[]
+  keysReencrypted: number
+  keysFailed: number
+  failedKeys: string[]
+  keyNote?: string
+}
+
 export interface ElectronAPI {
   // ===== 运行时相关 =====
 
@@ -734,7 +753,7 @@ export interface ElectronAPI {
   /** 查询本机 CLI 集成状态；不返回任何认证值。 */
   getCliIntegrationStatuses: (workspaceSlug: string) => Promise<import('@proma/shared').CliIntegrationStatus[]>
 
-  /** 仅切换 Proma 对工作区 CLI 集成的使用权限；绝不登出或撤销第三方授权。 */
+  /** 仅切换 HAM 对工作区 CLI 集成的使用权限；绝不登出或撤销第三方授权。 */
   setCliIntegrationEnabled: (workspaceSlug: string, id: string, enabled: boolean) => Promise<import('@proma/shared').CliIntegrationStatus[]>
 
   /** 测试 MCP 服务器连接 */
@@ -1262,7 +1281,7 @@ export interface ElectronAPI {
   cancelVoiceDictation: (input: VoiceDictationStopInput) => Promise<void>
   /** 输出最终语音文本 */
   commitVoiceDictation: (input: VoiceDictationCommitInput) => Promise<VoiceDictationCommitResult>
-  /** 更新 Proma 输入框中的临时识别文本 */
+  /** 更新 HAM 输入框中的临时识别文本 */
   previewVoiceDictation: (input: VoiceDictationPreviewInput) => Promise<void>
   /** 隐藏语音输入窗口 */
   hideVoiceDictation: () => Promise<void>
@@ -1301,8 +1320,13 @@ export interface ElectronAPI {
 
   // ===== 数据迁移 =====
 
-  /** 在系统文件管理器中打开 Proma 数据文件夹 */
+  /** 在系统文件管理器中打开 HAM 数据文件夹 */
   openMigrationDataFolder: () => Promise<void>
+  /** 从旧版 Proma 导入配置（桌面版） */
+  legacyImportStatus: () => Promise<LegacyImportStatusView>
+  legacyImportRun: () => Promise<LegacyImportResultView>
+  legacyImportDismiss: () => Promise<LegacyImportStatusView>
+  legacyImportRelaunch: () => Promise<void>
 
   // ===== 存储管理 =====
 
@@ -3033,6 +3057,10 @@ const electronAPI: ElectronAPI = {
   },
 
   openMigrationDataFolder: () => ipcRenderer.invoke('migration:open-data-folder'),
+  legacyImportStatus: () => ipcRenderer.invoke('legacy-import:status'),
+  legacyImportRun: () => ipcRenderer.invoke('legacy-import:run'),
+  legacyImportDismiss: () => ipcRenderer.invoke('legacy-import:dismiss'),
+  legacyImportRelaunch: () => ipcRenderer.invoke('legacy-import:relaunch'),
 
   // ===== 存储管理 =====
 
@@ -3135,6 +3163,28 @@ const electronAPI: ElectronAPI = {
   hoverMouseEnter: () => { ipcRenderer.send(WINDOWS_AGENT_ISLAND_IPC_CHANNELS.MOUSE_ENTER) },
   hoverMouseLeave: () => { ipcRenderer.send(WINDOWS_AGENT_ISLAND_IPC_CHANNELS.MOUSE_LEAVE) },
 }
+
+
+// ===== 桌面版通用传输层（联网搜索 / 生图 / 子代理 / 科研） =====
+// 这些功能的界面与安卓版共用，经 window.__promaTransport 调用主进程已注册的 IPC。
+// 只放行以下前缀的通道，避免把任意 ipcRenderer 能力暴露给页面。
+const DESKTOP_TRANSPORT_PREFIXES = ['web-services:', 'image-gen:', 'subagents:', 'research:'] as const
+function isDesktopTransportChannel(channel: unknown): channel is string {
+  return typeof channel === 'string' && DESKTOP_TRANSPORT_PREFIXES.some((p) => channel.startsWith(p))
+}
+contextBridge.exposeInMainWorld('__hamDesktopTransport', {
+  invoke: (channel: string, args: unknown[]): Promise<unknown> => {
+    if (!isDesktopTransportChannel(channel)) return Promise.reject(new Error(`不允许的通道：${String(channel)}`))
+    return ipcRenderer.invoke(channel, ...(Array.isArray(args) ? args : []))
+  },
+  /** 订阅主进程推送；返回取消订阅函数（函数经 contextBridge 传递后身份会变，所以不提供 off(channel, fn)） */
+  subscribe: (channel: string, callback: (...args: unknown[]) => void): (() => void) => {
+    if (!isDesktopTransportChannel(channel)) throw new Error(`不允许的通道：${String(channel)}`)
+    const listener = (_event: Electron.IpcRendererEvent, ...args: unknown[]): void => callback({ sender: null }, ...args)
+    ipcRenderer.on(channel, listener)
+    return () => { ipcRenderer.removeListener(channel, listener) }
+  },
+})
 
 // 将 API 暴露到渲染进程的 window 对象上
 contextBridge.exposeInMainWorld('electronAPI', electronAPI)

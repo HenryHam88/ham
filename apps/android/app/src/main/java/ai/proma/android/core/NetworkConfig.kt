@@ -35,7 +35,7 @@ object NetworkConfig {
         val sys = servers.size
         servers.addAll(FALLBACK_DNS)
         val sb = StringBuilder()
-        sb.append("# 由 Proma 根据手机当前网络自动生成（系统 DNS ").append(sys).append(" 个 + 公共 DNS 兜底），网络变化时会覆盖\n")
+        sb.append("# 由 HAM 根据手机当前网络自动生成（系统 DNS ").append(sys).append(" 个 + 公共 DNS 兜底），网络变化时会覆盖\n")
         if (!searchDomains.isNullOrBlank()) sb.append("search ").append(searchDomains.trim().replace(',', ' ')).append('\n')
         servers.take(MAX_NAMESERVERS).forEach { sb.append("nameserver ").append(it).append('\n') }
         sb.append("options timeout:2 attempts:2 rotate\n")
@@ -70,7 +70,7 @@ object NetworkConfig {
         val home = Paths.home(ctx)
         val curlrc = File(home, ".curlrc")
         if (home.isDirectory && !curlrc.exists()) {
-            writeAtomic(curlrc, "# Proma 默认：连接超时 20 秒；30 秒内速度低于 1 B/s 视为卡死（可自行修改，本文件存在时不再覆盖）\nconnect-timeout = 20\nspeed-limit = 1\nspeed-time = 30\n")
+            writeAtomic(curlrc, "# HAM 默认：连接超时 20 秒；30 秒内速度低于 1 B/s 视为卡死（可自行修改，本文件存在时不再覆盖）\nconnect-timeout = 20\nspeed-limit = 1\nspeed-time = 30\n")
         }
     }
 

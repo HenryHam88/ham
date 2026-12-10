@@ -40,7 +40,7 @@ export function startAndroidIntegration(): void {
       base.broadcast(channel, args)
       if (!foreground && channel === 'agent:stream:error') {
         const payload = args[0] as { sessionId?: string; error?: string } | undefined
-        void host.call('notification.show', { tag: `agent-${payload?.sessionId ?? ''}`, title: 'Agent 任务出错', body: String(payload?.error ?? '请打开 Proma 查看详情').slice(0, 200), route: payload?.sessionId ? `session:${payload.sessionId}` : undefined }).catch(() => {})
+        void host.call('notification.show', { tag: `agent-${payload?.sessionId ?? ''}`, title: 'Agent 任务出错', body: String(payload?.error ?? '请打开 HAM 查看详情').slice(0, 200), route: payload?.sessionId ? `session:${payload.sessionId}` : undefined }).catch(() => {})
       }
     },
   })

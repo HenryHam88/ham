@@ -21,8 +21,8 @@ import java.util.TimeZone
  * 由内核 apps/server/src/android/planning-native-sync-service.ts 经 `planning.native` 调用。
  *
  * - 只支持 entity = calendar（CalendarContract）。安卓没有系统级「提醒事项」存储，reminder 返回 unsupported，
- *   Proma 的 Todo 提醒由内核调度 + AlarmManager 唤醒 + 系统通知完成（见 wake-scheduler.ts）。
- * - Proma 标识（identity）写入 Events.CUSTOM_APP_URI（普通应用可写，日历应用可回跳），
+ *   HAM 的 Todo 提醒由内核调度 + AlarmManager 唤醒 + 系统通知完成（见 wake-scheduler.ts）。
+ * - HAM 标识（identity）写入 Events.CUSTOM_APP_URI（普通应用可写，日历应用可回跳），
  *   用于崩溃恢复时按标识重新定位，等价于 EventKit 中写入的 URL marker。
  * - 变更订阅：ContentObserver 监听 Events，500 ms 去抖后推送 `planning.native.changed`。
  */
@@ -41,7 +41,7 @@ object PlanningSyncHandlers {
                 return@register when (command) {
                     "authorizationStatus", "requestAccess" -> mapOf("entity" to entity, "status" to "unsupported")
                     "listWritableTargets", "listTargets", "listItems" -> emptyList<Any>()
-                    else -> throw UnsupportedOperationException("安卓没有系统提醒事项，Todo 仅保存在 Proma 内")
+                    else -> throw UnsupportedOperationException("安卓没有系统提醒事项，Todo 仅保存在 HAM 内")
                 }
             }
             when (command) {
@@ -124,7 +124,7 @@ object PlanningSyncHandlers {
             end = parseDuration(dur)?.let { start + it }
         }
         if (allDay) {
-            // 系统全天事件以 UTC 零点存储；转换为本地零点，与 Proma（本地时区）一致
+            // 系统全天事件以 UTC 零点存储；转换为本地零点，与 HAM（本地时区）一致
             start = utcMidnightToLocal(start); end = end?.let { utcMidnightToLocal(it) }
         }
         return mapOf(
@@ -168,7 +168,7 @@ object PlanningSyncHandlers {
             while (c.moveToNext()) {
                 val id = c.getLong(0)
                 val recurring = !c.getString(6).isNullOrEmpty()
-                // 重复事件：上游语义是只读展示其首个落在范围内的实例（isRecurring=true，Proma 不回写）
+                // 重复事件：上游语义是只读展示其首个落在范围内的实例（isRecurring=true，HAM 不回写）
                 if (!seen.add(id)) continue
                 out.add(rowToItem(c, if (recurring) c.getLong(9) else null, if (recurring) c.getLong(10) else null))
             }
@@ -213,7 +213,7 @@ object PlanningSyncHandlers {
         var id = p.optString("calendarItemIdentifier").toLongOrNull()?.takeIf { exists(ctx, it) }
         if (id == null) id = findByMarker(ctx, target, identity)
         if (id == null && p.optString("calendarItemIdentifier").isNotEmpty() && !p.optBoolean("allowRecreate")) {
-            // 与 EventKit 语义一致：locator 指向的项已被用户在系统日历删除，且未明确选择“保留 Proma”时不静默重建
+            // 与 EventKit 语义一致：locator 指向的项已被用户在系统日历删除，且未明确选择“保留 HAM”时不静默重建
             throw IllegalStateException("系统日历中的对应日程已被删除")
         }
         if (id != null) {

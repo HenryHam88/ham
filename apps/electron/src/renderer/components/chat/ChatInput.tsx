@@ -62,7 +62,7 @@ import { fileToBase64, formatFileNames } from '@/lib/file-utils'
 import { MAX_ATTACHMENT_SIZE } from '@proma/shared'
 import type { FileDialogResult } from '@proma/shared'
 import { AttachMenuButton } from '@/components/ai-elements/AttachMenuButton'
-import { WebToggleButton } from '@/components/ai-elements/WebToggleButton'
+import { WebToggleButton, webToggleAvailable } from '@/components/ai-elements/WebToggleButton'
 import { sendWithCmdEnterAtom } from '@/atoms/shortcut-atoms'
 import { toast } from 'sonner'
 
@@ -404,7 +404,7 @@ export function ChatInput({ conversationId, streaming, pendingAttachments, onSet
       ),
     }] : []),
     { key: 'attach', pinned: IS_ANDROID_LOCAL, node: <AttachMenuButton onMediaResult={addDialogResult} onPickFile={handleOpenFileDialog} /> },
-    ...(IS_ANDROID_LOCAL ? [{ key: 'web', node: <WebToggleButton id={conversationId} mode="chat" channelId={selectedModel?.channelId} modelId={selectedModel?.modelId} /> }] : []),
+    ...(webToggleAvailable() ? [{ key: 'web', node: <WebToggleButton id={conversationId} mode="chat" channelId={selectedModel?.channelId} modelId={selectedModel?.modelId} /> }] : []),
     ...(IS_ANDROID_LOCAL ? [] : [{ key: 'speech', node: <SpeechButton className={inputToolbarButtonClass} voiceInputId={chatVoiceInputId} /> }]),
     { key: 'tools', node: <ToolSelectorPopover /> },
     { key: 'context', pinned: true, node: <ContextSettingsPopover /> },

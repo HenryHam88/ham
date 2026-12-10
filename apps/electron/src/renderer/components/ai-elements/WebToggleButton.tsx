@@ -18,7 +18,10 @@ import { settingsOpenAtom, settingsTabAtom } from '@/atoms/settings-tab'
 import { useIsNarrowUi } from '@/hooks/useIsNarrowUi'
 import { inputToolbarActiveButtonClass, inputToolbarButtonClass } from './input-toolbar-styles'
 
-const IS_ANDROID_LOCAL = detectIsAndroidLocal()
+/** 有内核传输层（安卓本地版 / 桌面版）时才显示联网开关 */
+function webAvailable(): boolean {
+  return detectIsAndroidLocal() || !!(window as unknown as { __promaTransport?: unknown }).__promaTransport
+}
 
 interface WebStatus {
   toolsUnsupported: boolean
@@ -30,6 +33,8 @@ interface WebStatus {
 const NATIVE_LABEL: Record<string, string> = { deepseek: 'DeepSeek 官方联网（被拒时自动改用搜索服务）', bailian: '阿里百炼联网搜索' }
 const UNSUPPORTED_MESSAGE = '当前模型不支持工具调用，无法联网。换用支持工具调用的模型（如 DeepSeek、通义千问、GPT-4o）后再开启。'
 
+export { webAvailable as webToggleAvailable }
+
 export function WebToggleButton({ id, mode, channelId, modelId }: { id: string; mode: 'chat' | 'agent'; channelId?: string | null; modelId?: string | null }): React.ReactElement | null {
   const [enabled, setEnabled] = React.useState(false)
   const [unsupported, setUnsupported] = React.useState(false)
@@ -39,14 +44,14 @@ export function WebToggleButton({ id, mode, channelId, modelId }: { id: string; 
   const setSettingsTab = useSetAtom(settingsTabAtom)
 
   React.useEffect(() => {
-    if (!IS_ANDROID_LOCAL || !id) return
+    if (!webAvailable() || !id) return
     let alive = true
     androidInvoke<boolean>('web-services:get-toggle', id).then((v) => { if (alive) setEnabled(!!v) }).catch(() => {})
     return () => { alive = false }
   }, [id])
 
   React.useEffect(() => {
-    if (!IS_ANDROID_LOCAL) return
+    if (!webAvailable()) return
     let alive = true
     androidInvoke<WebStatus>('web-services:status', { channelId: channelId ?? undefined, mode, modelId: modelId ?? undefined })
       .then((st) => { if (alive) setUnsupported(!!st.toolsUnsupported) })
@@ -92,7 +97,7 @@ export function WebToggleButton({ id, mode, channelId, modelId }: { id: string; 
     }
   }, [channelId, enabled, id, mode, modelId, openSettings, unsupported])
 
-  if (!IS_ANDROID_LOCAL) return null
+  if (!webAvailable()) return null
 
   const on = enabled && !unsupported
   const button = (

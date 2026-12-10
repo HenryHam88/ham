@@ -90,7 +90,7 @@ export function installAndroidOverrides(t: OverrideTargets): void {
 
   t.Notification.prototype.show = function show(this: { options?: { title?: string; body?: string; silent?: boolean }; emit: (e: string) => void }) {
     const o = this.options ?? {}
-    void host.call('notification.show', { title: o.title ?? 'Proma', body: o.body ?? '', silent: !!o.silent, channel: 'agent' }).catch(() => {})
+    void host.call('notification.show', { title: o.title ?? 'HAM', body: o.body ?? '', silent: !!o.silent, channel: 'agent' }).catch(() => {})
     this.emit('show')
   }
 

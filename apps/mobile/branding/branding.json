@@ -1,7 +1,7 @@
 {
   "_说明": "改名/换图标只需修改本文件与 branding/icon.svg，然后运行 bun run brand && bun run android:sync。发布到 Google Play 前务必把 appId 改成你自己的（如 com.你的名字.agent），一旦上架不可更改。",
-  "appName": "随身智体",
-  "appNameEn": "PocketAgent",
+  "appName": "HAM",
+  "appNameEn": "HAM",
   "appId": "app.pocketagent.client",
   "themeColor": "#1b3f2d",
   "upstreamName": "Proma",

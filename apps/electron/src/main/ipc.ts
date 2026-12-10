@@ -8,6 +8,7 @@ import { ipcMain, nativeTheme, shell, dialog, BrowserWindow, app, clipboard, nat
 import { registerWebServicesIpc } from './lib/web-tools/ipc'
 import { registerSubagentIpc } from './lib/subagents/ipc'
 import { registerResearchIpc } from './lib/research/ipc'
+import { registerLegacyImportIpc } from './lib/legacy-import'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { existsSync, realpathSync, readFileSync, writeFileSync, mkdirSync, statSync } from 'node:fs'
 import { realpath, stat, writeFile } from 'node:fs/promises'
@@ -1402,11 +1403,13 @@ async function withOAuthDeviceCodeQr<T extends CodexOAuthDeviceCode | GithubCopi
 }
 
 export function registerIpcHandlers(): void {
-  // 联网搜索 / 生图设置（安卓本地版界面使用；桌面不显示入口）
+  // 联网搜索 / 生图设置（安卓与桌面共用）
   registerWebServicesIpc()
   // 子代理设置与运行面板
   registerSubagentIpc()
   registerResearchIpc()
+  // 从旧版 Proma 导入配置（桌面版）
+  registerLegacyImportIpc(ipcMain)
   // ===== 本地终端（仅主 renderer 可操作，不能指定可执行文件） =====
   const assertMainTerminalRenderer = (senderId: number): void => {
     const mainWindow = getMainWindow()
@@ -5743,7 +5746,7 @@ export function registerIpcHandlers(): void {
   ipcMain.handle('migration:open-data-folder', async (): Promise<void> => {
     const dataDir = getConfigDir()
     const error = await shell.openPath(dataDir)
-    if (error) throw new Error(`无法打开 Proma 数据文件夹：${error}`)
+    if (error) throw new Error(`无法打开 HAM 数据文件夹：${error}`)
   })
 
   // ===== 窗口控制（Windows 自定义标题栏按钮）=====

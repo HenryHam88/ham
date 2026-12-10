@@ -6,7 +6,7 @@ import android.net.Uri
 import ai.proma.android.host.HostRpcServer
 import ai.proma.android.host.StorageAccess
 
-/** 系统分享到 Proma：文字 / 链接 / 文件 → 推送 share.received 给内核与界面（新建 Agent 会话并附上内容） */
+/** 系统分享到 HAM：文字 / 链接 / 文件 → 推送 share.received 给内核与界面（新建 Agent 会话并附上内容） */
 object ShareIntake {
     fun handle(ctx: Context, intent: Intent?): Boolean {
         if (intent == null) return false

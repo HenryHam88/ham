@@ -79,7 +79,7 @@ function ensureSubscribed(): void {
 
 async function invoke<T>(channel: string, ...args: unknown[]): Promise<T> {
   const t = transport()
-  if (!t) throw new Error('未连接 Proma 内核')
+  if (!t) throw new Error('未连接 HAM 内核')
   return t.invoke(channel, args) as Promise<T>
 }
 

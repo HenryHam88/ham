@@ -752,7 +752,7 @@ export function resolveThinkingControl(input: ResolveThinkingControlInput): Thin
       const control = levelsControl(input.piCapability.levels, input.piCapability.defaultLevel, 'pi', 'pi-catalog')
       if (control.kind === 'none') return builtin.kind === 'none' ? control : builtin
       // 通用端点（custom / OpenAI 兼容 / Anthropic 兼容）上 Pi 只会写 reasoning_effort / thinking；
-      // 模型家族需要别的方言（qwen enable_thinking、glm thinking.type 等）时由 Proma 编码
+      // 模型家族需要别的方言（qwen enable_thinking、glm thinking.type 等）时由 HAM 编码
       if (input.provider && GENERIC_ENDPOINT_PROVIDERS.has(input.provider) && builtin.source === 'builtin') {
         // 名称上明确「总是思考」的模型：catalog 给了档位也只显示「此模型总是思考」
         if (builtin.kind === 'always') return builtin
@@ -763,7 +763,7 @@ export function resolveThinkingControl(input: ResolveThinkingControlInput): Thin
     return detectBuiltinThinkingControl(input.provider, input.modelId)
   })()
   let result = base
-  // 自动识别 + 手动请求格式：只替换编码，改由 Proma 编码（Agent 里会清掉 Pi 写的思考字段）
+  // 自动识别 + 手动请求格式：只替换编码，改由 HAM 编码（Agent 里会清掉 Pi 写的思考字段）
   const manual = manualThinkingEncoding(input.config)
   if (manual && !custom && isThinkingAdjustable(base) && base.encoding !== manual) {
     result = { ...base, encoding: manual, source: 'custom' }

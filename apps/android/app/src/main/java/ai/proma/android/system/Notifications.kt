@@ -27,7 +27,7 @@ object Notifications {
     fun createChannels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannels(listOf(
-            NotificationChannel(CH_CORE, "Proma 内核运行状态", NotificationManager.IMPORTANCE_LOW).apply { description = "后台运行 Agent、远程桥与定时任务时常驻显示"; setShowBadge(false) },
+            NotificationChannel(CH_CORE, "HAM 内核运行状态", NotificationManager.IMPORTANCE_LOW).apply { description = "后台运行 Agent、远程桥与定时任务时常驻显示"; setShowBadge(false) },
             NotificationChannel(CH_AGENT, "Agent 任务", NotificationManager.IMPORTANCE_HIGH).apply { description = "任务完成、需要你审批或回答问题" },
             NotificationChannel(CH_REMINDER, "日程与待办提醒", NotificationManager.IMPORTANCE_HIGH).apply { description = "日程、待办到点提醒" },
             NotificationChannel(CH_AUTOMATION, "定时任务", NotificationManager.IMPORTANCE_DEFAULT).apply { description = "定时任务的运行结果" },
@@ -50,7 +50,7 @@ object Notifications {
         val channel = p.optString("channel", CH_AGENT)
         val b = NotificationCompat.Builder(ctx, channel)
             .setSmallIcon(R.drawable.ic_stat_proma)
-            .setContentTitle(p.optString("title", "Proma"))
+            .setContentTitle(p.optString("title", "HAM"))
             .setContentText(p.optString("body"))
             .setStyle(NotificationCompat.BigTextStyle().bigText(p.optString("body")))
             .setAutoCancel(!p.optBoolean("ongoing"))

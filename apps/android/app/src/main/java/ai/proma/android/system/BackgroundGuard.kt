@@ -87,11 +87,11 @@ object BackgroundGuard {
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             val n = NotificationCompat.Builder(ctx, Notifications.CH_AGENT)
                 .setSmallIcon(R.drawable.ic_stat_proma)
-                .setContentTitle("让 Proma 在后台稳定运行")
+                .setContentTitle("让 HAM 在后台稳定运行")
                 .setContentText("任务正在后台运行。为防止被系统中断，请允许忽略电池优化并开启自启动。")
                 .setStyle(NotificationCompat.BigTextStyle().bigText(
-                    "任务正在后台运行。小米/红米、华为、OPPO、vivo 等手机的省电策略可能会在后台结束 Proma，导致任务中断。\n" +
-                        "请点「允许后台运行」关闭电池优化，再点「自启动设置」为 Proma 开启自启动（小米还需在“省电策略”中选择“无限制”）。"))
+                    "任务正在后台运行。小米/红米、华为、OPPO、vivo 等手机的省电策略可能会在后台结束 HAM，导致任务中断。\n" +
+                        "请点「允许后台运行」关闭电池优化，再点「自启动设置」为 HAM 开启自启动（小米还需在“省电策略”中选择“无限制”）。"))
                 .setAutoCancel(true)
                 .setContentIntent(PendingIntent.getActivity(ctx, 41, battery, flags))
                 .addAction(0, "允许后台运行", PendingIntent.getActivity(ctx, 42, battery, flags))

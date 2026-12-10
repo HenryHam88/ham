@@ -31,7 +31,7 @@ object DocMime {
     private val TEXT_LIKE = setOf("kt", "java", "js", "ts", "tsx", "jsx", "py", "go", "rs", "c", "h", "cpp", "sh", "yml", "yaml", "toml", "ini", "css", "sql")
 
     /** 保存到「下载」时的文件名：去掉路径分隔符和系统不允许的字符，空名回退 */
-    fun safeFileName(name: String, fallback: String = "Proma-file"): String {
+    fun safeFileName(name: String, fallback: String = "HAM-file"): String {
         val cleaned = name.replace(Regex("[\\\\/:*?\"<>|\\u0000-\\u001f]"), "_").trim().trim('.')
         return cleaned.ifBlank { fallback }.take(120)
     }

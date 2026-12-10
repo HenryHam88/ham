@@ -63,7 +63,7 @@ function cleanKeys(text: string, known: Map<string, Paper>): string {
 // ---------------- Markdown ----------------
 export function toMarkdown(d: Doc, marks = true): string {
   const L = d.cjk
-  const lines = [`# ${d.ms.title}`, '', `> ${MANUSCRIPT_TYPE_LABEL[d.ms.type]} · ${CITATION_STYLE_LABEL[d.ms.style]} · 由 Proma 科研模式生成，引用已经过四层核验`, '']
+  const lines = [`# ${d.ms.title}`, '', `> ${MANUSCRIPT_TYPE_LABEL[d.ms.type]} · ${CITATION_STYLE_LABEL[d.ms.style]} · 由 HAM 科研模式生成，引用已经过四层核验`, '']
   if (d.ms.abstract) lines.push(`## ${L ? '摘要' : 'Abstract'}`, '', d.ms.abstract, '')
   for (const s of d.ms.sections) {
     let c = cleanKeys(s.content, d.byKey)
@@ -118,7 +118,7 @@ ${d.ms.abstract ? `\\begin{abstract}\n${mdInlineToTex(d.ms.abstract)}\n\\end{abs
 ${body.join('\n')}
 ${d.ms.style === 'gbt7714' ? '' : `\\bibliographystyle{${bibStyle}}\n`}\\bibliography{references}
 \\end{document}
-% 由 Proma 科研模式生成。GB/T 7714 需要 gbt7714 宏包（TeX Live 自带）；用 xelatex + bibtex 编译。
+% 由 HAM 科研模式生成。GB/T 7714 需要 gbt7714 宏包（TeX Live 自带）；用 xelatex + bibtex 编译。
 `
   const bib = d.ordered.map(toBibtex).join('\n\n') + '\n'
   return { tex, bib }
@@ -164,7 +164,7 @@ ${sections}
 ${charts ? `<h2>${L ? '图表' : 'Figures'}</h2>${charts}` : ''}
 <h2>${L ? '参考文献' : 'References'}</h2><ol class="refs">${refs}</ol>
 ${marks && (d.flaggedKeys.size || d.badSentences.length) ? `<div class="note">${L ? '红色标记为核验存疑或缺少文献支撑的内容，请人工核对。' : 'Red marks content whose citation could not be fully verified or that lacks support.'}</div>` : ''}
-<div class="note">Proma ${L ? '科研模式' : 'Research mode'}</div>
+<div class="note">HAM ${L ? '科研模式' : 'Research mode'}</div>
 </body></html>`
 }
 
@@ -245,7 +245,7 @@ export function toDocx(d: Doc, marks: boolean, chartPngs: Record<string, string>
   const heading = L ? '<w:rFonts w:eastAsia="黑体"/>' : ''
   zip.addFile('[Content_Types].xml', Buffer.from(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`))
   zip.addFile('_rels/.rels', Buffer.from(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`))
-  zip.addFile('docProps/core.xml', Buffer.from(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${x(d.ms.title)}</dc:title><dc:creator>Proma</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${new Date().toISOString().slice(0, 19)}Z</dcterms:created></cp:coreProperties>`))
+  zip.addFile('docProps/core.xml', Buffer.from(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${x(d.ms.title)}</dc:title><dc:creator>HAM</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${new Date().toISOString().slice(0, 19)}Z</dcterms:created></cp:coreProperties>`))
   zip.addFile('word/_rels/document.xml.rels', Buffer.from(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>${rels.join('')}</Relationships>`))
   zip.addFile('word/styles.xml', Buffer.from(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr>${font}<w:sz w:val="24"/><w:lang w:val="${L ? 'en-US' : 'en-US'}" w:eastAsia="zh-CN"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="120" w:line="360" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>
 <w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/>${L ? '<w:pPr><w:ind w:firstLineChars="200" w:firstLine="480"/><w:jc w:val="both"/></w:pPr>' : '<w:pPr><w:jc w:val="both"/></w:pPr>'}</w:style>
