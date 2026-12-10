@@ -1,63 +1,41 @@
-# Proma Android
+# HAM
 
-Proma 的**完全本地**安卓移植：对话、Agent、终端、内置浏览器和工具都在手机上运行，不依赖云端中转。
+HAM 是一个本地优先的 AI Agent 客户端：多模型对话、通用 Agent、工作区、Skills、MCP、记忆、联网搜索（多服务回退）、生图模型、子代理和科研模式，配置和数据都留在你自己的设备上。提供 **Windows / macOS / Linux 桌面版**和**安卓本机版**。
 
-本仓库基于开源项目 [Proma](https://github.com/proma-ai/Proma)（AGPL-3.0）移植，功能与协议尽量与上游对齐。上游桌面版的介绍与商业版说明见原仓库；本仓库只发布安卓版。
-
-> **尚未在真机上测试。** 这一版按构建与宿主侧检查打包，跳过了模拟器与手机实测。请先按 [手机实测清单](docs/PHONE-TEST.md) 试用，并把问题与日志反馈回来。验证记录见 [VERIFICATION.md](VERIFICATION.md)。
+> HAM 基于开源项目 [Proma](https://github.com/proma-ai/Proma)（作者 ErlichLiu，AGPL-3.0）开发，在其基础上加入了安卓本机移植与更多模型配置能力。本项目同样以 AGPL-3.0 协议开源，见 [LICENSE](LICENSE)。
 
 ## 下载
 
-请到 **[Releases](https://github.com/HenryHam88/proma-android/releases)** 下载预览版 APK：
+到 **[Releases](https://github.com/HenryHam88/ham/releases)** 下载：
 
-- 文件：`proma-android-arm64-v0.19.58-android.11.apk`（约 122 MB）
-- 适用：64 位 ARM 手机（目前几乎所有安卓手机）
-- 系统：Android 10 及以上
-- 当前预览版：[v0.19.58-android.11](https://github.com/HenryHam88/proma-android/releases/tag/v0.19.58-android.11)
+| 平台 | 文件 |
+| --- | --- |
+| Windows | `HAM-Setup-<版本>.exe` |
+| macOS Apple Silicon | `HAM-<版本>-arm64.dmg` |
+| macOS Intel | `HAM-<版本>-x64.dmg` |
+| Linux | `HAM-<版本>.AppImage` / `ham_<版本>_amd64.deb` |
+| 安卓（arm64，Android 10+） | `HAM-android-arm64-<版本>.apk` |
 
-本仓库不提供 x86_64 模拟器用调试包。
+- **Windows**：安装包没有代码签名，第一次运行如果出现「Windows 已保护你的电脑」，点「更多信息」→「仍要运行」。安装时可以选择安装位置，会创建桌面快捷方式。
+- **macOS**：未签名，第一次打开请在「访达」里右键 HAM →「打开」。
+- **安卓**：可以直接覆盖安装之前的 Proma 安卓版（同一签名），手机上的配置会保留。
 
-## 安装说明
+## 从 Proma 迁移
 
-1. 已安装 **v0.19.58-android.1 至 .10** 的可直接覆盖安装（签名密钥相同）。若安装失败，请先卸载再装。更早的测试包签名不同，需要先卸载。
-2. 用手机浏览器打开上面的 Release 页面，下载 APK。
-3. 打开 APK，按系统提示**允许安装未知来源应用**。
-4. 请在**机主空间**安装。应用分身、双开、工作资料、次用户暂不支持。
-5. **首次启动**会解压命令行工具和内核（约 150 MB），真机大约需要几分钟。请保持应用在前台，不要强制结束。
-6. 启动后到设置里配置模型渠道和 API Key，再按 [手机实测清单](docs/PHONE-TEST.md) 逐项试用。
+HAM 桌面版使用自己的配置目录 `~/.ham`。第一次启动时如果发现旧的 `~/.proma`，会提示一键导入模型渠道、Key、联网搜索等设置（只复制，不删除旧配置）；之后也可以在「设置 → 数据迁移 → 从 Proma 导入」里再次执行。无法解密的旧 Key 会列出来，按提示重新填写即可。
 
-## 主要能力（预览）
+## 开发
 
-- Chat / Agent / 计划模式，工作区文件读写，Skills / MCP
-- 应用内终端（xterm.js + node-pty）与触屏快捷键栏
-- Agent 内置浏览器（系统 WebView）
-- 提醒、精确闹钟、定时任务
-- 系统日历同步
-- 按需安装 Ubuntu（proot）与 Office 预览
-- 存储访问授权、分享到 Proma、诊断日志导出
+```bash
+bun install
+bun run dev            # 启动桌面版开发环境
+bun run typecheck
+bun test
+```
 
-下列功能已写入本预览包，但**还没有在真机或模拟器上跑过**，请特别留意：
+安卓版构建：`node android/scripts/package-core.mjs`，然后在 `apps/android` 里运行 `./gradlew assembleArm64Release`。
 
-- `curl` 等工具的 HTTPS 下载
-- Ubuntu 一键安装
-- OfficeCLI 预览
-- 日历同步
-- 终端快捷键栏
-- Agent 浏览器
-- 精确闹钟 / 后台提醒
+## 致谢与协议
 
-更完整的对等与偏差说明见 [VERIFICATION.md](VERIFICATION.md) 和 [docs/IPC-PARITY.md](docs/IPC-PARITY.md)。
-
-## 许可
-
-[GNU Affero General Public License v3.0](LICENSE)（与上游 Proma 相同）。
-
----
-
-## English
-
-**Proma Android** is a fully local Android port of [Proma](https://github.com/proma-ai/Proma). The agent, terminal, and browser run on the phone. This repository is AGPL-3.0, same as upstream.
-
-**This build has not been tested on a real phone.** Download the preview APK from [Releases](https://github.com/HenryHam88/proma-android/releases) (`proma-android-arm64-v0.19.58-android.11.apk`, Android 10+, 64-bit ARM). If you already have v0.19.58-android.1 through .10, you can upgrade in place (same signing key); if the install fails, uninstall first. Earlier test builds used a different key and must be uninstalled. Allow installation from unknown sources, and keep the app in the foreground while the first launch unpacks for a few minutes.
-
-See [docs/PHONE-TEST.md](docs/PHONE-TEST.md) for a hands-on test list and [VERIFICATION.md](VERIFICATION.md) for what was (and was not) verified. Known untested areas include HTTPS curl, Ubuntu install, OfficeCLI, calendar sync, the terminal shortcut bar, the agent browser, and exact alarms.
+- 上游项目：[proma-ai/Proma](https://github.com/proma-ai/Proma)，Copyright © 2024-2026 Erlich Liu，AGPL-3.0。
+- HAM 的修改同样以 [AGPL-3.0](LICENSE) 发布，源代码见本仓库。
