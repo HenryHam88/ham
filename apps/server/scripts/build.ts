@@ -120,5 +120,5 @@ if (!args.has('--skip-web')) {
   }
 }
 
-writeFileSync(join(outDir, 'version.json'), JSON.stringify({ appVersion: electronPkg.version, serverVersion: serverPkg.version, builtAt: new Date().toISOString() }, null, 2))
+writeFileSync(join(outDir, 'version.json'), JSON.stringify({ appVersion: electronPkg.version, serverVersion: serverPkg.version, target: isAndroidTarget ? 'android' : 'server', builtAt: new Date().toISOString() }, null, 2))
 console.log(`\x1b[32m✔ 构建完成：${outDir}\x1b[0m`)

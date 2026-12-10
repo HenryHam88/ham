@@ -18,6 +18,12 @@ const app = join(repo, 'apps/android/app/src')
 const serverDist = join(repo, 'apps/server/server-dist')
 const stage = join(work, 'core-stage')
 
+// 必须是 `bun run scripts/build.ts --android` 的产物：普通 server 构建把 sharp 留作外部依赖，手机上 require('sharp') 失败 → 内核退出码 1 崩溃循环（v1.0.0）
+const distInfo = existsSync(join(serverDist, 'version.json')) ? JSON.parse(readFileSync(join(serverDist, 'version.json'), 'utf8')) : {}
+if (distInfo.target !== 'android') {
+  console.error('✘ apps/server/server-dist 不是安卓构建（version.json target=' + (distInfo.target ?? '缺失') + '）。先运行：cd apps/server && bun run scripts/build.ts --android --skip-cli')
+  process.exit(1)
+}
 rmSync(stage, { recursive: true, force: true })
 mkdirSync(stage, { recursive: true })
 cpSync(serverDist, stage, { recursive: true, filter: (s) => !s.endsWith('.map') })
@@ -85,6 +91,8 @@ function hashDir(dir) {
   walk(dir)
   return h.digest('hex').slice(0, 16)
 }
+// 启动冒烟：按安卓宿主方式（PROMA_ANDROID=1、受限环境）在宿主机启动内核，全新/旧 Proma 数据目录都必须就绪
+if (process.env.HAM_SKIP_CORE_SMOKE !== '1') execFileSync(process.execPath, [join(repo, 'android/scripts/smoke-core.mjs'), stage], { stdio: 'inherit' })
 const coreVer = hashDir(stage)
 const mainAssets = join(app, 'main/assets')
 mkdirSync(mainAssets, { recursive: true })
