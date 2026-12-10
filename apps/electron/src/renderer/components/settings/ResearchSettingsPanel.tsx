@@ -50,7 +50,7 @@ export function ResearchSettingsPanel(): React.ReactElement {
           ))}
         </SettingsCard>
       </SettingsSection>
-      <SettingsSection title="文献来源" description="开放学术接口直接从手机访问，按各家要求限速；某个源出错时自动跳过">
+      <SettingsSection title="文献来源" description="开放学术接口直接从本机访问，按各家要求限速；某个源出错时自动跳过">
         <SettingsCard>
           {SOURCES.map((k) => <SettingsToggle key={k} label={LITERATURE_SOURCE_LABEL[k]} description={k === 'web' ? '用「联网搜索」里配置的搜索服务补充灰色文献' : k === 'semanticscholar' ? '无 Key 时共享限额，较慢' : undefined} checked={s.sources[k]} onCheckedChange={(v) => void save({ sources: { [k]: v } })} />)}
           <SettingsSecretInput label="Semantic Scholar API Key（可选）" description={s.hasSemanticScholarKey ? '已保存（加密存储）。留空并失焦不会清除' : 'semanticscholar.org/product/api 免费申请，可提高速度'} value={s2} onChange={setS2} placeholder={s.hasSemanticScholarKey ? '••••••••' : ''} />

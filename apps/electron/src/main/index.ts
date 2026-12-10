@@ -5,6 +5,13 @@ import { existsSync } from 'fs'
 
 // Dev 与正式版使用独立的 userData 目录，避免共享 Chromium SingletonLock 导致 dev 启动被静默退出
 // 必须在任何会读取 userData 路径的模块加载之前执行
+// HAM 正式版使用独立的应用名与 userData（%APPDATA%\\HAM、~/.config/HAM、~/Library/Application Support/HAM），
+// 不与旧版 Proma（@proma/electron）共用单实例锁和 safeStorage 密钥，两者可同时安装运行。
+if (app.isPackaged) {
+  app.setName('HAM')
+  app.setPath('userData', join(app.getPath('appData'), 'HAM'))
+}
+
 if (!app.isPackaged) {
   // 多个 worktree 可显式隔离开发实例，避免其中一个分支抢走另一分支的 Chromium SingletonLock。
   const instance = process.env.PROMA_DEV_INSTANCE?.replace(/[^a-zA-Z0-9_-]/g, '')

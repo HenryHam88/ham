@@ -358,7 +358,7 @@ export function WebSearchSettings(): React.ReactElement {
         </SettingsCard>
       </SettingsSection>
 
-      <SettingsSection title="网页读取" description="WebFetch 在手机上直接抓取网页正文，不另外收费；需要 JS 渲染或抓取失败的网页，有已启用的 DeepSeek 搜索服务时会改用它的抓取接口（官方或中转站；多个时按顺序尝试）。出于安全考虑，不会抓取本机或局域网地址。">
+      <SettingsSection title="网页读取" description="WebFetch 在本机直接抓取网页正文，不另外收费；需要 JS 渲染或抓取失败的网页，有已启用的 DeepSeek 搜索服务时会改用它的抓取接口（官方或中转站；多个时按顺序尝试）。出于安全考虑，不会抓取本机或局域网地址。">
         <div />
       </SettingsSection>
     </div>

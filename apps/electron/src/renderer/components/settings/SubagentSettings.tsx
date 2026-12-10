@@ -86,7 +86,7 @@ export function SubagentSettings(): React.ReactElement {
         </SettingsCard>
       </SettingsSection>
 
-      <SettingsSection title="并发" description={`同时运行的子代理数量，多出来的排队。轻量 1–${SUBAGENT_HARD_MAX}；完整子代理会占用手机 CPU 和存储，默认最多 ${SUBAGENT_FULL_DEFAULT_CAP} 个，开启全力模式后可到 ${SUBAGENT_HARD_MAX}。`}>
+      <SettingsSection title="并发" description={`同时运行的子代理数量，多出来的排队。轻量 1–${SUBAGENT_HARD_MAX}；完整子代理会占用本机 CPU 和存储，默认最多 ${SUBAGENT_FULL_DEFAULT_CAP} 个，开启全力模式后可到 ${SUBAGENT_HARD_MAX}。`}>
         <SettingsCard>
           <NumberField label="轻量子代理并发" suffix={`1–${SUBAGENT_HARD_MAX}`} value={s.lightConcurrency} onCommit={(n) => void save({ lightConcurrency: n })} />
           <NumberField label="完整子代理并发" suffix={`1–${fullCap}`} value={s.fullConcurrency} onCommit={(n) => void save({ fullConcurrency: n })} />
