@@ -12,6 +12,7 @@ import { detectIsAndroidLocal, detectIsTouchPrimary, detectIsWindows } from "@/l
 import { useMobileBackHandler } from "@/lib/mobile-back";
 import { AndroidAboutSettings } from "./AndroidAboutSettings";
 import { ResearchSettingsPanel } from "./ResearchSettingsPanel";
+import { AiConfigBackupSettings } from "./AiConfigBackupSettings";
 import { ChevronRight } from "lucide-react";
 import { getWindowTitlebarDragInsetStyle } from "@/lib/window-titlebar-layout";
 import {
@@ -24,6 +25,7 @@ import {
   ImagePlus,
   Network,
   FlaskConical,
+  ArchiveRestore,
   BookOpen,
   Bot,
   GraduationCap,
@@ -128,6 +130,7 @@ const SUBAGENTS_TAB: TabItem = { id: "subagents", label: "子代理", icon: <Net
 const RESEARCH_TAB: TabItem = { id: "research", label: "科研", icon: <FlaskConical size={16} /> };
 /** 尾部 Tabs */
 const TAIL_TABS: TabItem[] = [
+  { id: "backup", label: "配置备份", icon: <ArchiveRestore size={16} /> },
   { id: "migration", label: "数据迁移", icon: <HardDriveDownload size={16} /> },
   { id: "storage", label: "磁盘管理", icon: <HardDrive size={16} /> },
   { id: "appearance", label: "外观设置", icon: <Palette size={16} /> },
@@ -158,6 +161,8 @@ function renderTabContent(tab: SettingsTab): React.ReactElement {
       return <ShortcutSettings />;
     case "voice-input":
       return <VoiceInputSettings />;
+    case "backup":
+      return <AiConfigBackupSettings />;
     case "migration":
       return <MigrationSettings />;
     case "storage":
@@ -303,7 +308,7 @@ export function SettingsPanel({
       { title: "常用", items: pick(["general", "channels", "appearance"]) },
       ...(detectIsAndroidLocal() ? [{ title: "本机", items: [ANDROID_LOCAL_TAB, WEB_SEARCH_TAB, IMAGE_GEN_TAB, SUBAGENTS_TAB] }] : []),
       { title: "Agent 与模型", items: pick(["web-search", "image-gen", "subagents", "research", "prompts", "vision-relay", "proxy", "voice-input", "bots"]) },
-      { title: "数据", items: pick(["migration", "storage"]) },
+      { title: "数据", items: pick(["backup", "migration", "storage"]) },
       { title: "帮助", items: pick(["shortcuts", "onboarding", "about"]) },
     ].filter((g) => g.items.length > 0);
   }, [tabs]);

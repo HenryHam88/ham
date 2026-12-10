@@ -3165,10 +3165,10 @@ const electronAPI: ElectronAPI = {
 }
 
 
-// ===== 桌面版通用传输层（联网搜索 / 生图 / 子代理 / 科研） =====
+// ===== 桌面版通用传输层（联网搜索 / 生图 / 子代理 / 科研 / AI 配置备份） =====
 // 这些功能的界面与安卓版共用，经 window.__promaTransport 调用主进程已注册的 IPC。
 // 只放行以下前缀的通道，避免把任意 ipcRenderer 能力暴露给页面。
-const DESKTOP_TRANSPORT_PREFIXES = ['web-services:', 'image-gen:', 'subagents:', 'research:'] as const
+const DESKTOP_TRANSPORT_PREFIXES = ['web-services:', 'image-gen:', 'subagents:', 'research:', 'ai-config:'] as const
 function isDesktopTransportChannel(channel: unknown): channel is string {
   return typeof channel === 'string' && DESKTOP_TRANSPORT_PREFIXES.some((p) => channel.startsWith(p))
 }

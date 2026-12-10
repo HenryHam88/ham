@@ -9,6 +9,7 @@ import { registerWebServicesIpc } from './lib/web-tools/ipc'
 import { registerSubagentIpc } from './lib/subagents/ipc'
 import { registerResearchIpc } from './lib/research/ipc'
 import { registerLegacyImportIpc } from './lib/legacy-import'
+import { registerAiConfigBackupIpc } from './lib/ai-config-backup'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { existsSync, realpathSync, readFileSync, writeFileSync, mkdirSync, statSync } from 'node:fs'
 import { realpath, stat, writeFile } from 'node:fs/promises'
@@ -1410,6 +1411,8 @@ export function registerIpcHandlers(): void {
   registerResearchIpc()
   // 从旧版 Proma 导入配置（桌面版）
   registerLegacyImportIpc(ipcMain)
+  // AI 配置备份：导出 / 导入（桌面、安卓、服务器共用）
+  registerAiConfigBackupIpc(ipcMain)
   // ===== 本地终端（仅主 renderer 可操作，不能指定可执行文件） =====
   const assertMainTerminalRenderer = (senderId: number): void => {
     const mainWindow = getMainWindow()
