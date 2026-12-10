@@ -214,3 +214,4 @@ publish:
   provider: github
   owner: HenryHam88
   repo: ham
+  releaseType: draft
