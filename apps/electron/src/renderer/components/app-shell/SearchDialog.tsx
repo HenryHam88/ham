@@ -358,7 +358,7 @@ export function SearchDialog(): React.ReactElement {
     )
     const channelId = deepseekChannel?.id ?? currentAgentChannelId ?? undefined
 
-    const configDir = detectIsAndroidLocal() ? (import.meta.env.DEV ? '.proma-dev' : '.proma') : (import.meta.env.DEV ? '.ham-dev' : '.ham')
+    const configDir = (detectIsAndroidLocal() || !(window as unknown as { __hamDesktopTransport?: unknown }).__hamDesktopTransport) ? (import.meta.env.DEV ? '.proma-dev' : '.proma') : (import.meta.env.DEV ? '.ham-dev' : '.ham')
     const prompt = `请帮我在 HAM 的全部会话历史中搜索与以下描述相关的内容：
 
 "${q}"

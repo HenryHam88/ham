@@ -26,8 +26,9 @@ let _configDirName: string | undefined
 
 export function getConfigDirName(): string {
   if (_configDirName === undefined) {
-    // 安卓本地版沿用 ~/.proma（覆盖安装后保留手机上的配置）；桌面版 HAM 使用独立的 ~/.ham。
-    const android = process.env.PROMA_ANDROID === '1'
+    // 桌面版 HAM（Electron）使用独立的 ~/.ham；
+    // 安卓本地版与自托管服务器（Node 运行、没有 Electron）沿用 ~/.proma，升级后原有数据不变。
+    const android = process.env.PROMA_ANDROID === '1' || !process.versions.electron
     const prodName = android ? '.proma' : '.ham'
     const devName = android ? '.proma-dev' : '.ham-dev'
     if (process.env.PROMA_DEV === '1') {
