@@ -96,7 +96,7 @@ function ExportDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!busy) onOpenChange(o) }}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[520px]" data-testid="ham-backup-export-dialog">
+      <DialogContent className="max-h-[90vh] w-[calc(100vw-1.5rem)] overflow-y-auto overflow-x-hidden sm:max-w-[520px]" data-testid="ham-backup-export-dialog">
         <DialogHeader>
           <DialogTitle>{result ? '导出完成' : '导出全部 AI 配置'}</DialogTitle>
           <DialogDescription>
@@ -104,7 +104,7 @@ function ExportDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
           </DialogDescription>
         </DialogHeader>
         {result ? (
-          <div className="space-y-3 text-sm" data-testid="ham-backup-export-result">
+          <div className="min-w-0 space-y-3 text-sm" data-testid="ham-backup-export-result">
             <div className="flex items-start gap-2 text-foreground">
               <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-emerald-500" />
               <div className="min-w-0">
@@ -116,7 +116,7 @@ function ExportDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
             <FailedKeys keys={result.failedKeys ?? []} title={`有 ${result.failedKeys?.length ?? 0} 个 Key 在本机无法读取，未导出`} />
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="min-w-0 space-y-4">
             <div className="rounded-lg border bg-muted/30 p-3 text-sm">
               {!summary ? (
                 <span className="flex items-center gap-2 text-muted-foreground"><Loader2 size={14} className="animate-spin" />正在统计…</span>
@@ -201,7 +201,7 @@ function ImportDialog({ picked, onClose }: { picked: ImportPickResult | null; on
 
   return (
     <Dialog open onOpenChange={(o) => { if (!o && !busy) onClose() }}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[560px]" data-testid="ham-backup-import-dialog">
+      <DialogContent className="max-h-[90vh] w-[calc(100vw-1.5rem)] overflow-y-auto overflow-x-hidden sm:max-w-[560px]" data-testid="ham-backup-import-dialog">
         <DialogHeader>
           <DialogTitle>{result ? '导入完成' : '导入 AI 配置'}</DialogTitle>
           <DialogDescription className="break-all">
@@ -211,7 +211,7 @@ function ImportDialog({ picked, onClose }: { picked: ImportPickResult | null; on
           </DialogDescription>
         </DialogHeader>
         {result ? (
-          <div className="space-y-3 text-sm" data-testid="ham-backup-import-result">
+          <div className="min-w-0 space-y-3 text-sm" data-testid="ham-backup-import-result">
             <p className="flex items-start gap-2 text-foreground">
               <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-emerald-500" />
               <span>已导入 {result.files.length} 项配置，现在共有 {result.channels} 个模型渠道{result.keysImported > 0 ? `；${result.keysImported} 个 API Key 已用本机安全存储重新加密` : ''}{result.keysKept > 0 ? `；${result.keysKept} 个 Key 沿用本机原有的` : ''}。</span>
@@ -220,7 +220,7 @@ function ImportDialog({ picked, onClose }: { picked: ImportPickResult | null; on
             {result.backups.length > 0 && <p className="text-xs text-muted-foreground">原有的 {result.backups.length} 个配置文件已备份（文件名带 before-ai-config-import 和时间）。</p>}
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="min-w-0 space-y-4">
             <div className="rounded-lg border bg-muted/30 p-3 text-sm" data-testid="ham-backup-import-preview">
               <div className="mb-2 font-medium text-foreground">将导入的内容</div>
               <ul className="space-y-1.5 text-muted-foreground">
