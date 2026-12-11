@@ -2955,3 +2955,10 @@ body {
   visibility: hidden !important;
   pointer-events: none !important;
 }
+
+/* ===== 会话消息里的宽内容：公式 / 表格 / 行内长公式只在自身内部横向滚动（窗口较窄时不再被右侧裁切） ===== */
+.message-item .prose { overflow-x: clip; max-width: 100%; }
+.message-item .katex-display { display: block; max-width: 100%; overflow-x: auto; overflow-y: hidden; padding: 0.3em 0 0.45em; margin-top: 0.6em; margin-bottom: 0.6em; overscroll-behavior-x: contain; }
+.message-item .katex-display > .katex { min-width: max-content; }
+.message-item .prose .katex:not(.katex-display .katex) { display: inline-block; max-width: 100%; overflow-x: auto; overflow-y: hidden; vertical-align: middle; padding: 0.15em 0 0.25em; }
+.message-item .prose table { display: block; width: fit-content; max-width: 100%; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; }
