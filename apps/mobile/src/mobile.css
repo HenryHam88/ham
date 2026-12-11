@@ -132,3 +132,14 @@ html.pm-narrow.pm-touch [data-radix-popper-content-wrapper] [role="menuitemradio
 html.pm-touch [role="dialog"].inset-x-0.bottom-0 { padding-bottom: calc(var(--pm-sab, 0px) + 12px) !important; max-height: calc(100dvh - var(--pm-sat, 0px) - 16px); overflow-y: auto; }
 @keyframes pm-sheet-up { from { transform: translateY(100%); } to { transform: none; } }
 @media (prefers-reduced-motion: reduce) { html.pm-narrow.pm-touch [data-radix-popper-content-wrapper] > * { animation: none; } }
+
+/* ===== 会话消息里的宽内容：公式 / 表格 / 行内长公式只在自身内部横向滑动（手机） ===== */
+/* 消息正文容器不再整体横向滚动，宽内容交给各自的块 */
+.pm-layout-phone .message-item .prose { overflow-x: clip; max-width: 100%; }
+/* 独立成行的公式：自身横向滑动，上下留白避免上下标被裁 */
+.pm-layout-phone .message-item .katex-display { display: block; max-width: 100%; overflow-x: auto; overflow-y: hidden; padding: 0.3em 0 0.45em; margin-top: 0.6em; margin-bottom: 0.6em; -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y; overscroll-behavior-x: contain; }
+.pm-layout-phone .message-item .katex-display > .katex { min-width: max-content; }
+/* 行内长公式：超过一行宽度时自身横向滑动，不撑宽正文 */
+.pm-layout-phone .message-item .prose .katex:not(.katex-display .katex) { display: inline-block; max-width: 100%; overflow-x: auto; overflow-y: hidden; vertical-align: middle; padding: 0.15em 0 0.25em; -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y; }
+/* 表格：表格自身作为横向滑动容器（内部仍按 table 布局排版，列不会被挤窄） */
+.pm-layout-phone .message-item .prose table { display: block !important; width: fit-content; max-width: 100% !important; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y; overscroll-behavior-x: contain; }
