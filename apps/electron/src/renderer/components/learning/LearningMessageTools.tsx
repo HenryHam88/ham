@@ -32,9 +32,9 @@ function ErrorLine({ error, onRetry }: { error: LearningErrorInfo; onRetry: () =
   const setSettingsOpen = useSetAtom(settingsOpenAtom)
   const setTab = useSetAtom(settingsTabAtom)
   return (
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-destructive" role="alert">
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-destructive" role="alert" data-i18n>
       <AlertCircle className="size-3.5 shrink-0" />
-      <span className="min-w-0 break-words" data-no-i18n>{error.message}</span>
+      <span className="min-w-0 break-words">{error.message}</span>
       {error.code === 'NO_MODEL' ? (
         <button type="button" className="underline underline-offset-2 hover:text-destructive/80" onClick={() => { setTab('language'); setSettingsOpen(true) }}>
           去设置
@@ -148,7 +148,7 @@ export function LearningMessageTools({ messageId, role, text, createdAt, streami
           {loading && !translation ? (
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <Loader2 className="size-3.5 animate-spin" />
-              <span>翻译中…</span>
+              <span data-i18n>翻译中…</span>
             </div>
           ) : error && !translation ? (
             <ErrorLine error={error} onRetry={runTranslate} />

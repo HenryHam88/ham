@@ -22,6 +22,7 @@ import { TextSelection } from '@tiptap/pm/state'
 import type { Transaction } from '@tiptap/pm/state'
 import StarterKit from '@tiptap/starter-kit'
 import Placeholder from '@tiptap/extension-placeholder'
+import { t as i18nT, onUiLangChange } from '@/lib/i18n/dom-i18n'
 import Underline from '@tiptap/extension-underline'
 import Link from '@tiptap/extension-link'
 import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight'
@@ -516,6 +517,8 @@ export const RichTextInput = forwardRef<RichTextInputHandle, RichTextInputProps>
       }
     }
   }, [flushPendingDraftSync, richTextEnabled])
+  const placeholderRef = useRef(placeholder)
+  placeholderRef.current = placeholder
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
@@ -558,7 +561,8 @@ export const RichTextInput = forwardRef<RichTextInputHandle, RichTextInputProps>
         }),
       ] : []),
       Placeholder.configure({
-        placeholder,
+        // 英文界面时按词典翻译（中文界面原样返回）
+        placeholder: () => i18nT(placeholderRef.current),
         emptyEditorClass: 'is-editor-empty',
       }),
       // Mention 扩展：启用时注册，路径/slug 后续通过 ref 异步更新。
@@ -1044,11 +1048,19 @@ export const RichTextInput = forwardRef<RichTextInputHandle, RichTextInputProps>
       (ext) => ext.name === 'placeholder'
     )
     if (placeholderExt) {
-      placeholderExt.options.placeholder = placeholder
+      placeholderExt.options.placeholder = () => i18nT(placeholderRef.current)
       // 触发 TipTap 重新渲染 placeholder
       editor.view.dispatch(editor.state.tr)
     }
   }, [editor, placeholder])
+
+  // 界面语言切换后重新渲染 placeholder
+  useEffect(() => {
+    if (!editor) return
+    return onUiLangChange(() => {
+      if (!editor.isDestroyed) editor.view.dispatch(editor.state.tr)
+    })
+  }, [editor])
 
   // 自动聚焦仅属于「切换到另一会话」：同一输入框因 loading/streaming 等状态重建 editor
   // 时，不应在 100ms 后把用户刚移走的焦点抢回来。

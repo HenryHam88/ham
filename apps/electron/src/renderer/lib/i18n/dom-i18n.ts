@@ -91,8 +91,18 @@ function translateString(text: string): string | null {
   return null
 }
 
+/** 排除区域内仍需翻译的界面元素：显式标记 data-i18n，或消息正文 / 代码块 / 译文区里的按钮（复制等） */
+const OPT_IN_SELECTOR = '[data-i18n], button, [role="button"]'
+const OPT_IN_HOSTS = '.message-item .prose, pre, .learning-translation'
+
 function excluded(el: Element | null): boolean {
-  return !!el && !!el.closest(EXCLUDE_SELECTOR)
+  if (!el) return false
+  const ex = el.closest(EXCLUDE_SELECTOR)
+  if (!ex) return false
+  const optIn = el.closest(OPT_IN_SELECTOR)
+  if (!optIn || optIn === ex || !ex.contains(optIn)) return true
+  if (optIn.hasAttribute('data-i18n')) return false
+  return !ex.matches(OPT_IN_HOSTS)
 }
 
 function handleText(node: Text): void {
