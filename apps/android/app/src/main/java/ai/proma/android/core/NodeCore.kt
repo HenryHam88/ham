@@ -90,11 +90,11 @@ class NodeCore(private val ctx: Context, private val scope: CoroutineScope) {
             if (now - windowStart > 120_000) { windowStart = now; attempt = 0 }
             attempt++
             if (attempt > 5) {
-                _state.value = State.Failed("HAM 内核连续崩溃（退出码 $exit）。可在“运行环境”中修复运行时，或导出日志反馈。", tailText())
+                _state.value = State.Failed(UiLang.tr("HAM 内核连续崩溃（退出码 $exit）。可在“运行环境”中修复运行时，或导出日志反馈。", "The HAM core keeps crashing (exit code $exit). Repair the runtime, or share the log to report it."), tailText())
                 return
             }
             val backoff = (1000L shl (attempt - 1)).coerceAtMost(15_000L)
-            _state.value = State.Restarting(attempt, "内核已退出（退出码 $exit），${backoff / 1000} 秒后重启")
+            _state.value = State.Restarting(attempt, UiLang.tr("内核已退出（退出码 $exit），${backoff / 1000} 秒后重启", "Core exited (exit code $exit); restarting in ${backoff / 1000}s"))
             delay(backoff)
         }
     }
@@ -109,7 +109,7 @@ class NodeCore(private val ctx: Context, private val scope: CoroutineScope) {
         RuntimeInstaller(ctx).linkNativeBinaries()
         NetworkConfig.apply(ctx); NetworkConfig.watch(ctx)
         if (!node.exists()) {
-            _state.value = State.Failed("找不到内置 Node.js（${node.absolutePath}），请在设置中修复运行时。", "")
+            _state.value = State.Failed(UiLang.tr("找不到内置 Node.js（${node.absolutePath}），请在设置中修复运行时。", "Built-in Node.js not found (${node.absolutePath}). Please repair the runtime."), "")
             stopping = true
             return -1
         }

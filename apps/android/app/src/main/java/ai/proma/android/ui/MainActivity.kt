@@ -1,5 +1,6 @@
 package ai.proma.android.ui
 
+import ai.proma.android.core.UiLang
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Intent
@@ -129,16 +130,16 @@ class MainActivity : ComponentActivity() {
             alpha = 0f
         }
         splash.addView(TextView(this).apply { text = "HAM"; textSize = 24f; setTextColor(fg); gravity = Gravity.CENTER; setPadding(0, 0, 0, dp(4)) })
-        statusText = TextView(this).apply { text = "正在启动…"; textSize = 15f; setTextColor(fg); gravity = Gravity.CENTER }
+        statusText = TextView(this).apply { text = UiLang.tr("正在启动…", "Starting…"); textSize = 15f; setTextColor(fg); gravity = Gravity.CENTER }
         splash.addView(statusText)
         progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { isIndeterminate = true; max = 100 }
         splash.addView(progress, LinearLayout.LayoutParams(dp(240), dp(16)).apply { topMargin = dp(16) })
         detailText = TextView(this).apply { textSize = 12f; setTextColor(Color.GRAY); gravity = Gravity.CENTER; setPadding(0, dp(8), 0, 0); setTextIsSelectable(true) }
         splash.addView(ScrollView(this).apply { addView(detailText) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0).apply { weight = 1f })
         actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; visibility = View.GONE }
-        actions.addView(Button(this).apply { text = "重试"; setOnClickListener { CoreService.restart(this@MainActivity) } })
-        actions.addView(Button(this).apply { text = "修复运行时"; setOnClickListener { repairRuntime() } })
-        actions.addView(Button(this).apply { text = "分享日志"; setOnClickListener { shareLog() } })
+        actions.addView(Button(this).apply { text = UiLang.tr("重试", "Retry"); setOnClickListener { CoreService.restart(this@MainActivity) } })
+        actions.addView(Button(this).apply { text = UiLang.tr("修复运行时", "Repair Runtime"); setOnClickListener { repairRuntime() } })
+        actions.addView(Button(this).apply { text = UiLang.tr("分享日志", "Share Log"); setOnClickListener { shareLog() } })
         splash.addView(actions)
         root.addView(splash, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         root.addView(browserLayer, FrameLayout.LayoutParams(0, 0))
@@ -212,9 +213,9 @@ class MainActivity : ComponentActivity() {
     private fun render(s: NodeCore.State) {
         when (s) {
             is NodeCore.State.Installing -> showSplash("${s.stage}…", s.detail, s.percent)
-            NodeCore.State.Starting, NodeCore.State.Idle -> if (loadedPort == 0) showSplash("正在启动 HAM 内核…", "", -1)
-            is NodeCore.State.Restarting -> if (loadedPort == 0) showSplash("内核正在恢复…", s.reason, -1)
-            is NodeCore.State.Failed -> { showSplash("HAM 无法启动", s.message + "\n\n" + s.logTail.takeLast(1500), -1); actions.visibility = View.VISIBLE; progress.visibility = View.GONE; splash.animate().cancel(); splash.alpha = 1f }
+            NodeCore.State.Starting, NodeCore.State.Idle -> if (loadedPort == 0) showSplash(UiLang.tr("正在启动 HAM 内核…", "Starting HAM core…"), "", -1)
+            is NodeCore.State.Restarting -> if (loadedPort == 0) showSplash(UiLang.tr("内核正在恢复…", "Recovering HAM core…"), s.reason, -1)
+            is NodeCore.State.Failed -> { showSplash(UiLang.tr("HAM 无法启动", "HAM can't start"), s.message + "\n\n" + s.logTail.takeLast(1500), -1); actions.visibility = View.VISIBLE; progress.visibility = View.GONE; splash.animate().cancel(); splash.alpha = 1f }
             is NodeCore.State.Ready -> loadUi(s.port)
         }
     }
@@ -328,13 +329,13 @@ class MainActivity : ComponentActivity() {
         if (port == loadedPort && webView != null) return
         val (wvPkg, major) = webViewMajor()
         if (major in 1 until minWebViewMajor) {
-            statusText.text = "系统 WebView 版本过低（$major），需要 $minWebViewMajor 或更高"
-            detailText.text = "请在应用商店更新「Android System WebView」或「Chrome」后重新打开 HAM。\n当前：$wvPkg"
+            statusText.text = UiLang.tr("系统 WebView 版本过低（$major），需要 $minWebViewMajor 或更高", "System WebView is too old ($major); version $minWebViewMajor or later is required")
+            detailText.text = UiLang.tr("请在应用商店更新「Android System WebView」或「Chrome」后重新打开 HAM。\n当前：$wvPkg", "Update \"Android System WebView\" or \"Chrome\" from the app store, then reopen HAM.\nCurrent: $wvPkg")
             progress.visibility = View.GONE
             actions.visibility = View.VISIBLE
             showCover(); splash.animate().cancel(); splash.alpha = 1f
             if (actions.findViewWithTag<View>("wv-update") == null) actions.addView(Button(this).apply {
-                tag = "wv-update"; text = "更新 WebView"
+                tag = "wv-update"; text = UiLang.tr("更新 WebView", "Update WebView")
                 setOnClickListener {
                     val target = wvPkg.ifEmpty { "com.google.android.webview" }
                     try { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=$target"))) }
@@ -406,7 +407,7 @@ class MainActivity : ComponentActivity() {
             try {
                 val f = withContext(Dispatchers.IO) { ai.proma.android.system.AndroidSettingsHandlers.buildDiagnostics(this@MainActivity) }
                 SystemHandlerShare.share(this@MainActivity, f)
-            } catch (e: Exception) { android.widget.Toast.makeText(this@MainActivity, "导出日志失败：${e.message}", android.widget.Toast.LENGTH_LONG).show() }
+            } catch (e: Exception) { android.widget.Toast.makeText(this@MainActivity, UiLang.tr("导出日志失败：${e.message}", "Failed to export log: ${e.message}"), android.widget.Toast.LENGTH_LONG).show() }
         }
     }
 

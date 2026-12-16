@@ -12,7 +12,7 @@ interface HastNode {
 }
 
 const WORD = /[A-Za-z](?:[A-Za-z'\u2019-]*[A-Za-z])?/g
-const SKIP_TAGS = new Set(['code', 'pre', 'svg', 'math', 'script', 'style', 'kbd', 'samp', 'annotation', 'semantics'])
+const SKIP_TAGS = new Set(['a', 'code', 'pre', 'svg', 'math', 'script', 'style', 'kbd', 'samp', 'annotation', 'semantics'])
 
 function classList(node: HastNode): string[] {
   const c = node.properties?.className

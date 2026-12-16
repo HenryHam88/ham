@@ -40,14 +40,14 @@ class RuntimeInstaller(private val ctx: Context) {
         ensureFreeSpace(450L * 1024 * 1024)
         val prefixVer = assetVersion(prefixAsset)
         if (installedVersion(Paths.prefix(ctx)) != prefixVer) {
-            extractTermuxZip(prefixAsset, Paths.prefix(ctx), prefixVer, "正在安装命令行工具与 Node.js", 0, 70, onProgress)
+            extractTermuxZip(prefixAsset, Paths.prefix(ctx), prefixVer, UiLang.tr("正在安装命令行工具与 Node.js", "Installing command-line tools and Node.js"), 0, 70, onProgress)
         }
         val coreVer = assetVersion(coreAsset)
         if (installedVersion(Paths.core(ctx)) != coreVer) {
-            extractTermuxZip(coreAsset, Paths.core(ctx), coreVer, "正在安装 HAM 内核", 70, 98, onProgress)
+            extractTermuxZip(coreAsset, Paths.core(ctx), coreVer, UiLang.tr("正在安装 HAM 内核", "Installing HAM core"), 70, 98, onProgress)
         }
         finishLayout()
-        onProgress(Progress("完成", 100))
+        onProgress(Progress(UiLang.tr("完成", "Done"), 100))
     }
 
     private fun ensureFreeSpace(bytes: Long) {
