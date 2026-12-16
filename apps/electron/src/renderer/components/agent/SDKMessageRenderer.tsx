@@ -13,6 +13,9 @@
 
 import { saveImage } from '@/lib/save-image'
 import * as React from 'react'
+import { learningEnabledAtom } from '@/atoms/language-learning'
+import { LearnScope } from '@/components/learning/LearnScope'
+import { LearningMessageTools } from '@/components/learning/LearningMessageTools'
 import { Bot, Loader2, AlertTriangle, FileText, FileImage, Download, Split, Undo2, RotateCw, Plus, Minimize2, Wrench, Settings, Cpu, ExternalLink, Quote, Clock, FolderInput, FolderPlus, ListTodo } from 'lucide-react'
 import { useAtomValue, useSetAtom } from 'jotai'
 import { cn } from '@/lib/utils'
@@ -400,6 +403,7 @@ export interface AssistantTurnRendererProps {
 
 export function AssistantTurnRenderer({ turn, allMessages, basePath, onFork, onRewind, onCreateTodo, onRetry, onRetryInNewSession, onCompact, onRelinkProjectRoot, onRestoreProjectRoot, isStreaming, stoppedByUser, sessionModelId }: AssistantTurnRendererProps): React.ReactElement | null {
   const channels = useAtomValue(channelsAtom)
+  const learningEnabled = useAtomValue(learningEnabledAtom)
   // 收集所有 assistant 消息的内容块，保留 parent_tool_use_id 关联
   interface EnrichedBlock {
     block: SDKContentBlock
@@ -535,6 +539,12 @@ export function AssistantTurnRenderer({ turn, allMessages, basePath, onFork, onR
     return renderTopLevelBlock(block, i)
   }
 
+  const learnText = topLevelBlocks
+    .filter((b) => b.type === 'text' && 'text' in b)
+    .map((b) => (b as { text: string }).text)
+    .join('\n\n')
+  const learnId = turn.assistantMessages.find((m) => !m.parent_tool_use_id)?.uuid ?? `turn-${turn.createdAt ?? 0}`
+
   return (
     <Message from="assistant">
       <MessageHeader
@@ -542,6 +552,7 @@ export function AssistantTurnRenderer({ turn, allMessages, basePath, onFork, onR
         time={turn.createdAt ? formatMessageTime(turn.createdAt) : undefined}
         logo={<AssistantLogo model={turn.model} />}
       />
+      <LearnScope messageId={learnId} text={learnText} enabled={learningEnabled}>
       <MessageContent>
         <TurnFileMapProvider map={turnFileMap}>
         <GeneratedImageNamesContext.Provider value={generatedImageNames}>
@@ -585,6 +596,11 @@ export function AssistantTurnRenderer({ turn, allMessages, basePath, onFork, onR
         </GeneratedImageNamesContext.Provider>
         </TurnFileMapProvider>
       </MessageContent>
+      </LearnScope>
+      {/* 英语学习模式：翻译按钮 / 译文 */}
+      {learningEnabled && learnText && (
+        <LearningMessageTools messageId={learnId} role="assistant" text={learnText} createdAt={turn.createdAt} streaming={!!isStreaming} />
+      )}
       {/* 完成态汇总：Skill 使用记录与文件改动 chip */}
       {!isStreaming && (
         <>
@@ -956,6 +972,8 @@ function UserInputMessage({ message, onAgentHistoryQuoteClick }: {
   const setSessionPendingFiles = useSetAtom(agentSessionPendingFilesAtom)
   const nonImageFiles = attachedFiles.filter((f) => !isImageFile(f.filename))
   const meta = extractMeta(message as unknown as SDKMessage)
+  const learningEnabled = useAtomValue(learningEnabledAtom)
+  const userLearnId = (message as unknown as { uuid?: string }).uuid ?? `user-${meta.createdAt ?? 0}`
 
   const handleImageEditComplete = React.useCallback((editedDataUrl: string): void => {
     const base64 = editedDataUrl.split(',')[1]
@@ -1061,11 +1079,17 @@ function UserInputMessage({ message, onAgentHistoryQuoteClick }: {
           </div>
         )}
         {text && (
+          <LearnScope messageId={userLearnId} text={text} enabled={learningEnabled}>
           <UserMessageContent onAgentHistoryQuoteClick={onAgentHistoryQuoteClick}>
             {text}
           </UserMessageContent>
+          </LearnScope>
         )}
       </MessageContent>
+      {/* 英语学习模式：语法纠正 / 翻译 */}
+      {learningEnabled && text && (
+        <LearningMessageTools messageId={userLearnId} role="user" text={text} createdAt={meta.createdAt} />
+      )}
       {/* 共享大图预览 — 单图时无翻页，行为同以前 */}
       {imageFiles.length > 0 && (
         <ImageLightbox

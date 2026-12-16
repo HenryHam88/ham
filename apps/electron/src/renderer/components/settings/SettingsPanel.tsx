@@ -13,6 +13,7 @@ import { useMobileBackHandler } from "@/lib/mobile-back";
 import { AndroidAboutSettings } from "./AndroidAboutSettings";
 import { ResearchSettingsPanel } from "./ResearchSettingsPanel";
 import { AiConfigBackupSettings } from "./AiConfigBackupSettings";
+import { LanguageLearningSettings } from './LanguageLearningSettings';
 import { ChevronRight } from "lucide-react";
 import { getWindowTitlebarDragInsetStyle } from "@/lib/window-titlebar-layout";
 import {
@@ -26,6 +27,7 @@ import {
   Network,
   FlaskConical,
   ArchiveRestore,
+  Languages,
   BookOpen,
   Bot,
   GraduationCap,
@@ -134,6 +136,7 @@ const TAIL_TABS: TabItem[] = [
   { id: "migration", label: "数据迁移", icon: <HardDriveDownload size={16} /> },
   { id: "storage", label: "磁盘管理", icon: <HardDrive size={16} /> },
   { id: "appearance", label: "外观设置", icon: <Palette size={16} /> },
+  { id: "language", label: "语言与学习", icon: <Languages size={16} /> },
   ONBOARDING_TAB,
   { id: "about", label: "关于/更新", icon: <Info size={16} /> },
 ];
@@ -163,6 +166,8 @@ function renderTabContent(tab: SettingsTab): React.ReactElement {
       return <VoiceInputSettings />;
     case "backup":
       return <AiConfigBackupSettings />;
+    case "language":
+      return <LanguageLearningSettings />;
     case "migration":
       return <MigrationSettings />;
     case "storage":
@@ -305,7 +310,7 @@ export function SettingsPanel({
     const byId = new Map(tabs.map((t) => [t.id, t]));
     const pick = (ids: SettingsTab[]): TabItem[] => ids.map((id) => byId.get(id)).filter((t): t is TabItem => !!t);
     return [
-      { title: "常用", items: pick(["general", "channels", "appearance"]) },
+      { title: "常用", items: pick(["general", "channels", "appearance", "language"]) },
       ...(detectIsAndroidLocal() ? [{ title: "本机", items: [ANDROID_LOCAL_TAB, WEB_SEARCH_TAB, IMAGE_GEN_TAB, SUBAGENTS_TAB] }] : []),
       { title: "Agent 与模型", items: pick(["web-search", "image-gen", "subagents", "research", "prompts", "vision-relay", "proxy", "voice-input", "bots"]) },
       { title: "数据", items: pick(["backup", "migration", "storage"]) },

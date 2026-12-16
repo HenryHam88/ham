@@ -25,6 +25,8 @@ export const AI_SETTINGS_KEYS = [
   'agentChannelId', 'agentModelId', 'agentThinking', 'agentEffort',
   'defaultOpenAIThinkingLevel', 'defaultThinkingLevel', 'defaultChatThinkingLevel',
   'agentMaxBudgetUsd', 'agentMaxTurns', 'visionRelay', 'voiceDictation',
+  // 英语学习模式（含翻译模型）；旧备份文件没有该字段时导入不受影响
+  'englishLearning',
 ] as const
 
 export interface FileSpec {

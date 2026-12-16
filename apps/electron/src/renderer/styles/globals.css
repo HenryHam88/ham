@@ -2962,3 +2962,9 @@ body {
 .message-item .katex-display > .katex { min-width: max-content; }
 .message-item .prose .katex:not(.katex-display .katex) { display: inline-block; max-width: 100%; overflow-x: auto; overflow-y: hidden; vertical-align: middle; padding: 0.15em 0 0.25em; }
 .message-item .prose table { display: block; width: fit-content; max-width: 100%; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; }
+
+/* ===== 英语学习模式：可点的单词 ===== */
+[data-learn-id] .lw { cursor: pointer; border-radius: 3px; transition: background-color 120ms ease; }
+@media (hover: hover) { [data-learn-id] .lw:hover { background-color: hsl(var(--primary) / 0.12); } }
+[data-learn-id] .lw.lw-active { background-color: hsl(var(--primary) / 0.2); }
+.learning-translation .prose { overflow-x: clip; max-width: 100%; }

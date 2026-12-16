@@ -261,6 +261,20 @@ export interface AgentIslandSettings {
  * 给无视觉输入能力的 Agent 使用的独立视觉模型路由。
  * 仅保存用户已有渠道和模型的 ID，凭据继续由渠道加密存储管理。
  */
+/** 界面语言：zh（默认）/ en */
+export type UiLanguage = 'zh' | 'en'
+
+/** 英语学习模式 */
+export interface EnglishLearningSettings {
+  /** 开启后：界面切英文、AI 只用英文回答、可点词查释义 / 翻译整条消息 / 语法纠错 */
+  enabled: boolean
+  /** 翻译模型（未设置时自动选 deepseek-flash 等 DeepSeek 模型） */
+  channelId?: string
+  modelId?: string
+  /** 开启时间（毫秒）：只对开启之后的新消息做后台预翻译和语法纠错 */
+  enabledAt?: number
+}
+
 export interface VisionRelaySettings {
   enabled: boolean
   channelId?: string
@@ -363,6 +377,10 @@ export interface AppSettings {
   feishuSessionMirror?: FeishuSessionMirrorSettings
   /** 无视觉输入能力 Agent 的视觉助手路由 */
   visionRelay?: VisionRelaySettings
+  /** 界面语言（缺省中文） */
+  uiLanguage?: UiLanguage
+  /** 英语学习模式 */
+  englishLearning?: EnglishLearningSettings
   /** 已确认的受管浏览器风险告知版本；低于当前版本时首次使用会再次要求确认。 */
   browserRiskDisclaimerVersion?: number
   /** Todo、日程与 Obsidian 的可见性和 Agent 工具注入开关，默认全部开启。 */

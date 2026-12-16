@@ -75,6 +75,7 @@ import { currentConversationIdAtom, channelsAtom, channelsLoadedAtom, selectedMo
 import { appModeAtom } from './atoms/app-mode'
 import type { FeishuBotBridgeState, FeishuBridgeState, DingTalkBotBridgeState, DingTalkBridgeState } from '@proma/shared'
 import { Toaster } from './components/ui/sonner'
+import { LanguageBootstrap } from './components/learning/LanguageBootstrap'
 import { toast } from 'sonner'
 import { ArrowUpRight } from 'lucide-react'
 import { diffCapabilities } from '@proma/shared'
@@ -1064,6 +1065,7 @@ if (isQuickTaskWindow) {
     ReactDOM.createRoot(document.getElementById('root')!).render(
       <React.StrictMode>
         <ThemeInitializer />
+        <LanguageBootstrap />
         <QuickTaskApp />
       </React.StrictMode>
     )
@@ -1073,6 +1075,7 @@ if (isQuickTaskWindow) {
     ReactDOM.createRoot(document.getElementById('root')!).render(
       <React.StrictMode>
         <ThemeInitializer />
+        <LanguageBootstrap />
         <VoiceDictationIndicatorApp />
       </React.StrictMode>
     )
@@ -1082,6 +1085,7 @@ if (isQuickTaskWindow) {
     ReactDOM.createRoot(document.getElementById('root')!).render(
       <React.StrictMode>
         <ThemeInitializer />
+        <LanguageBootstrap />
         <MarkdownFontSizeInitializer />
         <DetachedPreviewApp />
         <Toaster position="top-right" offset={{ top: 58, right: 12 }} />
@@ -1093,6 +1097,7 @@ if (isQuickTaskWindow) {
     ReactDOM.createRoot(document.getElementById('root')!).render(
       <React.StrictMode>
         <ThemeInitializer />
+        <LanguageBootstrap />
         <WorkspaceMemoryWindowApp />
         <Toaster position="top-right" offset={{ top: 58, right: 12 }} />
       </React.StrictMode>
@@ -1103,6 +1108,7 @@ if (isQuickTaskWindow) {
     ReactDOM.createRoot(document.getElementById('root')!).render(
       <React.StrictMode>
         <ThemeInitializer />
+        <LanguageBootstrap />
         <HoverPanel />
       </React.StrictMode>
     )
@@ -1112,6 +1118,7 @@ if (isQuickTaskWindow) {
   ReactDOM.createRoot(document.getElementById('root')!).render(
     <React.StrictMode>
       <ThemeInitializer />
+      <LanguageBootstrap />
       <AgentSettingsInitializer />
       <NotificationsInitializer />
       <DockBadgeInitializer />

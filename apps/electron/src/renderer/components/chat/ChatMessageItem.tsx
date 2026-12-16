@@ -10,6 +10,9 @@
  */
 
 import * as React from 'react'
+import { learningEnabledAtom } from '@/atoms/language-learning'
+import { LearnScope } from '@/components/learning/LearnScope'
+import { LearningMessageTools } from '@/components/learning/LearningMessageTools'
 import { useAtomValue, useSetAtom } from 'jotai'
 import { AlertCircle, Pencil, Quote, RotateCcw, Trash2 } from 'lucide-react'
 import {
@@ -176,6 +179,7 @@ export const ChatMessageItem = React.memo(function ChatMessageItem({
 
   // 并排模式下，user 消息不使用 from="user" 以避免右对齐
   const messageFrom = isParallelMode ? 'assistant' : message.role
+  const learningEnabled = useAtomValue(learningEnabledAtom)
 
   return (
     <>
@@ -206,6 +210,7 @@ export const ChatMessageItem = React.memo(function ChatMessageItem({
           </div>
         )}
 
+        <LearnScope messageId={message.id} text={message.role === 'user' ? (parsedUserContent.text ?? '') : (displayContent ?? '')} enabled={learningEnabled && !isInlineEditing}>
         <MessageContent className={isInlineEditing ? 'w-full' : undefined}>
           {message.role === 'assistant' ? (
             <>
@@ -281,6 +286,18 @@ export const ChatMessageItem = React.memo(function ChatMessageItem({
             </>
           )}
         </MessageContent>
+        </LearnScope>
+
+        {/* 英语学习模式：翻译按钮 / 译文 / 语法纠正 */}
+        {learningEnabled && !isInlineEditing && (
+          <LearningMessageTools
+            messageId={message.id}
+            role={message.role === 'user' ? 'user' : 'assistant'}
+            text={message.role === 'user' ? (parsedUserContent.text ?? '') : (displayContent ?? '')}
+            createdAt={message.createdAt}
+            streaming={isStreaming && isLastAssistant}
+          />
+        )}
 
         {/* 操作按钮（非 streaming 时显示，hover 时可见） */}
         {(message.content || message.error || (message.attachments && message.attachments.length > 0)) && !isStreaming && !isInlineEditing && (

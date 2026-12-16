@@ -34,6 +34,7 @@ import { isWebEnabled } from './web-tools/config'
 import { CHAT_WEB_TOOLS, detectNativeWebSupport, modelLikelyLacksTools, hasSearchService, webSystemPrompt } from './web-tools/service'
 import { DEEPSEEK_SERVER_TOOLS, isBadRequest, serverBlockToActivity } from './web-tools/deepseek-native'
 import { buildChatImageTool, isImageGenAvailable } from './image-gen/service'
+import { ENGLISH_ONLY_INSTRUCTION, isEnglishLearningEnabled } from './english-learning'
 import { createFallbackTitle, sanitizeGeneratedTitle, SHORT_MESSAGE_THRESHOLD, TITLE_PROMPT } from './title-generation'
 
 /** 活跃的 AbortController 映射（conversationId → controller） */
@@ -321,11 +322,15 @@ export async function sendMessage(
     }
 
     // 注入工具系统提示词
-    const composeSystemMessage = (append: string | undefined): string | undefined => append && systemMessage
-      ? systemMessage + append
-      : append
-        ? append
-        : systemMessage
+    const composeSystemMessage = (rawAppend: string | undefined): string | undefined => {
+      // 英语学习模式：要求 AI 只用英文回答（追加在其余系统提示之后，不改动原有提示词）
+      const append = isEnglishLearningEnabled() ? (rawAppend ?? '') + ENGLISH_ONLY_INSTRUCTION : rawAppend
+      return append && systemMessage
+        ? systemMessage + append
+        : append
+          ? append
+          : systemMessage
+    }
     let effectiveSystemMessage = composeSystemMessage(systemPromptAppend)
 
     /** 官方联网被拒（400）时改用客户端联网工具 */

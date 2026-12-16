@@ -23,6 +23,10 @@ import Markdown, { defaultUrlTransform } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'
+import { useAtomValue } from 'jotai'
+import { learningEnabledAtom } from '@/atoms/language-learning'
+import { LearnWordsContext } from '@/components/learning/LearnScope'
+import { rehypeLearnWords } from '@/components/learning/rehype-learn-words'
 import { CalendarDays, ChevronDown, ChevronUp, Paperclip, FileText, ListTodo, Sparkles, Server, Download, MessageSquareText, Quote } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { shouldInspectMermaidCodeBlock, shouldRenderMermaidCodeBlock } from '@/lib/mermaid-detection'
@@ -533,6 +537,8 @@ interface MessageResponseProps {
 /** 稳定引用的插件数组，避免 react-markdown 每帧重建插件管线 */
 const REMARK_PLUGINS = [remarkGfm, remarkMath]
 const REHYPE_PLUGINS = [rehypeKatex]
+/** 英语学习模式：在 KaTeX 之后把正文单词包成可点的 span（跳过代码与公式） */
+const REHYPE_PLUGINS_LEARN = [rehypeKatex, rehypeLearnWords]
 
 /** 允许 mention:// 和本地绝对路径通过 URL 清洗 */
 function mentionUrlTransform(url: string): string {
@@ -803,6 +809,9 @@ export const MessageResponse = React.memo(
       ),
     }), [basePath, basePaths])
 
+    const inLearnScope = React.useContext(LearnWordsContext)
+    const learningEnabled = useAtomValue(learningEnabledAtom)
+    const learnWords = inLearnScope && learningEnabled
     const renderedMarkdown = (remarkPlugins?.includes(remarkMentions)
       ? normalizeNamedReferenceDelimiters(children)
       : children
@@ -820,7 +829,7 @@ export const MessageResponse = React.memo(
       >
         <Markdown
           remarkPlugins={mergedRemarkPlugins}
-          rehypePlugins={REHYPE_PLUGINS}
+          rehypePlugins={learnWords ? REHYPE_PLUGINS_LEARN : REHYPE_PLUGINS}
           urlTransform={mentionUrlTransform}
           components={components}
         >
